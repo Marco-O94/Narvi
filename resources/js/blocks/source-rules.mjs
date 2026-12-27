@@ -4,6 +4,12 @@ import ts from 'typescript';
 
 const K = ts.SyntaxKind;
 
+/** The components of the interface that a block may use. Not the sidebar, which writes a cookie and listens to the window. A test compares them with their files. */
+export const uiComponents =
+    'alert avatar backdrop badge block-button breadcrumb button calendar card carousel checkbox collapsible details-menu dialog dropdown-menu input input-otp label navigation-menu page-link popover select separator sheet skeleton sonner spinner switch tabs textarea toggle toggle-group tooltip'.split(
+        ' ',
+    );
+
 /**
  * What may be imported, by name. A type can be imported from any of these modules.
  *
@@ -19,10 +25,8 @@ export const modules = [
     [/^lucide-react$/, /^(?!Icon$)[A-Z]/, 'the icons'],
     [/^clsx$/, /^(clsx|default)$/, 'clsx'],
     [/^class-variance-authority$/, /^(cva|cx)$/, 'cva and cx'],
-    // The sidebar writes a cookie and listens to the window.
     [
-        // Lowercase only: "Sidebar" is the same file on macOS.
-        /^@\/components\/ui\/(?!sidebar$)[a-z-]+$/,
+        new RegExp(`^@/components/ui/(${uiComponents.join('|')})$`),
         /^[A-Z]|Variants$/,
         'the components and their variants',
     ],
@@ -62,6 +66,10 @@ const globals = new Set(
         ' ',
     ),
 );
+/** They get told what to use in their place. */
+const timers =
+    /^((request|cancel)AnimationFrame|(set|clear)(Interval|Timeout)|performance)$/;
+
 /** The others could copy an object or hand out what is inside a component. */
 const globalMembers = /^(Object\.(entries|hasOwn|keys|values)|JSON\.parse)$/;
 
@@ -725,7 +733,7 @@ export function checkSource(source, block) {
             refuse(
                 node,
                 'import',
-                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/blocks/actions, @/blocks/canvas, @/blocks/movement, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/consent, @/lib/measure, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
+                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/ with ${uiComponents.join(', ')}, @/blocks/actions, @/blocks/canvas, @/blocks/movement, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/consent, @/lib/measure, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
             );
 
             return;
@@ -800,7 +808,7 @@ export function checkSource(source, block) {
                 refuse(
                     node,
                     'global',
-                    `"${node.text}" is not declared in this file. A block renders its props: it does not reach the page, the network, the storage or the timers of the browser.`,
+                    `"${node.text}" is not declared in this file. A block renders its props: it does not reach the page, the network, the storage or the timers of the browser.${timers.test(node.text) ? ' Use Canvas from "@/blocks/canvas" for a drawing over time, and useNow from "@/lib/use-now" for a clock.' : ''}`,
                 );
             } else if (
                 node.text === 'Array' &&

@@ -58,13 +58,16 @@ import(URL.createObjectURL(new Blob([JSON.parse(document.getElementById('runtime
  */
 export function CodePreview({
     onReport,
+    onProblem,
     width,
     ...preview
 }: Preview & {
     /** In pixels, of the page that the examples are on. */
     width: number;
-    /** Called each time that the frame says something, with the examples that do not render. The first time all have been tried once. */
+    /** Called each time that the frame says something: null when it starts, and then the examples that do not render, once all have been tried. */
     onReport: (failures: PreviewReport['failures']) => void;
+    /** The panel could not load what draws the frame. That says nothing of the block. */
+    onProblem: (error: unknown) => void;
 }) {
     const frame = useRef<HTMLIFrameElement>(null);
     const [content, setContent] = useState<string>();
@@ -74,14 +77,15 @@ export function CodePreview({
     useEffect(() => {
         let isHere = true;
 
-        void previewDocument(JSON.parse(key) as Preview).then(
+        previewDocument(JSON.parse(key) as Preview).then(
             (content) => isHere && setContent(content),
+            (error: unknown) => isHere && onProblem(error),
         );
 
         return () => {
             isHere = false;
         };
-    }, [key]);
+    }, [key, onProblem]);
 
     useEffect(() => {
         const listen = ({ source, data }: MessageEvent) => {
@@ -91,7 +95,11 @@ export function CodePreview({
                 source === frame.current?.contentWindow &&
                 report?.narvi === 'preview'
             ) {
-                setHeight(Math.min(Number(report.height) || 0, 20_000));
+                // It keeps its height while it starts again, in other colours.
+                if (report.failures) {
+                    setHeight(Math.min(Number(report.height) || 0, 20_000));
+                }
+
                 onReport(report.failures);
             }
         };

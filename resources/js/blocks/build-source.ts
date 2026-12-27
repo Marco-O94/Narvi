@@ -12,7 +12,7 @@ let started: Promise<void> | undefined;
  * Build the code of a block in the browser, into the file that sent.tsx reads. It never runs the code. What the block imports is not in the
  * file: it gets it from the page. Call it only with a source that checkSource() accepts.
  *
- * @throws when esbuild cannot read the source, with what it says
+ * @throws with "errors", when esbuild cannot read the source, and when it imports what the page does not have
  */
 export async function buildSource(source: string): Promise<string> {
     await (started ??= initialize({ wasmURL: engine }));
@@ -36,6 +36,17 @@ export async function buildSource(source: string): Promise<string> {
             imports.map(({ path }) => path),
         ),
     );
+    const { isShared } = await import('@/blocks/shared');
+    const unknown = [...imports].filter((name) => !isShared(name));
+
+    if (unknown.length > 0) {
+        throw Object.assign(new Error('The block does not build.'), {
+            errors: unknown.map((name) => ({
+                text: `A block cannot import "${name}".`,
+                location: null,
+            })),
+        });
+    }
 
     return [
         `export const imports = ${JSON.stringify([...imports])};`,

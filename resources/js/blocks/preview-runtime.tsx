@@ -14,18 +14,21 @@ import type { Built } from '@/blocks/sent';
 
 export type Example = { name: string; tree: BlockNode };
 
-/** What the frame says to the panel: how tall it is, and which examples do not render. Null is all of them. */
+/** What does not render. Without an example, all of them. */
+export type Failure = { example: string | null; message: string };
+
+/** What the frame says to the panel: how tall it is, and what does not render, or null when it has only started. */
 export type PreviewReport = {
     narvi: 'preview';
     height: number;
-    failures: { example: string | null; message: string }[];
+    failures: Failure[] | null;
 };
 
 type Work = { type: string; built: string; examples: Example[] };
 
-const failures: PreviewReport['failures'] = [];
+const failures: Failure[] = [];
 
-const tell = () =>
+const tell = (failures: PreviewReport['failures']) =>
     window.parent.postMessage(
         {
             narvi: 'preview',
@@ -41,7 +44,7 @@ const fail = (example: string | null, error: unknown) => {
         example,
         message: error instanceof Error ? error.message : String(error),
     });
-    tell();
+    tell(failures);
 };
 
 class ExampleBoundary extends Component<
@@ -64,6 +67,8 @@ class ExampleBoundary extends Component<
 }
 
 async function start({ type, built, examples }: Work) {
+    // Before the code of the block: what goes wrong from here on is its own.
+    tell(null);
     const file = URL.createObjectURL(
         new Blob([built], { type: 'text/javascript' }),
     );
@@ -83,6 +88,13 @@ async function start({ type, built, examples }: Work) {
                             aria-label={name}
                             className="@container p-6 text-foreground"
                         >
+                            {/* What the checks found says it. */}
+                            <p
+                                aria-hidden="true"
+                                className="mb-3 font-mono text-xs text-muted-foreground"
+                            >
+                                {name}
+                            </p>
                             <ExampleBoundary name={name}>
                                 <ActionScope>
                                     <RenderBlock
@@ -98,7 +110,7 @@ async function start({ type, built, examples }: Work) {
         ),
     );
 
-    new ResizeObserver(tell).observe(document.documentElement);
+    new ResizeObserver(() => tell(failures)).observe(document.documentElement);
 }
 
 // A link would put another page in the frame.

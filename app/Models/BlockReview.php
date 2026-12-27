@@ -100,38 +100,60 @@ class BlockReview extends Model
     {
         $file = storage_path(self::FILES."/$review->hash.js");
 
-        if (! is_file($file)) {
-            $built = BlockVersion::query()->where(['type' => $review->type, 'hash' => $review->hash])->value('built');
+        // When it cannot be written, the block stays held, and the page has its fallback.
+        return is_file($file) || rescue(fn (): bool => self::serve($review, $file), false) === true ? self::ADDRESS."/$review->hash.js" : null;
+    }
+
+    /**
+     * Write the built file of a block for the web server. The answer is read again, under the lock that withdraw() waits for: a visitor may have
+     * asked for the page just before a refusal, and must not put back what it took away.
+     */
+    private static function serve(self $review, string $file): bool
+    {
+        return DB::transaction(function () use ($review, $file): bool {
+            $isApproved = self::query()->where(['type' => $review->type, 'hash' => $review->hash, 'state' => 'approved'])->lockForUpdate()->first() !== null && self::runsCode();
+            $built = $isApproved ? BlockVersion::query()->where(['type' => $review->type, 'hash' => $review->hash])->value('built') : null;
 
             if ($built === null) {
-                return null;
+                return false;
             }
 
-            // The block stays held, and the page has its fallback.
-            if (rescue(function () use ($file, $built): bool {
-                File::ensureDirectoryExists(dirname($file));
-                File::replace($file, $built, 0644);
+            File::ensureDirectoryExists(dirname($file));
+            File::replace($file, $built, 0644);
 
-                return true;
-            }, false) !== true) {
-                return null;
-            }
-        }
-
-        return self::ADDRESS."/$review->hash.js";
+            return true;
+        });
     }
 
     /**
      * Take away from the web server the files that no visitor gets any more, once the change that is open is stored.
+     *
+     * @param  BlockRegistry|null  $registry  also those of the blocks that are not in it, which somebody took from the disk by hand. Not during a change of the blocks
      */
-    public static function withdraw(): void
+    public static function withdraw(?BlockRegistry $registry = null): void
     {
-        DB::afterCommit(function (): void {
-            $files = glob(storage_path(self::FILES).'/*.js') ?: [];
-            $served = $files !== [] && self::runsCode() ? self::query()->where('state', 'approved')->pluck('hash')->all() : [];
+        DB::afterCommit(fn () => DB::transaction(function () use ($registry): void {
+            // First the lock: whoever writes a file has it.
+            $approved = self::query()->where('state', 'approved')->orderBy('type')->lockForUpdate()->get()
+                ->filter(fn (self $review): bool => $registry === null || ($registry->blocks[$review->type] ?? null)?->hash === $review->hash);
+            $served = self::runsCode() ? $approved->pluck('hash')->all() : [];
 
-            File::delete(array_filter($files, fn (string $file): bool => ! in_array(basename($file, '.js'), $served, true)));
-        });
+            File::delete(array_filter(glob(storage_path(self::FILES).'/*.js') ?: [], fn (string $file): bool => ! in_array(basename($file, '.js'), $served, true)));
+        }));
+    }
+
+    /**
+     * How many blocks visitors get although the checks did not pass when they last ran, such as after an update with stricter rules. An
+     * administrator decides: one browser that fails takes nothing from visitors.
+     */
+    public static function failing(BlockRegistry $registry): int
+    {
+        $approved = array_filter($registry->blocks, fn (BlockDefinition $block): bool => $block->isSent() && $block->review === 'approved');
+
+        // Most sites have none, and the dashboard asks each time.
+        return $approved === [] ? 0 : self::query()->whereIn('type', array_keys($approved))->whereNotNull('violations')->get()
+            ->filter(fn (self $review): bool => $review->violations !== [] && $approved[$review->type]->hash === $review->hash)
+            ->count();
     }
 
     /**
@@ -187,11 +209,10 @@ class BlockReview extends Model
      * The answer of the administrator who is signed in, for exactly this content.
      *
      * @param  'approved'|'refused'  $state
-     * @param  array<string, mixed>  $more  to keep with it
      */
-    public static function answer(BlockDefinition $block, string $state, array $more = []): void
+    public static function answer(BlockDefinition $block, string $state): void
     {
-        self::note($block, ['state' => $state, 'reviewer_id' => Auth::id(), 'reviewed_at' => now(), ...$more]);
+        self::note($block, ['state' => $state, 'reviewer_id' => Auth::id(), 'reviewed_at' => now()]);
         app()->forgetInstance(BlockRegistry::class);
     }
 
@@ -204,8 +225,7 @@ class BlockReview extends Model
     {
         DB::transaction(function () use ($block, $files, $built): void {
             BlockVersion::keep($block, $files, $built);
-            // It passed before it could be approved, also when it is an old version that comes back.
-            self::answer($block, 'approved', ['violations' => []]);
+            self::answer($block, 'approved');
         });
     }
 

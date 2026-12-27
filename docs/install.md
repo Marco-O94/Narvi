@@ -48,7 +48,7 @@ later by the site.
     cp .env.example .env
     ```
 
-    A site with a [module](modules.md) or a primitive block of its own, or with [server-side rendering](#server-side-rendering), is installed [with git](#with-git) instead.
+    A site with a [module](modules.md) or a primitive block of its own in `blocks/`, or with [server-side rendering](#server-side-rendering), is installed [with git](#with-git) instead.
 
 3. Edit `.env`: see [Environment](#environment). `narvi:install` fills in `APP_KEY`.
 4. Install:

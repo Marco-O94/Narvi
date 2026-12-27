@@ -51,6 +51,9 @@ final class PageWarnings
     /** @var list<array{stdClass, string, stdClass|null}> each action, where it is and the window around it */
     private array $actions = [];
 
+    /** @var array<array-key, list<string>> what an action can make each block with an id do, by that id */
+    private array $able = [];
+
     /** @var list<array{string|null, string}> the id of each window without a button of its own, and where it is */
     private array $windows = [];
 
@@ -87,7 +90,14 @@ final class PageWarnings
             }
         }
 
+        $held = self::held($blocks, $registry);
+
         foreach ($found->actions as [$action, $path, $window]) {
+            // The page is valid, so what is missing here is there once the block is approved.
+            if ($held !== [] && ! in_array($action->do, $found->able[$action->target] ?? [], true)) {
+                $found->warn($path, 'action', __('This press does nothing now: visitors do not get the block that it acts on, or it is inside one that they do not get. As long as they do not get it, give the button an "href" in place of the action, or leave it out.'), $action->target);
+            }
+
             if (isset($found->unfolded[$action->target])) {
                 $found->warn($path, 'action', __('This navigation has no menu to open: its links are always there. Let it fold on a phone, or remove the action.'), $action->target);
             }
@@ -97,7 +107,7 @@ final class PageWarnings
             }
         }
 
-        array_push($found->warnings, ...self::held($blocks, $registry));
+        array_push($found->warnings, ...$held);
 
         $missing = Media::missing(array_column($found->images, 0));
 
@@ -143,18 +153,24 @@ final class PageWarnings
     private static function whyHeld(BlockDefinition $block): string
     {
         $type = ['type' => $block->type];
+        // One with code that is approved and still held: the switch of the site is off, or there is no file to run.
+        $runs = $block->review === 'approved' && Site::current()->runs_code_blocks;
 
         if ($block->fallback !== null) {
             return match ($block->review) {
                 'refused' => __('An administrator refused the block ":type", so visitors see its fallback in its place, without the blocks inside it. Use another block, or ask what to change in this one.', $type),
-                'approved' => __('Visitors see the fallback of the block ":type" in its place, without the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
+                'approved' => $runs
+                    ? __('Visitors see the fallback of the block ":type" in its place, without the blocks inside it: it is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.', $type)
+                    : __('Visitors see the fallback of the block ":type" in its place, without the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
                 default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see its fallback in its place, without the blocks inside it.', $type),
             };
         }
 
         $why = match ($block->review) {
             'refused' => __('An administrator refused the block ":type", so visitors see nothing in its place, nor the blocks inside it. Use another block, or ask what to change in this one.', $type),
-            'approved' => __('Visitors see nothing in the place of the block ":type", nor the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
+            'approved' => $runs
+                ? __('Visitors see nothing in the place of the block ":type", nor the blocks inside it: it is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.', $type)
+                : __('Visitors see nothing in the place of the block ":type", nor the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
             default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see nothing in its place, nor the blocks inside it.', $type),
         };
 
@@ -245,6 +261,10 @@ final class PageWarnings
             }
 
             $this->headings[] = [(int) $level, $at($place)];
+        }
+
+        if (isset($node->id)) {
+            $this->able[$node->id] = $block->actions;
         }
 
         if ($node->type === 'core/dialog' && ! isset($props->label)) {

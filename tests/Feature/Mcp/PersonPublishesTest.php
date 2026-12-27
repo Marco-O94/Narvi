@@ -49,6 +49,9 @@ class PersonPublishesTest extends TestCase
         $this->install('site/title');
         $this->install('site/outer', tree: 'site/title');
         $public = Page::factory()->create(['path' => '/about', 'blocks' => [self::block('outer', 'site/outer', ['text' => 'Now'])]]);
+        $code = fn (array $manifest): array => [...array_map(json_decode(...), ['block' => self::code($manifest)['block.json'], 'fixtures' => self::code()['fixtures.json']]), 'code' => self::code()['index.tsx']];
+        NarviServer::tool(SubmitBlock::class, $code(['type' => 'site/shown']))->assertOk();
+        Page::factory()->published()->create(['path' => '/count', 'blocks' => [self::block('count', 'site/shown', ['title' => 'Now'])]]);
         $draft = Page::factory()->draft()->create();
         $wasPublic = Page::factory()->create();
         $wasPublic->update(['published_at' => null]);
@@ -67,6 +70,7 @@ class PersonPublishesTest extends TestCase
             [RestoreDeletedPage::class, ['id' => $trashed->id, 'revision' => 2]],
             [RestorePageRevision::class, ['id' => $wasPublic->id, 'restore' => 1, 'revision' => 2]],
             [InstallBlock::class, (array) self::sent('site/title')],
+            [SubmitBlock::class, $code(['type' => 'site/shown', 'title' => 'New'])],
             [SaveSite::class, ['revision' => 2, 'name' => 'Elm']],
             [SaveTheme::class, ['revision' => 2, 'radius' => 'lg']],
             [RestoreSiteRevision::class, ['restore' => 0, 'revision' => 2]],
@@ -100,7 +104,7 @@ class PersonPublishesTest extends TestCase
             [RestorePageRevision::class, ['id' => $draft->id, 'restore' => 1, 'revision' => 4]],
             [PurgeDeletedPage::class, ['id' => $trashed->id, 'revision' => 2]],
             [InstallBlock::class, (array) self::sent('site/other')],
-            [SubmitBlock::class, [...array_map(json_decode(...), ['block' => self::code()['block.json'], 'fixtures' => self::code()['fixtures.json']]), 'code' => self::code()['index.tsx']]],
+            [SubmitBlock::class, $code([])],
             [RemoveBlock::class, ['type' => 'site/other']],
             // The text that a block gets when a person adds the image later.
             [DescribeMedia::class, ['id' => $image->id, 'alt' => 'An oak chair']],

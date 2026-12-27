@@ -114,7 +114,8 @@ export function ConfirmDialog({
                         setOpen(false);
                         form.onSuccess?.(page);
                     }}
-                    className="space-y-4"
+                    // What is wide in it, such as code, scrolls there.
+                    className="min-w-0 space-y-4"
                 >
                     {({ processing, errors }) => (
                         <>

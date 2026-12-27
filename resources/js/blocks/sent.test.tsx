@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { act } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -13,6 +15,7 @@ import {
     checkSource,
     modules,
     targetComponents,
+    uiComponents,
 } from '@/blocks/source-rules.mjs';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -123,10 +126,6 @@ test('the fallback stays when the file is not there, and comes back after an err
             await serve(source.replace('useState(0)', 'useState(3)')),
             /Three is too many/,
         ],
-        [
-            await serve("import a from 'axios'; export default a;"),
-            /cannot import "axios"/,
-        ],
     ] as const) {
         const container = document.body.appendChild(
             document.createElement('div'),
@@ -142,6 +141,92 @@ test('the fallback stays when the file is not there, and comes back after an err
     quiet.mockRestore();
 });
 
+test('what the page does not have does not build', async () => {
+    for (const name of [
+        'axios',
+        'https://evil.example/x.js',
+        './other',
+        '@/components/ui/nope',
+    ]) {
+        await expect(
+            buildSource(`import { A } from '${name}'; export default A;`),
+        ).rejects.toMatchObject({
+            errors: [{ text: `A block cannot import "${name}".` }],
+        });
+    }
+});
+
+test('the rules refuse the same in a page as in Node, where a server may have none', () => {
+    const directory = mkdtempSync(`${tmpdir()}/narvi-rules-`);
+    const file = `${directory}/index.tsx`;
+    writeFileSync(`${directory}/block.json`, read('block.json'));
+
+    for (const [line, rule] of [
+        ["fetch('/x');", 'global'],
+        ['requestAnimationFrame(() => {});', 'global'],
+        ["const a = {}['constructor'];", 'member'],
+        [
+            'const a = <p dangerouslySetInnerHTML={{ __html: title }} />;',
+            'member',
+        ],
+        ['const a = [title][title];', 'member'],
+        ["const a = import('react');", 'syntax'],
+        ['const a = <a href={title} />;', 'url'],
+        ['const a = <script />;', 'element'],
+    ]) {
+        const refused = source.replace(
+            'const [count,',
+            `${line}\n    const [count,`,
+        );
+        writeFileSync(file, refused);
+        const found = checkSource(refused, block);
+
+        expect(typeof document).toBe('object');
+        expect(
+            found.map(({ rule }) => rule),
+            line,
+        ).toContain(rule);
+        expect(
+            JSON.parse(
+                execFileSync(
+                    'node',
+                    ['resources/js/blocks/verify-source.mjs', file],
+                    { encoding: 'utf8' },
+                ),
+            ),
+        ).toEqual(found.map((violation) => ({ file, ...violation })));
+    }
+
+    expect(
+        checkSource(
+            "import { Nope } from '@/components/ui/nope'; export default Nope;",
+            block,
+        )[0].rule,
+    ).toBe('import');
+});
+
+test('after an error whoever pressed a button of the block goes on from its place', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const container = document.body.appendChild(document.createElement('div'));
+    const file = await serve(source);
+    const root = createRoot(container);
+    act(() => root.render(draw(page(file))));
+    await settle();
+
+    const button = [...container.querySelectorAll('button')].find(
+        ({ textContent }) => textContent!.startsWith('Pressed'),
+    )!;
+    button.focus();
+
+    for (let presses = 0; presses < 3; presses++) {
+        act(() => button.click());
+    }
+
+    expect(document.activeElement?.textContent).toBe('In its place');
+    act(() => root.unmount());
+    quiet.mockRestore();
+});
+
 test('without a file, as in the panel, there is the fallback or nothing', () => {
     const [, , sent] = page(undefined);
 
@@ -150,9 +235,13 @@ test('without a file, as in the panel, there is the fallback or nothing', () => 
 });
 
 test('the page has every module that the source rules let a block import', async () => {
-    const components = readdirSync('resources/js/components/ui')
-        .filter((file) => !/\.test\.|^sidebar/.test(file))
-        .map((file) => `@/components/ui/${file.replace(/\.tsx?$/, '')}`);
+    expect(uiComponents.toSorted()).toEqual(
+        readdirSync('resources/js/components/ui')
+            .filter((file) => !/\.test\.|^sidebar/.test(file))
+            .map((file) => file.replace(/\.tsx?$/, ''))
+            .toSorted(),
+    );
+    const components = uiComponents.map((name) => `@/components/ui/${name}`);
 
     for (const [pattern, names] of modules) {
         const found = [

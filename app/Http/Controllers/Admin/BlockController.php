@@ -94,6 +94,10 @@ class BlockController extends Controller
             // The blocks of the tree and those it can hold that are there, for their names.
             'parts' => (object) array_map(fn (BlockDefinition $part): string => $part->title, array_intersect_key($registry->blocks, array_flip($types))),
             'usages' => array_values(self::places(array_values(array_unique(array_column($installer->usages($block->type), 'file'))))),
+            // Only when the dialog that goes back to it asks: an old version can be large.
+            'version' => Inertia::optional(fn (): ?array => $request->user()?->can('administer') === true
+                ? BlockVersion::query()->where('type', $block->type)->findOrFail($request->integer('version'))->only(['id', 'files'])
+                : null),
         ]);
     }
 
@@ -189,6 +193,11 @@ class BlockController extends Controller
         $built = $request->validate([
             'built' => ['required', 'string', 'not_regex:/\x00/', fn (string $attribute, mixed $value, Closure $fail) => is_string($value) && strlen($value) > BlockVersion::MAX_BUILT ? $fail(__('The built file is larger than :size KB.', ['size' => intdiv(BlockVersion::MAX_BUILT, 1024)])) : null],
         ])['built'];
+        // Sent twice, such as from a second tab: the file that visitors have is the one that is kept.
+        if (! $block->isHeld()) {
+            return;
+        }
+
         $files = self::files($block);
 
         try {
@@ -204,11 +213,27 @@ class BlockController extends Controller
     private function approved(string $type): RedirectResponse
     {
         // Read again: what visitors get now, which for one with code depends on the switch of the site too.
-        Inertia::flash('toast', app(BlockRegistry::class)->blocks[$type]->isHeld()
-            ? ['type' => 'warning', 'message' => __('Approved, but visitors do not see :type yet: “Run blocks with code” is off under Site, Identity, or its file could not be written.', ['type' => $type])]
-            : ['type' => 'success', 'message' => __('Approved. Visitors see :type on the pages that use it.', ['type' => $type])]);
+        Inertia::flash('toast', match (self::stopped(app(BlockRegistry::class)->blocks[$type])) {
+            'switch' => ['type' => 'warning', 'message' => __('Approved, but visitors do not see :type yet: “Run blocks with code” is off under Site, Identity.', ['type' => $type])],
+            'file' => ['type' => 'warning', 'message' => __('Approved, but visitors do not see :type yet: its file could not be written. The web server needs permission to write in storage/app/public/blocks.', ['type' => $type])],
+            null => ['type' => 'success', 'message' => __('Approved. Visitors see :type on the pages that use it.', ['type' => $type])],
+        });
 
         return redirect()->route('admin.blocks.show', explode('/', $type));
+    }
+
+    /**
+     * Why visitors do not get a block with code that is approved. Null when they do, and for one that is not approved.
+     *
+     * @return 'switch'|'file'|null
+     */
+    private static function stopped(BlockDefinition $block): ?string
+    {
+        return match (true) {
+            $block->review !== 'approved' || ! $block->isHeld() => null,
+            Site::current()->runs_code_blocks => 'file',
+            default => 'switch',
+        };
     }
 
     /**
@@ -237,11 +262,17 @@ class BlockController extends Controller
     }
 
     /**
-     * Put a version that was approved before in place of the block there is, at once.
+     * Put a version that was approved before in place of the block there is, at once. The rules on the source may be stricter since, and the
+     * server may have no Node to ask them again: the browser of the administrator did, when it showed the version.
      */
-    public function goBack(string $namespace, string $name, int $version, Installer $installer): RedirectResponse
+    public function goBack(string $namespace, string $name, int $version, Request $request, Installer $installer): RedirectResponse
     {
         $version = BlockVersion::query()->where('type', "$namespace/$name")->findOrFail($version);
+        $known = BlockReview::query()->firstWhere(['type' => $version->type, 'hash' => $version->hash])?->violations;
+
+        if (! $request->boolean('checked') || ! in_array($known, [null, []], true)) {
+            throw ValidationException::withMessages(['checks' => __('This version does not pass the checks of today, so you cannot go back to it.')]);
+        }
 
         // The files and the approval together, or none of them.
         $violations = $installer->together(fn (): array => DB::transaction(function () use ($installer, $version): array {
@@ -328,8 +359,9 @@ class BlockController extends Controller
             'before' => $before === null ? null : BlockVersion::query()->whereKey($before->id)->sole()->files,
             'examples' => $this->examples($revealed, $revealed->blocks[$block->type], $block->fixtures, $budget, $bytes),
             'theme' => Theme::css(Site::current()->theme),
-            // Approved, and still not shown: the switch of the site is off.
-            'isOff' => $block->review === 'approved' && $block->isHeld(),
+            // What visitors have while they do not get the block, for its first example.
+            'fallback' => $this->fallback($block, $registry),
+            'stopped' => self::stopped($block),
             'versions' => $versions->map(fn (BlockVersion $version): array => [
                 'id' => $version->id,
                 'isCurrent' => $version->hash === $block->hash && $block->review === 'approved',
@@ -337,6 +369,17 @@ class BlockController extends Controller
                 'at' => $version->approved_at,
             ])->all(),
         ];
+    }
+
+    private function fallback(BlockDefinition $block, BlockRegistry $registry): ?stdClass
+    {
+        if ($block->fallback === null) {
+            return null;
+        }
+
+        $tree = $registry->tree($block, $block->fixtures[0]->props, '');
+
+        return $registry->check($tree, BlockLoader::FIXTURES, '') === [] ? $registry->example($tree) : null;
     }
 
     /**

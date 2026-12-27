@@ -53,6 +53,10 @@ const elsewhere: Record<string, () => Promise<Module>> = {
     ),
 };
 
+/** Whether a block can import this. */
+export const isShared = (name: string) =>
+    Object.hasOwn(here, name) || Object.hasOwn(elsewhere, name);
+
 /**
  * The modules of this page for a block that was built apart: the same React and the same helpers, so that its hooks work and the context of the
  * engine reaches it. They are what source-rules.mjs lets a block import, and nothing else.
@@ -61,15 +65,13 @@ export async function share(names: string[]) {
     const found = new Map(
         await Promise.all(
             names.map(async (name) => {
-                const module = Object.hasOwn(here, name)
-                    ? here[name]
-                    : Object.hasOwn(elsewhere, name)
-                      ? await elsewhere[name]()
-                      : undefined;
-
-                if (!module) {
+                if (!isShared(name)) {
                     throw new Error(`A block cannot import "${name}".`);
                 }
+
+                const module = Object.hasOwn(here, name)
+                    ? here[name]
+                    : await elsewhere[name]();
 
                 // As the code of esbuild knows a module of ES, whose "default" is what the block means by it.
                 return [name, { ...module, __esModule: true }] as const;

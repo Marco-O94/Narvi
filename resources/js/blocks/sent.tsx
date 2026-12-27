@@ -1,4 +1,4 @@
-import { Children, Component, useEffect, useState } from 'react';
+import { Children, Component, createRef, useEffect, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -53,7 +53,11 @@ function load(file: string) {
     if (!files.has(file)) {
         files.set(
             file,
-            (import(/* @vite-ignore */ file) as Promise<Built>).then(assemble),
+            Promise.all([
+                import(/* @vite-ignore */ file) as Promise<Built>,
+                // assemble() needs it: not one after the other.
+                import('@/blocks/shared'),
+            ]).then(([built]) => assemble(built)),
         );
         files.get(file)!.catch(() => files.delete(file));
     }
@@ -108,11 +112,34 @@ class SentBoundary extends Component<
 > {
     state = { failed: false };
 
+    place = createRef<HTMLDivElement>();
+
     static getDerivedStateFromError() {
         return { failed: true };
     }
 
+    getSnapshotBeforeUpdate() {
+        return document.activeElement;
+    }
+
+    /** What was pressed went away with the block: whoever uses the keyboard goes on from here, and a screen reader reads what came. */
+    componentDidUpdate(
+        _: unknown,
+        { failed }: { failed: boolean },
+        focused: Element | null,
+    ) {
+        if (this.state.failed && !failed && focused?.isConnected === false) {
+            this.place.current?.focus();
+        }
+    }
+
     render() {
-        return this.state.failed ? this.props.fallback : this.props.children;
+        return this.state.failed ? (
+            <div ref={this.place} tabIndex={-1} className="outline-none">
+                {this.props.fallback}
+            </div>
+        ) : (
+            this.props.children
+        );
     }
 }

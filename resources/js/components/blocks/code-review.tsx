@@ -13,8 +13,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppearance } from '@/hooks/use-appearance';
-import { lineDiff } from '@/lib/line-diff';
-import { t, tx } from '@/lib/t';
+import { changedParts, lineDiff } from '@/lib/line-diff';
+import type { DiffLine } from '@/lib/line-diff';
+import { t, tn, tx } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import { unlock } from '@/routes/admin/blocks';
 
@@ -39,8 +40,10 @@ export type Code = {
     examples: { name: string; tree: BlockNode | null }[];
     /** The CSS of the theme of the site. */
     theme: string;
-    /** It is approved, and the site gives visitors no block with code. */
-    isOff: boolean;
+    /** What visitors have while they do not get it, for the first example. */
+    fallback: BlockNode | null;
+    /** Why visitors do not get it although it is approved: the switch of the site, or a file that the server could not write. */
+    stopped: 'switch' | 'file' | null;
     versions: {
         id: number;
         isCurrent: boolean;
@@ -52,12 +55,39 @@ export type Code = {
 /** How far the checks are. "found" is what the server keeps, and decides whether the block can be approved. */
 export type Checks = {
     built: string | undefined;
-    /** Why they could not run here. That says nothing of the block. */
+    /** Why they could not run here, in a sentence. That says nothing of the block. */
     problem: string | undefined;
+    /** The server has what this run found. Until then "found" is that of an earlier one. */
+    isOver: boolean;
     onReport: (failures: PreviewReport['failures']) => void;
+    onProblem: (error: unknown) => void;
 };
 
-/** How long the examples may take, in milliseconds. */
+const couldNotRun = (reason: unknown) =>
+    t(
+        'The checks could not run in this browser: :reason. Reload the page, or try another browser.',
+        { reason: String(reason).replace(/\.$/, '') },
+    );
+
+/** What the rules refuse in the source. They parse it, and never run it. */
+async function refusedIn(files: Files): Promise<Violation[]> {
+    const { checkSource } = await import('@/blocks/source-rules.mjs');
+
+    return checkSource(files['index.tsx'], JSON.parse(files['block.json'])).map(
+        ({
+            path,
+            rule,
+            message,
+        }: Pick<Violation, 'path' | 'rule' | 'message'>) => ({
+            file: 'index.tsx',
+            path,
+            rule,
+            message,
+        }),
+    );
+}
+
+/** How long the frame may take to start, and then the examples, in milliseconds. */
 const patience = 30_000;
 
 /** How long the frame has to be quiet, in milliseconds: an example can also fail right after it is drawn. */
@@ -116,6 +146,7 @@ export function useCodeChecks({
 }): Checks {
     const [built, setBuilt] = useState<string>();
     const [problem, setProblem] = useState<string>();
+    const [isOver, setIsOver] = useState(false);
     const patient = useRef<ReturnType<typeof setTimeout>>(undefined);
     const latest = useRef({ type, found, code });
     const stored = useRef<string>(undefined);
@@ -135,11 +166,35 @@ export function useCodeChecks({
                 }));
             const key = keyOf(all);
 
-            if (key === (stored.current ?? keyOf(latest.current.found))) {
+            if (key === stored.current) {
                 return;
             }
 
+            if (
+                stored.current === undefined &&
+                key === keyOf(latest.current.found)
+            ) {
+                setIsOver(true);
+
+                return;
+            }
+
+            const failed = (message: string) => {
+                stored.current = undefined;
+                setProblem(message);
+            };
+            const notSaved = () => {
+                failed(
+                    t(
+                        'The result of the checks could not be saved, so the block cannot be approved yet. Reload the page to try again.',
+                    ),
+                );
+
+                return false;
+            };
+
             stored.current = key;
+            setIsOver(false);
             router.put(
                 BlockController.check.url({ ...latest.current.type, hash }),
                 { violations: all },
@@ -149,10 +204,13 @@ export function useCodeChecks({
                     preserveScroll: true,
                     preserveState: true,
                     showProgress: false,
-                    onError: (errors) => {
-                        stored.current = undefined;
-                        setProblem(Object.values(errors)[0]);
+                    onSuccess: () => {
+                        setProblem(undefined);
+                        setIsOver(true);
                     },
+                    onError: (errors) => failed(Object.values(errors)[0]),
+                    onHttpException: notSaved,
+                    onNetworkError: notSaved,
                 },
             );
         },
@@ -162,6 +220,25 @@ export function useCodeChecks({
     const onReport = useCallback(
         (failures: PreviewReport['failures']) => {
             clearTimeout(patient.current);
+
+            if (failures === null) {
+                setProblem(undefined);
+                patient.current = setTimeout(
+                    () =>
+                        report([
+                            {
+                                file: 'index.tsx',
+                                path: '',
+                                rule: 'render',
+                                message: `The examples did not finish in ${patience / 1000} seconds: the block may loop without end.`,
+                            },
+                        ]),
+                    patience,
+                );
+
+                return;
+            }
+
             const examples = latest.current.code?.examples ?? [];
             const all = [
                 ...examples.map(({ name, tree }) => ({
@@ -198,6 +275,11 @@ export function useCodeChecks({
         [report],
     );
 
+    const onProblem = useCallback((error: unknown) => {
+        clearTimeout(patient.current);
+        setProblem(couldNotRun(error));
+    }, []);
+
     useEffect(() => {
         const files = latest.current.code?.files;
 
@@ -209,46 +291,24 @@ export function useCodeChecks({
         stored.current = undefined;
         setBuilt(undefined);
         setProblem(undefined);
+        setIsOver(false);
 
         const check = async () => {
-            const source = files['index.tsx'];
-            const { checkSource } = await import('@/blocks/source-rules.mjs');
-            const refused = checkSource(
-                source,
-                JSON.parse(files['block.json']),
-            );
+            const refused = await refusedIn(files);
 
             if (refused.length > 0) {
-                return refused.map(
-                    ({
-                        path,
-                        rule,
-                        message,
-                    }: Pick<Violation, 'path' | 'rule' | 'message'>) => ({
-                        file: 'index.tsx',
-                        path,
-                        rule,
-                        message,
-                    }),
-                );
+                return refused;
             }
 
             const { buildSource } = await import('@/blocks/build-source');
-            const file = await buildSource(source);
+            const file = await buildSource(files['index.tsx']);
 
             if (isHere) {
                 setBuilt(file);
-                // The frame answers with onReport() once it has tried them.
+                // The frame answers with onReport() when it starts. Until then nothing of the block ran, so it is not its fault.
                 patient.current = setTimeout(
                     () =>
-                        report([
-                            {
-                                file: 'index.tsx',
-                                path: '',
-                                rule: 'render',
-                                message: `The examples did not finish in ${patience / 1000} seconds: the block may loop without end. When it does not, the browser or the server of the site stops the frame that shows it.`,
-                            },
-                        ]),
+                        setProblem(couldNotRun(t('the preview did not start'))),
                     patience,
                 );
             }
@@ -269,66 +329,81 @@ export function useCodeChecks({
             .then(
                 (violations) =>
                     isHere && violations.length > 0 && report(violations),
-                (error: unknown) => isHere && setProblem(String(error)),
+                (error: unknown) => isHere && onProblem(error),
             );
 
         return () => {
             isHere = false;
             clearTimeout(patient.current);
         };
-    }, [hash, report]);
+    }, [hash, report, onProblem]);
 
-    return { built, problem, onReport };
+    return { built, problem, isOver, onReport, onProblem };
 }
 
 /** How the checks went, in the card with the answer. */
 export function ChecksResult({
-    checks: { built, problem },
+    checks: { problem, isOver },
     found,
+    isApproved,
 }: {
     checks: Checks;
     found: Violation[] | null;
+    isApproved: boolean;
 }) {
+    const isNow = isOver && !problem;
+    const hasFailed = !!found?.length;
+
     return (
         <div role="status" className="space-y-2 text-sm/6">
-            <p className={cn((problem || found?.length) && 'text-danger')}>
-                {problem
-                    ? t(
-                          'The checks could not run in this browser: :reason. Reload the page, or try another browser.',
-                          { reason: problem.replace(/\.$/, '') },
-                      )
-                    : found === null ||
-                        (found.length === 0 && built === undefined)
-                      ? t('The checks are running…')
-                      : found.length === 0
-                        ? t(
-                              'The checks passed: the rules on the source, the build and each example.',
-                          )
-                        : t(
-                              'The checks did not pass, so the block cannot be approved. An agent reads what they found with get_block.',
-                          )}
+            <p
+                className={cn(
+                    (problem || (isNow && hasFailed)) && 'text-danger',
+                )}
+            >
+                {problem ??
+                    (!isOver
+                        ? t('The checks are running…')
+                        : !hasFailed
+                          ? t(
+                                'The checks passed: the rules on the source, the build and each example.',
+                            )
+                          : isApproved
+                            ? t(
+                                  'The checks did not pass, and the block is approved: visitors may have it now. Refuse it, or have it corrected and sent again. An agent reads what they found with get_block.',
+                              )
+                            : t(
+                                  'The checks did not pass, so the block cannot be approved. An agent reads what they found with get_block.',
+                              ))}
             </p>
-            {!!found?.length && (
-                <ul className="max-h-80 list-disc space-y-1 overflow-auto pl-5 wrap-anywhere">
-                    {found.map((violation) => (
-                        <li key={keyOf([violation])}>
-                            <span className="font-mono text-[0.8125rem]/6">
-                                {violation.file} {violation.path}
-                            </span>{' '}
-                            {violation.message}
-                        </li>
-                    ))}
-                </ul>
+            {hasFailed && !isNow && (
+                <p className="text-muted-foreground">
+                    {t('What they found the last time:')}
+                </p>
             )}
+            {hasFailed && <ViolationList violations={found} />}
         </div>
     );
 }
+
+const ViolationList = ({ violations }: { violations: Violation[] }) => (
+    <ul className="max-h-80 list-disc space-y-1 overflow-auto pl-5 wrap-anywhere">
+        {violations.map((violation) => (
+            <li key={keyOf([violation])}>
+                <span className="font-mono text-[0.8125rem]/6">
+                    {violation.file} {violation.path}
+                </span>{' '}
+                {violation.message}
+            </li>
+        ))}
+    </ul>
+);
 
 /** The examples of the block, one under the other, in the frame where its code runs. */
 export function CodeExamples({
     type,
     code,
-    checks: { built, onReport },
+    checks: { built, onReport, onProblem },
 }: {
     type: string;
     code: Code;
@@ -384,6 +459,11 @@ export function CodeExamples({
                 aria-label={t('Preview')}
                 className="max-h-[70svh] overflow-auto bg-muted p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset md:p-8"
             >
+                <p className="mb-4 max-w-prose text-sm/6 text-muted-foreground">
+                    {t(
+                        'Images and the fonts of the site are not loaded here: an image is an empty frame, and the texts have a font of your computer.',
+                    )}
+                </p>
                 {built === undefined ? (
                     <p className="max-w-prose text-sm/6 text-muted-foreground">
                         {t(
@@ -400,6 +480,7 @@ export function CodeExamples({
                             isDark={mode === 'dark'}
                             width={width}
                             onReport={onReport}
+                            onProblem={onProblem}
                         />
                     </div>
                 )}
@@ -426,44 +507,95 @@ export function CodeSource({ files, before }: Pick<Code, 'files' | 'before'>) {
         >
             <div className="space-y-5">
                 {names.map((name) => (
-                    <div key={name} className="space-y-1.5">
-                        <h3 className="font-mono text-[0.8125rem]/6 font-medium">
-                            {name}
-                            {before && before[name] === files[name] && (
-                                <span className="font-sans font-normal text-muted-foreground">
-                                    {' '}
-                                    {t('has not changed')}
-                                </span>
-                            )}
-                        </h3>
-                        <pre
-                            // It scrolls, and holds nothing that takes the focus.
-                            tabIndex={0}
-                            aria-label={name}
-                            className="max-h-128 overflow-auto rounded-md bg-muted p-3 font-mono text-[0.8125rem]/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        >
-                            {before && before[name] !== files[name] ? (
-                                <Differences
-                                    before={before[name]}
-                                    after={files[name]}
-                                />
-                            ) : (
-                                files[name]
-                            )}
-                        </pre>
-                    </div>
+                    <SourceFile
+                        key={name}
+                        name={name}
+                        before={before?.[name]}
+                        after={files[name]}
+                    />
                 ))}
             </div>
         </SectionCard>
     );
 }
 
-const Differences = ({ before, after }: { before: string; after: string }) => {
-    const lines = useMemo(() => lineDiff(before, after), [before, after]);
+/** A file to read, or what changed in it, where the lines far from a change are folded. */
+function SourceFile({
+    name,
+    before,
+    after,
+}: {
+    name: string;
+    before: string | undefined;
+    after: string;
+}) {
+    const lines = useMemo(
+        () =>
+            before === undefined || before === after
+                ? null
+                : lineDiff(before, after),
+        [before, after],
+    );
+    const count = (change: DiffLine['change']) =>
+        lines!.filter((line) => line.change === change).length;
 
-    return lines.map(({ change, text }, index) => (
+    return (
+        <div className="space-y-1.5">
+            <h3 className="font-mono text-[0.8125rem]/6 font-medium">
+                {name}
+                {before !== undefined && (
+                    <span className="font-sans font-normal text-muted-foreground">
+                        {' '}
+                        {lines
+                            ? [
+                                  tn(
+                                      ':count line added|:count lines added',
+                                      count('added'),
+                                  ),
+                                  tn(
+                                      ':count line removed|:count lines removed',
+                                      count('removed'),
+                                  ),
+                              ].join(', ')
+                            : t('has not changed')}
+                    </span>
+                )}
+            </h3>
+            <div
+                // It scrolls, and may hold nothing that takes the focus.
+                tabIndex={0}
+                role="group"
+                aria-label={name}
+                className="max-h-128 overflow-auto rounded-md bg-muted p-3 font-mono text-[0.8125rem]/5 whitespace-pre outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+                {lines
+                    ? changedParts(lines).map(({ isFar, lines }, index) =>
+                          isFar ? (
+                              // Two texts to read: their lines never move.
+                              // eslint-disable-next-line react/no-array-index-key
+                              <details key={index}>
+                                  <summary className="cursor-pointer font-sans text-muted-foreground">
+                                      {tn(
+                                          ':count line that has not changed|:count lines that have not changed',
+                                          lines.length,
+                                      )}
+                                  </summary>
+                                  <Lines lines={lines} />
+                              </details>
+                          ) : (
+                              // eslint-disable-next-line react/no-array-index-key
+                              <Lines key={index} lines={lines} />
+                          ),
+                      )
+                    : after}
+            </div>
+        </div>
+    );
+}
+
+const Lines = ({ lines }: { lines: DiffLine[] }) =>
+    lines.map(({ change, text }, index) => (
         <span
-            // Two texts to read: their lines never move.
             // eslint-disable-next-line react/no-array-index-key
             key={index}
             className={cn(
@@ -475,15 +607,17 @@ const Differences = ({ before, after }: { before: string; after: string }) => {
             {signs[change]} {text}
         </span>
     ));
-};
 
 /** The versions that were approved, to go back to one. */
 export function Versions({
     type,
+    files,
     versions,
     isLocked,
 }: {
     type: { namespace: string; name: string };
+    /** Those there are now. */
+    files: Files;
     versions: Code['versions'];
     /** Whether the password was not typed for a while. */
     isLocked: boolean;
@@ -524,31 +658,136 @@ export function Versions({
                                 </Link>
                             </Button>
                         ) : (
-                            <ConfirmDialog
+                            <GoBack
+                                type={type}
+                                id={id}
+                                files={files}
                                 open={open === `version ${id}`}
                                 onOpenChange={(open) =>
                                     setOpen(open ? `version ${id}` : null)
                                 }
-                                trigger={
-                                    <Button size="sm" variant="outline">
-                                        {t('Go back to it')}
-                                    </Button>
-                                }
-                                title={t('Go back to this version?')}
-                                description={t(
-                                    'It takes the place of the block there is now, and visitors get it at once on the pages that use it.',
-                                )}
-                                confirmLabel={t('Go back to it')}
-                                tone="default"
-                                form={BlockController.goBack.form({
-                                    ...type,
-                                    version: id,
-                                })}
                             />
                         )}
                     </li>
                 ))}
             </ul>
         </SectionCard>
+    );
+}
+
+/** Shows what would change, and asks the rules on the source of today again: the server may not be able to. */
+function GoBack({
+    type,
+    id,
+    files,
+    open,
+    onOpenChange,
+}: {
+    type: { namespace: string; name: string };
+    id: number;
+    files: Files;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}) {
+    const { version } = usePage<{
+        version?: { id: number; files: Files } | null;
+    }>().props;
+    const there = version?.id === id ? version.files : undefined;
+    const [found, setFound] = useState<Violation[]>();
+    const [problem, setProblem] = useState<string>();
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+
+        const failed = () => {
+            setProblem(
+                t(
+                    'This version could not be loaded. Close this, and open it again.',
+                ),
+            );
+
+            return false;
+        };
+        setProblem(undefined);
+        router.reload({
+            only: ['version'],
+            data: { version: id },
+            preserveUrl: true,
+            showProgress: false,
+            onHttpException: failed,
+            onNetworkError: failed,
+        });
+    }, [open, id]);
+
+    useEffect(() => {
+        if (!open || !there) {
+            return;
+        }
+
+        let isHere = true;
+        refusedIn(there).then(
+            (found) => isHere && setFound(found),
+            (error: unknown) => isHere && setProblem(couldNotRun(error)),
+        );
+
+        return () => {
+            isHere = false;
+        };
+    }, [open, there]);
+
+    return (
+        <ConfirmDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            trigger={
+                <Button size="sm" variant="outline">
+                    {t('Go back to it')}
+                </Button>
+            }
+            title={t('Go back to this version?')}
+            description={t(
+                'It takes the place of the block there is now, and visitors get it at once on the pages that use it.',
+            )}
+            confirmLabel={t('Go back to it')}
+            tone="default"
+            disabled={!there || found?.length !== 0}
+            data={{ checked: true }}
+            form={BlockController.goBack.form({ ...type, version: id })}
+        >
+            <div role="status" className="space-y-2 text-sm/6">
+                {problem ? (
+                    <p className="text-danger">{problem}</p>
+                ) : !there || !found ? (
+                    <p>{t('The checks are running…')}</p>
+                ) : (
+                    found.length > 0 && (
+                        <>
+                            <p className="text-danger">
+                                {t(
+                                    'This version does not pass the checks of today, so you cannot go back to it.',
+                                )}
+                            </p>
+                            <ViolationList violations={found} />
+                        </>
+                    )
+                )}
+            </div>
+            {there && (
+                <div className="max-h-[50svh] space-y-4 overflow-auto">
+                    {names
+                        .filter((name) => files[name] !== there[name])
+                        .map((name) => (
+                            <SourceFile
+                                key={name}
+                                name={name}
+                                before={files[name]}
+                                after={there[name]}
+                            />
+                        ))}
+                </div>
+            )}
+        </ConfirmDialog>
     );
 }

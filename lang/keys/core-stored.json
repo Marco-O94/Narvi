@@ -88,6 +88,7 @@
         "The type must be in the \":namespace\" namespace.",
         "The \"core\" namespace is for the blocks shipped with Narvi. Use \"site\".",
         "A block with code that comes in at runtime is in the namespace \"site\".",
+        "A fallback stands inside the section that the page gives the block, so it cannot start with one. Start it with a core/stack or a core/box.",
         "The \":namespace\" namespace is for the blocks of the module \":owner\".",
         "The pattern is not a valid regular expression.",
         "Only a prop has a role. For a list give it to the prop with the list, or to the props of its items.",

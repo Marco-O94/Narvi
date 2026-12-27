@@ -39,6 +39,28 @@ export function lineDiff(before: string, after: string): DiffLine[] {
     ];
 }
 
+/** How many equal lines are shown around a change. */
+const near = 3;
+
+/** The lines in parts: those around a change, and those far from any, which a screen can fold. */
+export function changedParts(lines: DiffLine[]) {
+    const parts: { isFar: boolean; lines: DiffLine[] }[] = [];
+
+    lines.forEach((line, index) => {
+        const isFar = lines
+            .slice(Math.max(0, index - near), index + near + 1)
+            .every(({ change }) => change === 'same');
+
+        if (parts.at(-1)?.isFar !== isFar) {
+            parts.push({ isFar, lines: [] });
+        }
+
+        parts.at(-1)!.lines.push(line);
+    });
+
+    return parts;
+}
+
 function between(old: string[], now: string[]): DiffLine[] {
     const width = now.length + 1;
     const isTooLong = old.length * now.length > maxPairs;

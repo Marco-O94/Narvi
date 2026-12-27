@@ -35,9 +35,9 @@ PHP sees new paths, so PHP-FPM needs no reload, also with `opcache.validate_time
 It replaces the code, the packages, the assets, and the loose files of `public/`, such as the icon, when they are as they were shipped. It changes the database only through the
 migrations of the release.
 
-It never touches `.env`, the uploaded images, the blocks installed at runtime, or files in `public/` that are not of Narvi. The blocks that a site keeps in `blocks/site/` go along to the new version, when they are composites or markup blocks.
+It never touches `.env`, the uploaded images, the blocks installed at runtime, or files in `public/` that are not of Narvi. The blocks that a site keeps in `blocks/site/` go along to the new version, when they are composites or markup blocks. A block with code that came in at runtime is not in `blocks/`, and stays with the others installed that way.
 
-Some sites have code that an archive does not hold: a [module](modules.md) of your own, a primitive block, or [server-side rendering](install.md#server-side-rendering). An update would drop it, so Narvi refuses to install
+Some sites have code that an archive does not hold: a [module](modules.md) of your own, a primitive block in `blocks/`, or [server-side rendering](install.md#server-side-rendering). An update would drop it, so Narvi refuses to install
 one there. Deploy such a site [with git](#a-site-deployed-with-git).
 
 ## With the button

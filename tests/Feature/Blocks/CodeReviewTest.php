@@ -15,16 +15,19 @@ use App\Models\BlockReview;
 use App\Models\BlockVersion;
 use App\Models\Page;
 use App\Models\User;
+use App\PageWarnings;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
+use Narvi\Core\Blocks\Violation;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
@@ -111,7 +114,7 @@ class CodeReviewTest extends TestCase
         $save(false);
         $isHeld();
         $this->assertSame('approved', $this->block()->review);
-        $this->get(route('admin.blocks.show', ['site', 'counter']))->assertInertia(fn (Assert $inertia) => $inertia->where('block.code.isOff', true));
+        $this->get(route('admin.blocks.show', ['site', 'counter']))->assertInertia(fn (Assert $inertia) => $inertia->where('block.code.stopped', 'switch')->where('block.code.fallback.children.0.props.text', 'Pressed'));
         NarviServer::tool(GetBlock::class, ['type' => self::TYPE])->assertStructuredContentPaths(['review' => 'approved', 'warnings.0.message' => fn (string $message): bool => str_contains($message, 'Run blocks with code')]);
 
         NarviServer::tool(SaveSite::class, ['revision' => Site::current()->revision, 'runs_code_blocks' => true])->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'person');
@@ -149,15 +152,26 @@ class CodeReviewTest extends TestCase
         $version = BlockVersion::sole();
         $goBack = route('admin.blocks.go-back', ['site', 'counter', $version->id]);
 
-        $this->post($goBack)->assertRedirect(route('password.confirm'));
+        $checked = ['checked' => true];
+        $this->post($goBack, $checked)->assertRedirect(route('password.confirm'));
         $this->get(route('admin.blocks.unlock', ['site', 'counter', 'version' => $version->id]))->assertRedirect(route('password.confirm'));
-        $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()])->post($goBack)->assertForbidden();
+        $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()])->post($goBack, $checked)->assertForbidden();
         $this->assertSame($second, $this->block()->hash);
 
         $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()]);
         $this->get(route('admin.blocks.unlock', ['site', 'counter', 'version' => $version->id]))->assertInertiaFlash('unlocked', "version $version->id");
-        $this->post(route('admin.blocks.go-back', ['site', 'other', $version->id]))->assertNotFound();
-        $this->post($goBack)->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+        $this->get(route('admin.blocks.show', ['site', 'counter']))->assertInertia(fn (Assert $page) => $page->missing('version'));
+        // The dialog asks for it, to show what would change.
+        $ask = fn () => $this->get(route('admin.blocks.show', ['site', 'counter', 'version' => $version->id]), ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion(), 'X-Inertia-Partial-Component' => 'admin/blocks/show', 'X-Inertia-Partial-Data' => 'version'])->assertOk();
+        $this->assertEquals(['id' => $version->id, 'files' => self::code()], $ask()->json('props.version'));
+        $this->actingAs(User::factory()->create());
+        $this->assertNull($ask()->json('props.version'));
+        $this->actingAs($admin);
+        $this->post(route('admin.blocks.go-back', ['site', 'other', $version->id]), $checked)->assertNotFound();
+        // The browser asked the rules of today, and says so.
+        $this->post($goBack)->assertSessionHasErrors('checks');
+        $this->assertSame($second, $this->block()->hash);
+        $this->post($goBack, $checked)->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
         $this->assertSame([$first, 'approved', false], [$this->block()->hash, $this->block()->review, $this->block()->isHeld()]);
         $this->visit('/count')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.children.0.file', "/storage/blocks/$first.js"));
     }
@@ -172,7 +186,7 @@ class CodeReviewTest extends TestCase
         $this->page();
 
         $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()])
-            ->post(route('admin.blocks.go-back', ['site', 'counter', $version->id]))->assertSessionHasErrors('violations/0');
+            ->post(route('admin.blocks.go-back', ['site', 'counter', $version->id]), ['checked' => true])->assertSessionHasErrors('violations/0');
         $this->assertSame([$hash, 'waiting'], [$this->block()->hash, $this->block()->review]);
     }
 
@@ -204,6 +218,128 @@ class CodeReviewTest extends TestCase
 
         $this->assertFalse($this->block()->isHeld());
         $this->assertSame(self::BUILT, File::get($this->served($hash)));
+    }
+
+    public function test_a_version_that_failed_the_checks_does_not_come_back_and_a_block_that_fails_later_is_told(): void
+    {
+        $this->install();
+        $this->approve();
+        $hash = (string) $this->block()->hash;
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()]);
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page->where('administration.failingBlocks', 0));
+
+        // Such as after an update with stricter rules. One browser that fails takes nothing from visitors.
+        $violation = ['file' => 'index.tsx', 'path' => '2:5', 'rule' => 'global', 'message' => 'No fetch.'];
+        $this->put(route('admin.blocks.check', ['site', 'counter', $hash]), ['violations' => [$violation]])->assertSessionHasNoErrors();
+        $this->assertFalse($this->block()->isHeld());
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page->where('administration.failingBlocks', 1));
+
+        BlockReview::answer($this->block(), 'refused');
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page->where('administration.failingBlocks', 0));
+        $this->post(route('admin.blocks.go-back', ['site', 'counter', BlockVersion::sole()->id]), ['checked' => true])->assertSessionHasErrors('checks');
+        $this->assertSame(['refused', [$violation]], [$this->block()->review, BlockReview::sole()->violations]);
+    }
+
+    public function test_a_visitor_who_came_just_before_a_refusal_does_not_put_the_file_back(): void
+    {
+        $this->install();
+        $this->approve();
+        $file = $this->served((string) $this->block()->hash);
+        $this->app->forgetInstance(BlockRegistry::class);
+        $isFirst = true;
+        BlockReview::retrieved(function () use (&$isFirst, $file): void {
+            if ($isFirst) {
+                $isFirst = false;
+                BlockReview::query()->update(['state' => 'refused']);
+                File::delete($file);
+            }
+        });
+
+        $this->assertTrue($this->block()->isHeld());
+        $this->assertFileDoesNotExist($file);
+    }
+
+    public function test_a_second_approval_changes_nothing(): void
+    {
+        $this->install();
+        $this->approve();
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('admin.blocks.approve', ['site', 'counter', $this->block()->hash]), ['built' => 'another'])->assertSessionHasNoErrors();
+
+        $this->assertSame([self::BUILT, self::BUILT], [BlockVersion::sole()->built, File::get($this->served((string) $this->block()->hash))]);
+    }
+
+    public function test_files_that_another_process_replaced_are_not_approved(): void
+    {
+        $this->install();
+        $hash = (string) $this->block()->hash;
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()]);
+        $this->put(route('admin.blocks.check', ['site', 'counter', $hash]), ['violations' => []]);
+
+        // The registry of this request read the old ones.
+        $this->block();
+        File::append("$this->installed/".self::TYPE.'/index.tsx', '// more');
+        $this->post(route('admin.blocks.approve', ['site', 'counter', $hash]), ['built' => self::BUILT])->assertSessionHasErrors('hash');
+        $this->assertDatabaseEmpty('block_versions');
+        $this->assertSame('waiting', BlockReview::sole()->state);
+    }
+
+    public function test_the_file_of_a_block_that_somebody_deleted_by_hand_goes_away(): void
+    {
+        $this->install();
+        $this->approve();
+        $file = $this->served((string) $this->block()->hash);
+        BlockReview::withdraw($this->app->make(BlockRegistry::class));
+        $this->assertFileExists($file);
+
+        File::deleteDirectory("$this->installed/".self::TYPE);
+        $this->app->forgetInstance(BlockRegistry::class);
+        BlockReview::withdraw($this->app->make(BlockRegistry::class));
+        $this->assertFileDoesNotExist($file);
+    }
+
+    public function test_a_file_that_cannot_be_written_is_named_as_the_cause_and_not_the_switch(): void
+    {
+        $this->install();
+        // A file where the directory should be.
+        File::ensureDirectoryExists(dirname($this->installed).'/public');
+        File::put(dirname($this->installed).'/public/blocks', '');
+
+        $this->answer()->assertSessionHasNoErrors()->assertInertiaFlash('toast.message', 'Approved, but visitors do not see site/counter yet: its file could not be written. The web server needs permission to write in storage/app/public/blocks.');
+        $this->get(route('admin.blocks.show', ['site', 'counter']))->assertInertia(fn (Assert $page) => $page->where('block.code.stopped', 'file'));
+        NarviServer::tool(GetBlock::class, ['type' => self::TYPE])->assertStructuredContentPath('warnings.0.message', fn (string $message): bool => str_contains($message, 'storage/app/public/blocks') && ! str_contains($message, 'Run blocks with code'));
+    }
+
+    public function test_a_press_that_acts_on_a_held_block_is_told(): void
+    {
+        $this->install();
+        $button = self::pageBlock('core/button', ['label' => 'Open', 'action' => (object) ['do' => 'open', 'target' => 'count']]);
+        $target = self::pageBlock(self::TYPE, ['title' => 'A']);
+        [$button->id, $target->id] = ['button', 'count'];
+        $rules = fn (): array => array_map(fn (Violation $warning): string => "$warning->path [$warning->rule]", PageWarnings::for([$button, $target], $this->app->make(BlockRegistry::class)));
+
+        $this->assertSame(['/0/props/action [action]', '/1 [approval]'], $rules());
+        $this->approve();
+        $this->assertSame([], $rules());
+    }
+
+    public function test_a_server_without_node_stores_the_block_and_leaves_the_checks_to_the_browser(): void
+    {
+        Site::current()->save(['agents_send_code' => true]);
+        $path = (string) getenv('PATH');
+        putenv('PATH=/nowhere');
+
+        try {
+            NarviServer::tool(SubmitBlock::class, self::sent(code: "export default function Counter({ title }: { title: string }) {\n    fetch(title);\n    return <p>{title}</p>;\n}\n"))
+                ->assertOk()->assertStructuredContentPaths(['source_checked' => false, 'review' => 'waiting']);
+        } finally {
+            putenv("PATH=$path");
+        }
+
+        NarviServer::tool(GetBlock::class, ['type' => self::TYPE])->assertStructuredContentPath('checks', 'not_run');
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('admin.blocks.approve', ['site', 'counter', $this->block()->hash]), ['built' => self::BUILT])->assertSessionHasErrors('checks');
+        $this->assertTrue($this->block()->isHeld());
     }
 
     public function test_a_block_that_somebody_put_on_the_disk_can_be_checked_and_approved(): void

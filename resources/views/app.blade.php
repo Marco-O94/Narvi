@@ -44,6 +44,10 @@
             @endif
         @endif
 
+        @foreach ($code ?? [] as $file)
+            <link rel="modulepreload" href="{{ $file }}">
+        @endforeach
+
         @if (($icon ?? null) !== null)
             <link rel="icon" href="{{ App\MediaVariants::iconSrc($icon, 48) }}">
             <link rel="apple-touch-icon" href="{{ App\MediaVariants::iconSrc($icon, 180) }}">
@@ -51,8 +55,8 @@
             <link rel="icon" href="/favicon.ico" sizes="any">
             <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         @endif
-        @foreach (array_filter($verification ?? [], is_string(...)) as $name => $code)
-            <meta name="{{ $name }}" content="{{ $code }}">
+        @foreach (array_filter($verification ?? [], is_string(...)) as $name => $value)
+            <meta name="{{ $name }}" content="{{ $value }}">
         @endforeach
 
         @isset($fonts)
@@ -77,8 +81,8 @@
         @endif
         @isset($share)
             <link rel="canonical" href="{{ $share['url'] }}">
-            @foreach ($alternates ?? [] as $code => $path)
-                <link rel="alternate" hreflang="{{ $code }}" href="{{ App\Site::url($path) }}">
+            @foreach ($alternates ?? [] as $tag => $path)
+                <link rel="alternate" hreflang="{{ $tag }}" href="{{ App\Site::url($path) }}">
             @endforeach
             @foreach ($head['feeds'] as $path => $name)
                 <link rel="alternate" type="application/rss+xml" title="{{ $name }}" href="{{ App\Site::url($path) }}">

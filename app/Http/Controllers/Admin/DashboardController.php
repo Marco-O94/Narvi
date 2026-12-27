@@ -6,6 +6,7 @@ use App\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Installation\Check;
 use App\Installation\Checks;
+use App\Models\BlockReview;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Proposal;
@@ -170,13 +171,14 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array{pendingAccounts: int, waitingBlocks: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
+     * @return array{pendingAccounts: int, waitingBlocks: int, failingBlocks: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
      */
     private function administration(Modules $modules, Site $site, bool $homePage, bool $warnsAboutRendering): array
     {
         return [
             'pendingAccounts' => User::waiting()->count(),
             'waitingBlocks' => app(BlockRegistry::class)->waiting(),
+            'failingBlocks' => BlockReview::failing(app(BlockRegistry::class)),
             'setup' => [
                 'homePage' => $homePage,
                 'header' => $site->header !== [],

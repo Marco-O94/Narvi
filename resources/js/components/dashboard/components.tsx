@@ -74,6 +74,8 @@ export type DashboardData = {
     administration: {
         pendingAccounts: number;
         waitingBlocks: number;
+        /** Those that visitors have, and that did not pass the checks when they last ran. */
+        failingBlocks: number;
         setup: Record<SetupStep, boolean>;
         moduleSetup: ModuleStep[];
         /** Null when all is well. */
@@ -157,6 +159,7 @@ function NeedsAttention({
 }: DashboardData) {
     const pending = administration?.pendingAccounts ?? 0;
     const held = administration?.waitingBlocks ?? 0;
+    const failing = administration?.failingBlocks ?? 0;
     const update = administration?.update;
     const waiting = [
         ...(update
@@ -197,6 +200,17 @@ function NeedsAttention({
                       title: tn(
                           ':count block is waiting for approval|:count blocks are waiting for approval',
                           held,
+                      ),
+                      href: blocks.url(),
+                  },
+              ]
+            : []),
+        ...(failing > 0
+            ? [
+                  {
+                      title: tn(
+                          ':count approved block does not pass its checks any more|:count approved blocks do not pass their checks any more',
+                          failing,
                       ),
                       href: blocks.url(),
                   },

@@ -118,7 +118,7 @@ class PageController extends Controller
             'skip' => $this->public->words('skip', $site),
             ...$blocks,
             'images' => (object) Media::images($blocks, $site->language),
-        ])->withViewData([...$this->public->look($site), 'title' => $title, 'language' => $site->language, 'noindex' => true])->toResponse($request);
+        ])->withViewData([...$this->public->look($site), 'title' => $title, 'language' => $site->language, 'noindex' => true, 'code' => PublicPage::code([...$blocks['header'], ...$blocks['footer']])])->toResponse($request);
 
         return $this->public->robots($response->setStatusCode($status), true);
     }

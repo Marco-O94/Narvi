@@ -5,7 +5,16 @@ import { expect, test, vi } from 'vite-plus/test';
 import { CodePreview, previewDocument } from '@/components/blocks/code-preview';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-vi.mock('virtual:narvi-preview', () => ({ default: "'</script><b>'" }));
+const runtime = vi.hoisted(() => ({ text: "'</script><b>'" }));
+vi.mock('virtual:narvi-preview', () => ({
+    get default() {
+        if (!runtime.text) {
+            throw new Error('No network');
+        }
+
+        return runtime.text;
+    },
+}));
 
 const preview = {
     type: 'site/a',
@@ -44,7 +53,12 @@ test('the frame has no origin, and only what it says itself counts', async () =>
     const reports = vi.fn();
     await act(async () =>
         root.render(
-            <CodePreview {...preview} width={390} onReport={reports} />,
+            <CodePreview
+                {...preview}
+                width={390}
+                onReport={reports}
+                onProblem={vi.fn()}
+            />,
         ),
     );
     const frame = document.querySelector('iframe')!;
@@ -65,5 +79,34 @@ test('the frame has no origin, and only what it says itself counts', async () =>
     });
     expect(reports).toHaveBeenCalledWith([]);
     expect(frame.style.height).toBe('99px');
+
+    // It starts again, such as in other colours.
+    void say(frame.contentWindow, {
+        narvi: 'preview',
+        height: 0,
+        failures: null,
+    });
+    expect(reports).toHaveBeenLastCalledWith(null);
+    expect(frame.style.height).toBe('99px');
+    act(() => root.unmount());
+});
+
+test('what draws the frame does not load: that is no fault of the block', async () => {
+    runtime.text = '';
+    const [reports, problems] = [vi.fn(), vi.fn()];
+    const root = createRoot(document.createElement('div'));
+    await act(async () =>
+        root.render(
+            <CodePreview
+                {...preview}
+                width={390}
+                onReport={reports}
+                onProblem={problems}
+            />,
+        ),
+    );
+    await vi.waitFor(() => expect(problems).toHaveBeenCalledOnce());
+
+    expect(reports).not.toHaveBeenCalled();
     act(() => root.unmount());
 });

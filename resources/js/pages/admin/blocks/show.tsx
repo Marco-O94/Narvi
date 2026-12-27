@@ -22,7 +22,11 @@ import {
     Versions,
 } from '@/components/blocks/code-review';
 import type { Checks, Code, Violation } from '@/components/blocks/code-review';
-import { DeviceSwitch, usePreviewWidth } from '@/components/blocks/preview';
+import {
+    DeviceSwitch,
+    PreviewFrame,
+    usePreviewWidth,
+} from '@/components/blocks/preview';
 import { schemaType } from '@/components/blocks/schema';
 import type { PropSchema } from '@/components/blocks/schema';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -200,9 +204,10 @@ export default function BlockDetail({
                     )}
                     {code && <CodeSource {...code} />}
                     {block.tree && <MadeOf tree={block.tree} parts={parts} />}
+                    {code?.fallback && <Fallback tree={code.fallback} />}
                     {block.fallback && (
                         <MadeOf
-                            title={t('Fallback')}
+                            title={t('What the fallback is made of')}
                             tree={block.fallback}
                             parts={parts}
                         />
@@ -213,6 +218,7 @@ export default function BlockDetail({
                     {code && code.versions.length > 0 && (
                         <Versions
                             type={route(block.type)}
+                            files={code.files}
                             versions={code.versions}
                             isLocked={isLocked}
                         />
@@ -246,7 +252,9 @@ function Approval({
     const isCode = written !== null && 'code' in written;
     const isReady =
         !isCode ||
-        (checks.built !== undefined && review.violations?.length === 0);
+        (checks.isOver &&
+            checks.built !== undefined &&
+            review.violations?.length === 0);
     // What visitors have while they do not get it.
     const inItsPlace = fallback
         ? t(
@@ -295,9 +303,11 @@ function Approval({
                                       'Visitors see nothing in its place. Look at each example in the three widths and read the markup and the style, then approve it only if you want every visitor to see it.',
                                   )
                             : state === 'approved'
-                              ? code?.isOff
+                              ? code?.stopped
                                   ? t(
-                                        'It is approved, but “Run blocks with code” is off under Site, Identity.',
+                                        code.stopped === 'switch'
+                                            ? 'It is approved, but “Run blocks with code” is off under Site, Identity.'
+                                            : 'It is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.',
                                     ) +
                                     ' ' +
                                     inItsPlace
@@ -317,6 +327,7 @@ function Approval({
                         <ChecksResult
                             checks={checks}
                             found={review.violations}
+                            isApproved={state === 'approved'}
                         />
                     )}
                     {state !== 'waiting' && review.reviewedAt && (
@@ -386,6 +397,7 @@ function Approval({
                                             <ChecksResult
                                                 checks={checks}
                                                 found={review.violations}
+                                                isApproved={false}
                                             />
                                         )}
                                     </ConfirmDialog>
@@ -735,6 +747,25 @@ function Written({ markup, style }: { markup: string; style: string }) {
                         ),
                 )}
             </div>
+        </SectionCard>
+    );
+}
+
+/** What visitors have in place of a block with code while they do not get it. It is made of blocks that the site has, so the panel can draw it. */
+function Fallback({ tree }: { tree: BlockNode }) {
+    // A new array on each render would clear the error of a block that failed, and render it again.
+    const nodes = useMemo(() => [tree], [tree]);
+
+    return (
+        <SectionCard
+            icon={ListTree}
+            title={t('Fallback')}
+            description={t(
+                'What visitors see until the block is approved and its code is loaded, without JavaScript and after an error. Here with the settings of the first example.',
+            )}
+        >
+            {/* Narrow, so that its texts can be read in this column. */}
+            <PreviewFrame tree={nodes} width={640} className="max-h-128" />
         </SectionCard>
     );
 }

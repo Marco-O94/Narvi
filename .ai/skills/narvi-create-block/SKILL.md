@@ -41,7 +41,7 @@ No tool does either: tell the user. To change one that visitors see, install the
 ### Send one with code to a running site
 
 1. Look at `agents_send_code` in `get_site`. While it is `false`, `submit_block` is refused with the rule `not_allowed`: tell the user that an administrator turns on "Agents may send blocks with code" in the panel, under Site, Identity. No tool does.
-2. Write the three files as steps 4 to 6 say, with a type in `site`. Add a `fallback` to `block.json`: a tree of other blocks, as the `tree` of a composite, that says the same without the behaviour. Visitors have it until the approval, without JavaScript and after an error.
+2. Write the three files as steps 4 to 6 say, with a type in `site`. Add a `fallback` to `block.json`: a tree of other blocks, as the `tree` of a composite, that says the same without the behaviour. Visitors have it until the approval, without JavaScript and after an error. Start it with a `core/stack` or a `core/box`, never with a `core/section`, and make it about as tall as the block, so that the page does not jump.
 3. Call `submit_block` with `block`, `fixtures`, `code`, which is the text of `index.tsx`, and `dry_run: true`. Fix every violation, then call it without `dry_run`.
 4. Give the user the `review_url`. An administrator sees the source and the preview there, and approves or refuses it.
 5. When `source_checked` was `false`, or the user says that the checks did not pass, read `checks` and `violations` of `get_block`, correct the files and send all three again.
@@ -435,14 +435,14 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 | `element`, `attribute`, `text`, `prop`, `id`, `slot`, `markup`, `style` | Something in a markup block that is not on its lists: `path` is `/markup` or `/style`                      | Read the message, and `found`: see "Markup blocks" in `docs/blocks.md` |
 | `size`                                                                  | Too many blocks or too much text once the tree is expanded                                                 | Use fewer blocks, or bind a long prop fewer times                      |
 
-`install_block`, `remove_block` and `composites` of `save_page` add these:
+`install_block`, `submit_block`, `remove_block` and `composites` of `save_page` add these:
 
-| Rule        | Usual cause                                                              | Fix                                                                         |
-| ----------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `kind`      | The block is a primitive                                                 | Write a composite or a markup block, or add the primitive to the repository |
-| `namespace` | The type is in `core`, or in the namespace of a module                   | Use `site`                                                                  |
-| `shipped`   | A block of that type ships in `blocks/`                                  | Choose another type                                                         |
-| `pattern`   | The type is not `namespace/name` in lowercase                            | Fix the type                                                                |
-| `installed` | `composites` holds a type that is already installed with another content | Choose another type, or send `replace: true` to change it on every page     |
-| `in_use`    | A page, the header, the footer or another block uses it                  | Take it out of every place named, then remove it                            |
-| `exists`    | No block of that type was installed at runtime                           | Check `source` in `list_blocks`                                             |
+| Rule        | Usual cause                                                                                   | Fix                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `kind`      | A primitive without its `index.tsx`, or another kind sent with `submit_block`                 | Send all three files with `submit_block`, or the other kind with `install_block` |
+| `namespace` | The type is in `core` or in the namespace of a module, or a block with code is outside `site` | Use `site`                                                                       |
+| `shipped`   | A block of that type ships in `blocks/`                                                       | Choose another type                                                              |
+| `pattern`   | The type is not `namespace/name` in lowercase                                                 | Fix the type                                                                     |
+| `installed` | `composites` holds a type that is already installed with another content                      | Choose another type, or send `replace: true` to change it on every page          |
+| `in_use`    | A page, the header, the footer or another block uses it                                       | Take it out of every place named, then remove it                                 |
+| `exists`    | No block of that type was installed at runtime                                                | Check `source` in `list_blocks`                                                  |

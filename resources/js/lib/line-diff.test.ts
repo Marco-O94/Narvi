@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { lineDiff } from '@/lib/line-diff';
+import { changedParts, lineDiff } from '@/lib/line-diff';
 
 const signs = { same: ' ', added: '+', removed: '-' };
 const diff = (before: string, after: string) =>
@@ -16,6 +16,22 @@ test('it says which lines went and which came, and keeps the others', () => {
     ]);
     expect(diff('a\na', 'a')).toEqual([' a', '-a']);
     expect(diff('a', 'a')).toEqual([' a']);
+});
+
+test('the lines far from a change are apart, to fold them', () => {
+    const parts = (before: string, after: string) =>
+        changedParts(lineDiff(before, after)).map(
+            ({ isFar, lines }) =>
+                (isFar ? '~' : '') + lines.map(({ text }) => text).join(''),
+        );
+
+    expect(
+        parts(
+            'abcdefghijkl'.split('').join('\n'),
+            'abcdefgXijkl'.split('').join('\n'),
+        ),
+    ).toEqual(['~abcd', 'efghXijk', '~l']);
+    expect(parts('a\nb', 'a\nc')).toEqual(['abc']);
 });
 
 test('two long texts with nothing in common do not stop the page', () => {

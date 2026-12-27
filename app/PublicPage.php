@@ -118,6 +118,7 @@ final readonly class PublicPage
                 'image' => $image,
             ],
             'head' => $this->head($page, $site),
+            'code' => self::code(array_merge(...array_values($blocks))),
             'structuredData' => $noindex ? null : $this->structuredData->json($page, $site, $url, $description, $image, $structuredData),
         ])->toResponse($request);
 
@@ -271,6 +272,18 @@ final readonly class PublicPage
         }
 
         return $head;
+    }
+
+    /**
+     * The files of the blocks whose code came in at runtime, for the head: the browser gets them with the scripts of the page, and what stands in
+     * their place is there for as short as it can.
+     *
+     * @param  list<stdClass>  $blocks  expanded
+     * @return list<string>
+     */
+    public static function code(array $blocks): array
+    {
+        return array_values(array_unique(array_merge([], ...array_map(fn (stdClass $block): array => [...isset($block->file) ? [$block->file] : [], ...self::code($block->children)], $blocks))));
     }
 
     /**

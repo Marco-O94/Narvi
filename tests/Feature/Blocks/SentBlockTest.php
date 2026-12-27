@@ -4,6 +4,7 @@ namespace Tests\Feature\Blocks;
 
 use App\Models\BlockReview;
 use App\Models\Page;
+use App\Models\Proposal;
 use App\Models\User;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,10 +75,15 @@ class SentBlockTest extends TestCase
             ->where('blocks.0.children.0.file', self::FILE)
             ->where('blocks.0.children.0.children.0.props.text', 'Inside')
             ->where('blocks.0.children.0.fallback.children.0.props.text', 'Press here')
-            ->where('header.0.file', self::FILE));
-        $this->get('/nothing-here')->assertNotFound()->assertInertia(fn (Assert $inertia) => $inertia->where('header.0.file', self::FILE));
+            ->where('header.0.file', self::FILE))
+            // Once, although the header has it too.
+            ->assertSeeHtmlInOrder(['<link rel="modulepreload" href="'.self::FILE.'">', '</head>']);
+        $this->get('/nothing-here')->assertNotFound()->assertSeeHtml('<link rel="modulepreload" href="'.self::FILE.'">')->assertInertia(fn (Assert $inertia) => $inertia->where('header.0.file', self::FILE));
 
         $this->actingAs(User::factory()->admin()->create());
+        Proposal::query()->create(['page_id' => $page->id, 'revision' => $page->revision, 'content' => (object) ['path' => '/count', 'title' => 'New', 'blocks' => $page->blocks], 'keep_redirect' => false]);
+        // The page as visitors would see it, but for the code.
+        $this->get(route('admin.pages.proposal.preview', $page))->assertOk()->assertDontSee('built.js')->assertSee('In its place');
 
         foreach ([route('admin.pages.edit', $page), route('admin.site.part.edit', 'footer'), route('admin.blocks.index'), route('admin.blocks.show', ['site', 'counter']), route('admin.blocks.example', ['site', 'counter'])] as $address) {
             $this->get($address)->assertOk()->assertDontSee('built.js');
@@ -106,6 +112,7 @@ class SentBlockTest extends TestCase
             '/fallback/props/text [bind]' => $tree(['props' => ['text' => ['$bind' => 'other']]]),
             '/fallback/type [reference]' => $tree(['type' => 'site/none']),
             '/fallback/props/text [type]' => $tree(['props' => ['text' => 4]]),
+            '/fallback/type [section]' => ['type' => 'core/section', 'version' => 1, 'props' => (object) [], 'children' => []],
             '/fallback [cycle]' => $tree(['type' => self::TYPE, 'props' => ['title' => 'A']]),
         ] as $expected => $fallback) {
             $this->assertContains("site/counter/block.json $expected", array_map(fn (Violation $violation): string => "$violation->file $violation->path [$violation->rule]", $this->install(['fallback' => $fallback])));

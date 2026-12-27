@@ -24,7 +24,7 @@ export default function Counter({ title, children }: Props) {
                 className="h-32 text-highlight"
                 draw={(pen, { width, height, time, color }) => {
                     pen.set({ fillStyle: color });
-                    pen.fillRect(0, 0, (width * (time % 5)) / 5, height);
+                    pen.fillRect(0, 0, width * (1 - (time % 5) / 5), height);
                 }}
             />
             <Button onClick={() => setCount(count + 1)}>

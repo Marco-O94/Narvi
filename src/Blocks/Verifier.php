@@ -222,6 +222,11 @@ final class Verifier
             }
         }
 
+        // The page puts the block in a section, which is no place for another.
+        if ($violations === [] && $block->tree === null && $registry->expand($registry->tree($block, $block->fixtures[0]->props))->type === 'core/section') {
+            $violations[] = new Violation(BlockLoader::MANIFEST, '/fallback/type', 'section', 'A fallback stands inside the section that the page gives the block, so it cannot start with one. Start it with a core/stack or a core/box.', $block->fallback?->type);
+        }
+
         return $violations;
     }
 
