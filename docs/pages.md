@@ -241,7 +241,7 @@ the block it uses was changed, is logged as an error and left out, and the rest 
 same happens to the blocks of a [module that is off](modules.md#on-and-off), without the line in the log. So is one whose component fails in the
 browser, with the error in the browser console only.
 
-A new primitive block needs `npm run build` before a page that uses it can be shown. A composite does not.
+A new primitive block needs `npm run build` before a page that uses it can be shown. A composite and a markup block do not.
 
 ## Revisions and history
 

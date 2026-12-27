@@ -100,7 +100,7 @@ use Throwable;
 
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
-    The colours, the fonts, the corners, the spacing and the texture of every page come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block takes a colour or a font of its own.
+    The colours, the fonts, the corners, the spacing and the texture of every page come from the theme of the site. When a design is asked for, set the theme before you design blocks: get_theme gives the current one and what each choice means, and save_theme changes it, on every page at once. No block of Narvi takes a colour or a font of its own, and in a markup block use the variables of the theme.
 
     Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 

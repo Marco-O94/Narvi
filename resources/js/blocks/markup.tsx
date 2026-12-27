@@ -170,11 +170,14 @@ function drawOne(node: Node, use: Use, inSvg: boolean): ReactNode {
 
     if (tag === 'img') {
         const { src } = node.attributes;
-        const address = typeof src === 'object' && valueOf(src, use);
+        const address = safeUrl(
+            typeof src === 'object'
+                ? (valueOf(src, use) as string | undefined)
+                : undefined,
+        );
 
         return (
-            typeof address === 'string' &&
-            address !== '' && (
+            address && (
                 <BlockImage
                     src={address}
                     alt={`${given.alt ?? ''}`}

@@ -8,7 +8,7 @@ on one line and without markup, because a site shows them as plain text. The top
 ### Added
 
 - A site can have blocks of a new kind, markup: a drawing or a layout in HTML, SVG and CSS that no other block has. Their texts, links and images are settings like those of any block, so people edit them in the builder and agents translate them. They hold no script, their style changes nothing around them or in the blocks inside them, and their movement stops with that of the page.
-- Visitors see a markup block that came in on a running site only after an administrator approves it, under Blocks, with the password. There they see it in a frame of its own, read its markup and its style, and see who sent it and when. The approval is for exactly that content: a block that is replaced waits again, and one can also be refused. A page that uses one can be published before, and shows nothing in its place.
+- Visitors see a markup block that came in on a running site only after an administrator approves it, under Blocks, with the password. There they see it in a frame of its own, read its markup and its style, and see who sent it and when. The approval is for exactly that content: a block that is replaced waits again, and one can also be refused. A page that uses one can be published before, and shows nothing in its place. The menu and the dashboard say how many wait.
 - AI agents can send markup blocks where an administrator allows it, with Agents may send markup blocks under Site, Identity. It is off, and no agent can turn it on or approve a block.
 - A section and a box can appear with a short movement when they first come into view, with Reveal in their settings. Without JavaScript, and for visitors who asked for less movement, the content is there at once.
 - The new block Motion toggle is a button that stops and starts the movement of a page. Animated images, such as a GIF, go on. Put it in the footer of the site or in a page where much moves.
@@ -96,6 +96,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 - The panel in another language names a module that is off in that language too, in the history of the site and in the message after you turn it on or off.
 - Installing or removing a block asks for your password first, and then opens the window: what you chose is no longer lost. When the panel asks for the password after any other change, it says that nothing was changed yet.
+- For visitors who asked for less movement, or stopped that of the page, a movement that would start later no longer starts at all.
 - An address such as /admin/site#theme opens its section also when you type it on the open page, and those of the header and the footer lead to their builder in place of Identity.
 - When you add a redirect, Enter sends the form also from the box Gone for good.
 - In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.

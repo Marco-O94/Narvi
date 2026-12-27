@@ -185,6 +185,14 @@ final readonly class BlockRegistry
     }
 
     /**
+     * How many blocks an administrator has to approve or refuse.
+     */
+    public function waiting(): int
+    {
+        return count(array_filter($this->blocks, fn (BlockDefinition $block): bool => $block->review === 'waiting'));
+    }
+
+    /**
      * What the builder of the admin panel needs to know about each block that an author can use.
      *
      * @return list<array<string, mixed>>

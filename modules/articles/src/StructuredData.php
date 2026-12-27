@@ -4,6 +4,7 @@ namespace Narvi\Articles;
 
 use App\Models\Page;
 use App\Site;
+use Narvi\Core\Blocks\BlockRegistry;
 use stdClass;
 
 /**
@@ -43,7 +44,7 @@ final class StructuredData
             'mainEntityOfPage' => $webPage,
             'headline' => $page->title,
             'inLanguage' => $site->language,
-            'image' => $page->share_image !== null && str_contains((string) json_encode($page->blocks, JSON_UNESCAPED_SLASHES), "\"$page->share_image\"") ? Site::url($page->share_image) : null,
+            'image' => $page->share_image !== null && self::shows($page, $page->share_image) ? Site::url($page->share_image) : null,
             'author' => $article->author !== null && ($hasByline || $hasAuthor) ? self::author($article->author, $site->language, $hasAuthor) : null,
             'datePublished' => $hasByline ? $article->published_on : null,
             'dateModified' => $hasByline ? $article->updated_on : null,
@@ -75,6 +76,14 @@ final class StructuredData
             ]),
             'feeds' => PublicController::listed($site->language)->exists() ? [Addresses::current()->feed($site->language) => $site->name] : [],
         ];
+    }
+
+    /**
+     * Whether an image is in what visitors get, and not only in a block that waits for an approval.
+     */
+    private static function shows(Page $page, string $image): bool
+    {
+        return str_contains((string) json_encode(array_map(app(BlockRegistry::class)->expand(...), $page->blocks), JSON_UNESCAPED_SLASHES), "\"$image\"");
     }
 
     /**

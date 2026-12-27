@@ -91,6 +91,14 @@ class PublicArticlesTest extends TestCase
         $this->assertSame(['@type', '@id', 'mainEntityOfPage', 'headline', 'inLanguage'], array_keys(self::node($response, 'Article')));
         $response->assertDontSee('Anna');
 
+        // The image is part of the article when visitors get it, and not in a block that shows nothing.
+        $image = '/storage/media/rose.jpg';
+        $holds = fn (string $type): array => ['id' => 'a', 'type' => $type, 'version' => 1, 'props' => (object) ['src' => $image, 'alt' => ''], 'children' => []];
+        $page->update(['share_image' => $image, 'blocks' => [$holds('site/gone')]]);
+        $this->assertArrayNotHasKey('image', self::node($this->get('/roses'), 'Article') ?? []);
+        $page->update(['blocks' => [$holds('core/image')]]);
+        $this->assertStringEndsWith($image, self::node($this->get('/roses'), 'Article')['image']);
+
         // With all that is known of her on the page, all of it is in the markup.
         $page->update(['blocks' => [self::block('author')]]);
         $this->assertSame(['https://example.org/anna'], self::node($this->get('/roses'), 'Article')['author']['sameAs']);

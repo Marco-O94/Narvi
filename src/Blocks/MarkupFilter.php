@@ -57,7 +57,7 @@ final class MarkupFilter
 
     private function __construct(private readonly stdClass $manifest)
     {
-        $this->style = new StyleFilter($manifest->type);
+        $this->style = new StyleFilter($manifest->type, holdsBlocks: $manifest->children !== []);
     }
 
     /**
@@ -208,6 +208,10 @@ final class MarkupFilter
                 $this->refuse('slot', 'Write <slot></slot>, with nothing in it.', null);
             }
 
+            if (self::isHidden($element)) {
+                $this->refuse('a11y', 'The blocks in the <slot></slot> are for everybody, so nothing around it has aria-hidden="true".', '<slot>');
+            }
+
             for ($around = $element->parentElement; $around !== null && $around->localName !== 'html'; $around = $around->parentElement) {
                 if (! in_array($around->localName, self::AROUND_SLOT, true)) {
                     $this->refuse('slot', 'The <slot></slot> cannot be in this element, which does not hold every block. Use a <div>.', "<$around->localName>");
@@ -220,6 +224,11 @@ final class MarkupFilter
         // <title> and <text> are elements of a drawing, and in HTML they are something else.
         if (! in_array($tag, $isDrawing ? $lists->svg : $lists->html, true)) {
             $this->refuse('element', 'This element is only for inside an <svg>.', "<$tag>");
+        }
+
+        // The parser of HTML takes any element of HTML in these two, and the browser draws none there.
+        if ($element->parentElement?->namespaceURI === self::SVG && in_array($element->parentElement->localName, ['title', 'desc'], true)) {
+            $this->refuse('element', 'A <title> and a <desc> of an <svg> hold only text.', "<$tag>");
         }
 
         $attributes = new stdClass;
@@ -240,7 +249,54 @@ final class MarkupFilter
             $this->refuse('attribute', 'An <img> has a "src" and an "alt", both a prop. An alt="" is for a decoration.', '<img>');
         }
 
+        if (! $isDrawing || $element->parentElement?->namespaceURI !== self::SVG) {
+            $this->checkName($element);
+        }
+
         return (object) ['tag' => $tag, 'attributes' => $attributes, 'children' => $this->children($element, $depth + 1)];
+    }
+
+    /**
+     * Who does not see the block hears what a drawing and a link are, or that the drawing says nothing.
+     *
+     * @param  Element  $element  of HTML, or a whole <svg>
+     */
+    private function checkName(Element $element): void
+    {
+        $tag = $element->localName;
+
+        if (self::isHidden($element)) {
+            if ($tag === 'a') {
+                $this->refuse('a11y', 'A link in something with aria-hidden="true" takes the focus, and nobody hears what it is. Hide only the decoration in it.', '<a>');
+            }
+        } elseif ($tag === 'a' && ! self::says($element)) {
+            $this->refuse('a11y', 'A link says where it leads: put a text in it, or an <img> with an "alt", or give it an "aria-label".', '<a>');
+        } elseif ($element->getAttribute('role') === 'img' && ! self::isNamed($element)) {
+            $this->refuse('a11y', 'With role="img" an element has a name: an "aria-label" or an "aria-labelledby", and an <svg> can have a <title>.', "<$tag>");
+        } elseif ($tag === 'svg' && ! self::says($element)) {
+            $this->refuse('a11y', 'A drawing that says nothing has aria-hidden="true". One that says something has role="img" and an "aria-label".', '<svg>');
+        }
+    }
+
+    private static function isHidden(Element $element): bool
+    {
+        return $element->closest('[aria-hidden]') !== null;
+    }
+
+    private static function isNamed(Element $element): bool
+    {
+        return trim($element->getAttribute('aria-label').$element->getAttribute('aria-labelledby').$element->getAttribute('alt')) !== ''
+            || ($element->namespaceURI === self::SVG && array_any(iterator_to_array($element->childNodes), fn (Node $node): bool => $node instanceof Element && $node->localName === 'title' && trim((string) $node->textContent) !== ''));
+    }
+
+    /**
+     * Whether there is something to hear in it.
+     */
+    private static function says(Node $node): bool
+    {
+        return $node instanceof Text
+            ? trim($node->data) !== ''
+            : $node instanceof Element && ! $node->hasAttribute('aria-hidden') && (self::isNamed($node) || array_any(iterator_to_array($node->childNodes), self::says(...)));
     }
 
     /**
@@ -322,7 +378,7 @@ final class MarkupFilter
             if ($index % 2 === 1) {
                 $prop = $this->prop($part, 'words');
 
-                if (($prop->format ?? null) === 'inline' && ($isDrawing || $text->parentElement?->closest('a') !== null)) {
+                if (($prop->format ?? null) === 'inline' && ($isDrawing || $text->parentElement?->closest('a, [aria-hidden]') !== null)) {
                     $this->refuse('prop', 'A prop with the format "inline" can hold a link, so it is not for here.', $part);
                 }
 
@@ -363,7 +419,12 @@ final class MarkupFilter
             'value' => $isNumber ? null : 'This attribute takes a prop that is a number.',
             'class' => $schema->type === 'string' && isset($schema->enum) && ! array_any($schema->enum, fn (mixed $one): bool => ! is_string($one) || preg_match(self::NAME, $one) !== 1) ? null : 'A class comes from a prop with an "enum" of names.',
             'address' => $schema->type === 'string' && ($schema->pattern ?? null) === SchemaValidator::ADDRESS ? null : 'The address of a link comes from a prop with the "pattern" of "href" in core/button.',
-            'image' => $schema->type === 'string' && ($schema->format ?? null) === 'image' ? null : 'An image comes from a prop with "format": "image".',
+            // A default is part of the block, which loads nothing from another address by itself. Any other comes from who writes the page.
+            'image' => match (true) {
+                $schema->type !== 'string' || ($schema->format ?? null) !== 'image' || ($schema->pattern ?? null) !== SchemaValidator::ADDRESS => 'An image comes from a prop with "format": "image" and the "pattern" of "src" in core/image.',
+                isset($schema->default) && ! str_starts_with($schema->default, '/') => 'The "default" of an image is a path of this site, such as "/storage/media/...". Upload the image there, or leave the default out.',
+                default => null,
+            },
             default => 'This attribute takes no prop.',
         };
 

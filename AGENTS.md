@@ -13,7 +13,7 @@ An agent builds with the first of these that is enough:
 | What it sends | How it gets in | Built |
 | --- | --- | --- |
 | Pages, the theme, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
-| Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | No |
+| Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | In part: the [actions between blocks](docs/blocks.md#actions-between-blocks) |
 | Markup and style of its own, without script | Blocks of kind `markup` through the MCP server, with the scope `admin`, off until an administrator turns it on in the panel. Filtered, kept inside its block, and shown to visitors once an administrator approved exactly that content | Yes |
 | A block with code | A package that waits where no visitor sees it. The source rules check it, and an administrator who saw its source and its preview turns it on | No |
 | Anything else | This repository, behind review and `narvi:verify` | Yes |
@@ -63,7 +63,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `docs/install.md`                                      | Installing and diagnosing a site, caches, and server-side rendering                                                                                                 |
 | `docs/pages.md`                                        | What a page holds, how it is validated, its path, its redirects, its language and its translations, how it is published, its revisions and history, the trash. Read it before writing one                        |
 | `docs/site.md`                                         | What every page shares: name, description, languages, share image, theme, header and footer, and what search engines get                                                       |
-| `docs/mcp.md`                                          | The MCP server through which an agent manages pages, the site settings and composite blocks: how to connect it locally or over HTTP, tokens and scopes, its tools, an example |
+| `docs/mcp.md`                                          | The MCP server through which an agent manages pages, the site settings, composite and markup blocks: how to connect it locally or over HTTP, tokens and scopes, its tools, an example |
 | `docs/media.md`                                        | The media library: what is accepted, how it is stored and served, what is not built                                                                                           |
 | `docs/modules.md`                                      | Modules: packages that add blocks, pages, tools and more. Read it before adding an optional feature                                                                           |
 | `docs/blocks.md`                                       | The block contract. Read it before touching a block                                                                                                                           |
@@ -98,7 +98,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/Models/Redirect.php`                              | The paths that lead to a page, or that are gone for good. `Page::save(['keep_redirect' => true])` makes one, and `Redirect::add()` one written by hand                                                   |
 | `app/Rules/PagePath.php`                               | Which paths a page may take. `RedirectPath.php` is for the source of a redirect                                                                                                                                                   |
 | `blocks/<namespace>/<name>/`                           | The blocks. `blocks/core/` holds Narvi's own                                                                                                                                  |
-| `storage/app/blocks/`                                  | The composites installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
+| `storage/app/blocks/`                                  | The composites and the markup blocks installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
 | `storage/app/public/media/`                            | The uploaded images and their smaller copies, served at `/storage/media/`. Not in the repository: only `MediaUpload` and `MediaVariants` write there                      |
 | `resources/js/pages/modules/`, `resources/js/measurement/`, `blocks/<module>/`      | Copies made by `narvi:modules:publish`: edit the module, not these                                                                                                            |
 | `resources/js/components/motion.tsx`                   | Every movement of the panel but those of the builder, off for who asked for less. Not for blocks, layouts or the public site                                                   |

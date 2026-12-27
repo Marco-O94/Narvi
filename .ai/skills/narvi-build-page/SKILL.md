@@ -8,7 +8,7 @@ metadata:
 
 # Build a Narvi page
 
-A page is a list of blocks, written as JSON. You never write HTML, CSS or code. Use the tools of the `narvi` MCP
+A page is a list of blocks, written as JSON. You never write code, and HTML and CSS only in a [markup block](#draw-something-of-its-own), where the site allows it. Use the tools of the `narvi` MCP
 server. If you do not have them, connect it in one of two ways, as [docs/mcp.md](../../../docs/mcp.md) says:
 
 - **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
@@ -62,7 +62,7 @@ You can make nearly any design with JSON. Follow this order, and stop at the fir
 
 ## Set the look
 
-Colours, fonts, corners, spacing and texture belong to the theme of the site, and every block follows it. No block takes a colour or a font. On a new
+Colours, fonts, corners, spacing and texture belong to the theme of the site, and every block follows it. No block of Narvi takes a colour or a font, and in a markup block use the variables of the theme. On a new
 site, or when the user asks for another look, set the theme **before** you design the pages.
 
 1. Call `get_theme`. `theme` is the current one, and `options` lists the values of each choice with what each one means.
@@ -349,7 +349,7 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
 
 A markup block is HTML, SVG and CSS from closed lists, without script. Use it last: a person has to approve each one, and visitors see **nothing in its place** until then.
 
-1. **Look at `agents_send_markup` in `get_site`.** While it is `false` a markup block is refused with the rule `markup`. Do not look for a way around it: build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send markup blocks**.
+1. **Look at `agents_send_markup` in `get_site`.** While it is `false` a markup block is refused with the rule `not_allowed`. Do not look for a way around it: build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send markup blocks**.
 2. **Write the block** as the `narvi-create-block` skill says, steps 4 to 6: `kind` `markup`, with `markup` and `style`. Every text that people read, every link and every image is a prop, written `{{name}}`. Colours and fonts come from the variables of the theme.
 3. **Send it** in `composites` of `save_page`, like a composite, or with `install_block` for the header or the footer. It needs the scope `admin`. Try `dry_run: true` first.
 4. **Tell the user what waits.** `install_block` gives a `review_url`; after `save_page` it is the page of the block under Blocks in the admin panel. An administrator looks at it there and approves or refuses it. No tool can. The warning `approval` stays until then, and nothing else is wrong with the page.
@@ -559,32 +559,33 @@ A refused call changes nothing and returns `"ok": false` with a list:
   block.
 - `found` is the value there, only its start when it is long, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
 
-| Rule                  | What to do                                                                                                                                                                                |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `published`           | The page is public, so it is saved only without the other violations. Fix them, or call `publish_page` with `published: false` first                                                      |
-| `format`              | In a text, a link whose address is not accepted. Write one that is, or a backslash before the `[` when no link is meant                                                                   |
-| `reference`           | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                                           |
-| `version`             | Use the version from `list_blocks`                                                                                                                                                        |
-| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                                          |
-| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                                                      |
-| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                                                          |
-| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                                                       |
-| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                                                  |
-| `exists`              | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions                                  |
-| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                                                     |
-| `action`              | What a press does is wrong: follow the message. The `target` is the `id` of a block that you wrote yourself, in the same list, and `actions` of `list_blocks` says what that block can do |
-| `contrast`            | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                                          |
-| `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page                       |
-| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                                                  |
-| `language`            | The site does not have that language, or another page of the group is in it already. The message says which                                                                               |
-| `texts`               | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                                      |
-| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                                        |
-| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                                                   |
-| `markup`              | The site takes no markup block from an agent. [Build it without, and tell the user](#draw-something-of-its-own)                                                                           |
-| `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                                                     |
-| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                                                    |
-| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                                        |
-| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`                                   |
+| Rule                                | What to do                                                                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `published`                         | The page is public, so it is saved only without the other violations. Fix them, or call `publish_page` with `published: false` first                                                      |
+| `format`                            | In a text, a link whose address is not accepted. Write one that is, or a backslash before the `[` when no link is meant                                                                   |
+| `reference`                         | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                                           |
+| `version`                           | Use the version from `list_blocks`                                                                                                                                                        |
+| `children`                          | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                                          |
+| `unique`                            | Two blocks have the same `id`. Change the second one                                                                                                                                      |
+| `size`                              | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                                                          |
+| `maxItems`, on a list               | Over 200 blocks in one list. Group them in sections                                                                                                                                       |
+| `storage`                           | Remove NUL characters and numbers too large to represent                                                                                                                                  |
+| `exists`                            | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions                                  |
+| `conflict`                          | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                                                     |
+| `action`                            | What a press does is wrong: follow the message. The `target` is the `id` of a block that you wrote yourself, in the same list, and `actions` of `list_blocks` says what that block can do |
+| `contrast`                          | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                                          |
+| `installed`                         | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page                       |
+| `argument`                          | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                                                  |
+| `language`                          | The site does not have that language, or another page of the group is in it already. The message says which                                                                               |
+| `texts`                             | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                                      |
+| `path`                              | The application now uses the path of the page. Ask the user for another, then save                                                                                                        |
+| `forbidden`                         | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                                                   |
+| `not_allowed`                       | The site takes no markup block from an agent. [Build it without, and tell the user](#draw-something-of-its-own)                                                                           |
+| any other, on `/markup` or `/style` | A mistake in a markup block that you sent: correct what the message names. The `narvi-verify-block` skill lists the rules                                                                 |
+| `person`                            | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                                                     |
+| `internal`                          | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                                                    |
+| any other, on `props`               | Compare the value with the schema from `get_block`                                                                                                                                        |
+| any other, on a block               | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`                                   |
 
 Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code, such as a cart,
 say so. Do not force it into a block made for something else.

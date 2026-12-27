@@ -218,6 +218,7 @@ test('the dashboard shows the components in their columns, and nothing for one t
 
 const administration = {
     pendingAccounts: 0,
+    waitingBlocks: 0,
     setup: {
         homePage: true,
         header: false,
@@ -314,6 +315,12 @@ test('an administrator closes the checklist and the warning, and the keyboard go
         expect.anything(),
         expect.objectContaining({ preserveState: true }),
     );
+});
+
+test('a markup block that waits is among what needs attention', () => {
+    show({ administration: { ...administration, waitingBlocks: 2 } });
+
+    expect(screen.textContent).toContain('2 blocks are waiting for approval');
 });
 
 test('the checklist and the warning go away by themselves when all is done', () => {

@@ -295,14 +295,14 @@ what is on the lists, and **refuses the rest: nothing is left out in silence**. 
 
 **A text that people read or hear is always a prop**, so the builder edits it and `translate_page` translates it. What is written in the markup has only spaces, digits, punctuation, signs of mathematics such as `+` and `→`, and currencies.
 
-| Where                                         | The prop                                                                                                                                                                   |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A text: `<p>{{label}}</p>`                    | A string for people, or a number. No `enum`, no `pattern` from `^` to `$`. With `"format": "inline"` it can hold bold, italic and links, but not in an `<a>` or an `<svg>` |
-| `aria-label`, `alt`                           | A string for people, without a `format`. `alt=""` is for a decoration                                                                                                      |
-| `href` of an `<a>`                            | A string with the `pattern` of `href` in `core/button`. It goes through `safeUrl`                                                                                          |
-| `src` of an `<img>`                           | A string with `"format": "image"`. [`BlockImage`](#showing-an-image) shows it, and without an address there is no image                                                    |
-| `class`                                       | A string with an `enum`: its value is the class, so `.calm` in the style is for `"tone": "calm"`                                                                           |
-| A number of a drawing, such as `r` or `width` | An `integer` or a `number`                                                                                                                                                 |
+| Where                                         | The prop                                                                                                                                                                                                                                             |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A text: `<p>{{label}}</p>`                    | A string for people, or a number. No `enum`, no `pattern` from `^` to `$`. With `"format": "inline"` it can hold bold, italic and links, but not in an `<a>` or an `<svg>`                                                                           |
+| `aria-label`, `alt`                           | A string for people, without a `format`. `alt=""` is for a decoration                                                                                                                                                                                |
+| `href` of an `<a>`                            | A string with the `pattern` of `href` in `core/button`. It goes through `safeUrl`                                                                                                                                                                    |
+| `src` of an `<img>`                           | A string with the `format` and the `pattern` of `src` in `core/image`. A `default` is a path of this site: the block itself loads nothing from another address. [`BlockImage`](#showing-an-image) shows it, and without an address there is no image |
+| `class`                                       | A string with an `enum`: its value is the class, so `.calm` in the style is for `"tone": "calm"`                                                                                                                                                     |
+| A number of a drawing, such as `r` or `width` | An `integer` or a `number`                                                                                                                                                                                                                           |
 
 - In an attribute the prop is the whole value. A prop that the page leaves out gives its `default`, or nothing.
 - Every prop of the block is in the markup. A list and an object are not for it: write the number of parts that the design needs, or let the page put blocks in the [slot](#the-blocks-inside-it).
@@ -319,12 +319,13 @@ what is on the lists, and **refuses the rest: nothing is left out in silence**. 
 - Never: script, frames, forms and their fields, buttons, `<style>`, the attribute `style`, `on…`, `target`, `srcset`, `data-…`, `xmlns`, the animations of SVG, and any address that is written. `#name` is an element of the same block, in `href` and in `url(#name)`.
 - Each use of a block in a page has ids of its own, and what refers to them follows.
 - Write what a browser would read: each element closed where it ends, `<tbody>` in a table, values in quotes, no comment.
-- An `<svg>` that says nothing has `aria-hidden="true"`. One that says something has `role="img"` and an `aria-label`.
+- An `<svg>` that says nothing has `aria-hidden="true"`. One that says something has `role="img"` and an `aria-label`. One with none of these, nor a `<text>` or a `<title>`, is refused with the rule `a11y`. So is any `role="img"` without a name, a link without a text or an image that has one, and a link or a slot inside `aria-hidden="true"`.
+- A `<title>` and a `<desc>` hold only text.
 
 ### Style
 
 - **Rules**: `@media`, `@container`, `@supports` and `@keyframes`. `@container (width >= 42rem)` asks for the width of the page, [as every block does](#how-a-block-looks): no block is a container of its own.
-- **Selectors**: elements, classes, ids, `*`, the combinators, `:hover`, `:focus-visible` and the like, `:nth-child()` and its family, `:not()`, `:is()`, `:where()`, `:has()`, `::before`, `::after`, `::marker`, `::first-letter`, `::first-line`, `::selection`. No attributes, and no rule inside another one.
+- **Selectors**: elements, classes, ids, `*`, the combinators, `:hover`, `:focus-visible` and the like, `:nth-child()` and its family, `:not()`, `:is()`, `:where()`, `:has()`, `::before`, `::after`, `::marker`, `::first-letter`, `::first-line`, `::selection`. No attributes, and no rule inside another one. In a block with a [slot](#the-blocks-inside-it) also no `::first-letter`, `::first-line` and `::selection`, and no `text-decoration` and `text-box`: they would change the blocks in it.
 - **Values**: no `url()` but `url(#name)`, no `attr()`, no `!important`, no backslash. `position` is `static`, `relative` or `absolute`. A text in `content` has no words, as in the markup. A comment is dropped.
 - Also refused: whatever gives a name to the whole page or changes what the blocks inside it ask, such as `container`, `view-transition-name`, `anchor-name`, `counter-*` and `direction`. The violation names the property.
 - The classes, the variables and the `@keyframes` of a block are its own: no class of the site reaches it, so Tailwind does nothing there.
@@ -337,7 +338,7 @@ what is on the lists, and **refuses the rest: nothing is left out in silence**. 
 
 - **Its style ends with it.** It is in `@scope`, from the block down to the slot. A Shadow DOM was left out: React cannot take over one that the server wrote, and the builder could not write texts in it.
 - **It keeps to its place.** The element around it cuts off what is drawn outside, also with `absolute` and a high `z-index`, and is never wider than what holds it. The ring around a link at its very edge is cut off too: leave some space.
-- **Its movement stops with that of the page**, with [`core/motion-toggle`](#movement) and for who asked for less, whatever its style says. It then shows the end of each animation. In the builder and in an example it stands still. One that goes on for more than five seconds needs a `core/motion-toggle` in the site.
+- **Its movement stops with that of the page**, with [`core/motion-toggle`](#movement) and for who asked for less, whatever its style says. It then shows the end of each animation, also of one that would start later. In the builder and in an example it stands still. One that goes on for more than five seconds needs a `core/motion-toggle` in the site.
 - `@scope` needs Chrome 118, Safari 17.4 or Firefox 146. An older browser shows the content without its style.
 - What it does not stop: a block can be ugly, very tall, slow to draw, or have a link that says one thing and leads to another.
 
@@ -355,7 +356,8 @@ repository is its review.
 
 - **Visitors get nothing of it.** The block, what it holds and its name are left out of the page, its Markdown, its structured data and what the server renders, also inside a composite, a header or a footer. A section that holds nothing else goes too.
 - **A page that uses one can be saved and published.** The builder says that the block has to be approved, and the tools of the [MCP server](mcp.md#a-markup-block) return the warning `approval`. The builder does not offer the block to authors before.
-- **The page of the block** shows an administrator each example in a frame, which is a page of the public site with nothing of the panel, the markup and the style as they were written, and who sent them and when. **Approve** asks for the password. **Refuse** does not, and works on an approved block too: it is the way to take one away from
+- **Administrators are told**: Blocks in the menu counts those that wait, the dashboard names them under Needs attention, and a proposed version or a page that is published with one says so.
+- **The page of the block** shows an administrator each example in a frame, which is a page of the public site with nothing of the panel, in its real width, the markup and the style as they were written, and who sent them and when. The frame has the origin of the panel, because the scripts of the build need it, so a `Content-Security-Policy` lets only those run in it, and no request or image of another address. **Approve** asks for the password, and is only for the content that was on the screen: when somebody replaces the block meanwhile, it is refused. **Refuse** does not, and works on an approved block too: it is the way to take one away from
   visitors at once. A refused block stays there and can still be approved, or removed when nothing uses it.
 - **The approval is for the exact content** of `block.json` and `fixtures.json`, by its hash. Replaced by any other, the block waits again, and visitors lose it until the next answer: to change one that they see, install the new one under another type. The same content sent again keeps its answer. After a removal it waits when it comes back.
 - The answers are in the table `block_reviews`, by `App\Models\BlockReview`, and the files in `storage/app/blocks/`. A file changed there by hand, or restored without the database, waits too. Two sites that share the files each have their own answers.

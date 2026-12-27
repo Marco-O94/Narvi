@@ -109,8 +109,15 @@ test('a drawing becomes elements, with its props in their places', () => {
                 ),
                 element('img', { src: { prop: 'photo' }, alt: '' }),
                 element('img', { src: { prop: 'none' }, alt: '' }),
+                element('img', { src: { prop: 'other' }, alt: '' }),
             ],
-            { to: '/more', label: '<b>Go</b>', count: 3, photo: '/a.png' },
+            {
+                to: '/more',
+                label: '<b>Go</b>',
+                count: 3,
+                photo: '/a.png',
+                other: '//example.net/a.png',
+            },
         ),
     );
 
@@ -120,7 +127,7 @@ test('a drawing becomes elements, with its props in their places', () => {
     expect(container.querySelector('svg')!.outerHTML).toBe(
         '<svg viewBox="0 0 9 9" aria-label="&lt;b&gt;Go&lt;/b&gt;"><title>&lt;b&gt;Go&lt;/b&gt;: 3</title><circle r="3" stroke-width="2"></circle></svg>',
     );
-    // Without an address there is no image, and not a broken one.
+    // Without an address, or with one that no link would take, there is no image, and not a broken one.
     expect(container.querySelectorAll('img')).toHaveLength(1);
 });
 

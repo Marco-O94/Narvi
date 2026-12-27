@@ -9,6 +9,8 @@ use App\Mcp\Tools\InstallBlock;
 use App\Mcp\Tools\ListBlocks;
 use App\Mcp\Tools\PublishPage;
 use App\Mcp\Tools\RemoveBlock;
+use App\Mcp\Tools\RestoreDeletedPage;
+use App\Mcp\Tools\RestorePageRevision;
 use App\Mcp\Tools\RestoreSiteRevision;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
@@ -16,7 +18,9 @@ use App\Mcp\Tools\TranslatePage;
 use App\Mcp\Tools\ValidatePage;
 use App\Models\BlockReview;
 use App\Models\Page;
+use App\Models\Proposal;
 use App\Models\User;
+use App\PageWarnings;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -74,6 +78,21 @@ class BlockReviewTest extends TestCase
         $this->assertSame('refused', $this->block()->review);
 
         $this->withSession(['auth.password_confirmed_at' => time()])->post(route('admin.blocks.approve', ['core', 'heading', 'x']))->assertNotFound();
+    }
+
+    public function test_a_block_that_was_replaced_while_the_password_was_typed_is_not_up_for_approval(): void
+    {
+        $this->install();
+        $seen = $this->block()->hash;
+        $unlock = route('admin.blocks.unlock', ['site', 'growth-ring', 'approve' => $seen]);
+        $this->actingAs(User::factory()->admin()->create())->get($unlock)->assertRedirect(route('password.confirm'));
+        $this->withSession(['auth.password_confirmed_at' => time()]);
+
+        $this->get($unlock)->assertRedirect(route('admin.blocks.show', ['site', 'growth-ring']))->assertInertiaFlash('unlocked', 'approve');
+        $this->get(route('admin.blocks.show', ['site', 'growth-ring']))->assertOk();
+
+        $this->install(['title' => 'Another ring']);
+        $this->get($unlock)->assertRedirect(route('admin.blocks.show', ['site', 'growth-ring']))->assertInertiaFlashMissing('unlocked')->assertInertiaFlash('toast.type', 'warning');
     }
 
     #[TestWith([null])]
@@ -162,7 +181,7 @@ class BlockReviewTest extends TestCase
         NarviServer::tool(GetSite::class)->assertStructuredContentPath('agents_send_markup', false);
 
         foreach ([[InstallBlock::class, (array) $sent, '/block/kind'], [SavePage::class, [...$page, 'composites' => [$sent]], '/composites/0/block/kind'], [ValidatePage::class, ['blocks' => $page['blocks'], 'composites' => [$sent]], '/composites/0/block/kind']] as [$tool, $arguments, $path]) {
-            NarviServer::tool($tool, $arguments)->assertHasErrors()->assertStructuredContentPaths(['violations.0.rule' => 'markup', 'violations.0.path' => $path]);
+            NarviServer::tool($tool, $arguments)->assertHasErrors()->assertStructuredContentPaths(['violations.0.rule' => 'not_allowed', 'violations.0.path' => $path]);
         }
 
         $this->assertSame([], $this->installedFiles());
@@ -222,6 +241,71 @@ class BlockReviewTest extends TestCase
         NarviServer::tool(InstallBlock::class, (array) self::sent(['title' => 'New']))->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'person');
     }
 
+    public function test_a_composite_sent_with_a_page_says_too_that_visitors_lose_a_block(): void
+    {
+        Site::current()->save(['agents_send_markup' => true]);
+        $this->install();
+        BlockReview::answer($this->block(), 'approved');
+        $blocks = [self::pageBlock(self::TYPE, ['label' => 'A'])];
+        Page::factory()->published()->create(['path' => '/ring', 'blocks' => $blocks]);
+        $composites = [(object) [...(array) self::sent(['title' => 'New']), 'replace' => true]];
+        $says = fn (array $warnings): bool => array_any($warnings, fn (array $warning): bool => $warning['file'] === self::TYPE.'/block.json' && $warning['rule'] === 'approval' && str_contains($warning['message'], 'under another type'));
+
+        NarviServer::tool(ValidatePage::class, ['blocks' => $blocks, 'composites' => $composites])->assertOk()->assertStructuredContentPath('warnings', $says);
+        NarviServer::tool(SavePage::class, ['path' => '/other', 'title' => 'Other', 'blocks' => $blocks, 'composites' => $composites])->assertOk()->assertStructuredContentPath('warnings', $says);
+        $this->assertSame('waiting', $this->block()->review);
+    }
+
+    public function test_every_way_to_bring_a_waiting_block_back_says_so(): void
+    {
+        $this->install();
+        $this->assertSame([], $this->app->make(Installer::class)->install(['site/outer' => self::composite('site/outer', ['tree' => [
+            'type' => 'core/section', 'version' => 1, 'props' => (object) [], 'children' => [
+                ['type' => 'core/heading', 'version' => 1, 'props' => ['text' => ['$bind' => 'text'], 'level' => 2], 'children' => []],
+                ['type' => self::TYPE, 'version' => 1, 'props' => ['label' => 'Fixed words'], 'children' => []],
+            ],
+        ]])]));
+        $outer = [self::pageBlock('site/outer', ['text' => 'Shown'])];
+        $waits = fn (string $file): array => ['warnings.0.file' => $file, 'warnings.0.rule' => 'approval', 'warnings.0.found' => self::TYPE];
+
+        NarviServer::tool(SaveSite::class, ['revision' => 0, 'header' => $outer])->assertOk()->assertStructuredContentPaths($waits('header'));
+        NarviServer::tool(SaveSite::class, ['revision' => 1, 'header' => []])->assertOk()->assertStructuredContentPath('warnings', []);
+        NarviServer::tool(RestoreSiteRevision::class, ['restore' => 1, 'revision' => 2])->assertOk()->assertStructuredContentPaths($waits('header'));
+
+        $page = Page::factory()->create(['path' => '/ring', 'blocks' => $outer]);
+        $page->update(['blocks' => [self::pageBlock('core/heading', ['text' => 'A', 'level' => 1])]]);
+        NarviServer::tool(RestorePageRevision::class, ['id' => $page->id, 'restore' => 1, 'revision' => 2])->assertOk()->assertStructuredContentPaths($waits('page'));
+        $page->refresh()->delete();
+        NarviServer::tool(RestoreDeletedPage::class, ['id' => $page->id, 'revision' => $page->revision])->assertOk()->assertStructuredContentPaths($waits('page'));
+
+        // What nobody sees has no other mistake: only that it waits.
+        $registry = $this->app->make(BlockRegistry::class);
+        $this->assertSame([], PageWarnings::read([self::pageBlock(self::TYPE, ['label' => 'A'])], $registry)['types']);
+        $this->assertSame([self::TYPE], PageWarnings::read([self::pageBlock(self::TYPE, ['label' => 'A'])], $registry->revealed())['types']);
+    }
+
+    public function test_the_panel_tells_a_person_what_waits(): void
+    {
+        $this->install();
+        $this->actingAs($admin = User::factory()->admin()->create());
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting.blocks', 1)->where('administration.waitingBlocks', 1));
+        $this->actingAs(User::factory()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting.blocks', 0)->where('administration', null));
+
+        $page = Page::factory()->published()->create(['path' => '/ring', 'blocks' => [self::pageBlock('core/heading', ['text' => 'A', 'level' => 1])]]);
+        $page->fill(['blocks' => [self::pageBlock(self::TYPE, ['label' => 'A'])]]);
+        Proposal::leave($page, false);
+        $this->get(route('admin.pages.proposal.show', $page))->assertInertia(fn (Assert $inertia) => $inertia->has('held', 1)->where('held.0.type', self::TYPE)->has('held.0.message'));
+        $this->post(route('admin.pages.proposal.accept', [$page, Proposal::sole()]))->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.type', 'warning')->assertInertiaFlash('toast.message', "Visitors now see the new version of $page->title. Visitors see nothing in the place of site/growth-ring until an administrator approves it.");
+
+        $draft = Page::factory()->draft()->create(['path' => '/draft', 'blocks' => $page->blocks]);
+        $this->post(route('admin.pages.publish', $draft), ['revision' => 1])->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'warning');
+
+        $this->actingAs($admin);
+        BlockReview::answer($this->block(), 'refused');
+        $this->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting.blocks', 0)->where('administration.waitingBlocks', 0));
+    }
+
     public function test_the_texts_of_a_block_that_waits_are_translated_too(): void
     {
         $this->install();
@@ -253,6 +337,17 @@ class BlockReviewTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('site/page')->where('header', [])
                 ->where('blocks.0.children.0.props.label', 'Ten years of growth')->where('blocks.0.children.0.drawing.nodes.0.tag', 'figure'));
         $this->assertSame('waiting', $this->block()->review);
+
+        // It has the session of the administrator, so no script but those of the build runs in it.
+        $frame = $this->get(route('admin.blocks.example', ['site', 'growth-ring']))->assertOk();
+        $policy = (string) $frame->headers->get('Content-Security-Policy');
+        $this->assertSame(1, preg_match("~^script-src 'nonce-(\w{40})' 'strict-dynamic'; connect-src 'none'; img-src 'self' data:;~", $policy, $nonce), $policy);
+        preg_match_all('~<script(?![^>]*type="application/)([^>]*)>~', (string) $frame->getContent(), $scripts);
+        $this->assertNotSame([], $scripts[1]);
+
+        foreach ($scripts[1] as $attributes) {
+            $this->assertStringContainsString("nonce=\"$nonce[1]\"", $attributes);
+        }
 
         // The builder offers only what visitors would see.
         $catalogue = fn (): array => array_column($this->app->make(BlockRegistry::class)->catalogue(), 'type');

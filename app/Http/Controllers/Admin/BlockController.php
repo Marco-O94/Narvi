@@ -12,6 +12,7 @@ use App\Site;
 use App\StoredText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -93,10 +94,17 @@ class BlockController extends Controller
     /**
      * Behind the middleware that asks for the password: whoever is here typed it, and finds the dialog open that needed it.
      */
-    public function unlock(Request $request, ?string $namespace = null, ?string $name = null): RedirectResponse
+    public function unlock(Request $request, BlockRegistry $registry, ?string $namespace = null, ?string $name = null): RedirectResponse
     {
-        // Which dialog, on a screen with more than one: "approve", or the one that changes the files.
-        Inertia::flash('unlocked', $request->query('for') === 'approve' ? 'approve' : true);
+        // For an approval, the content that the administrator looked at before the password.
+        $hash = $request->query('approve');
+
+        if ($hash === null || $hash === ($registry->blocks["$namespace/$name"] ?? null)?->hash) {
+            // Which dialog, on a screen with more than one: "approve", or the one that changes the files.
+            Inertia::flash('unlocked', $hash === null ? true : 'approve');
+        } else {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('This block was replaced after you opened it. Look at what it is now, and approve it only then.')]);
+        }
 
         return $name === null ? redirect()->route('admin.blocks.index') : redirect()->route('admin.blocks.show', [$namespace, $name]);
     }
@@ -122,7 +130,8 @@ class BlockController extends Controller
     }
 
     /**
-     * An example of a markup block on a page of the public site, for a frame: nothing of the panel is around it.
+     * An example of a markup block on a page of the public site, for a frame: nothing of the panel is around it. The frame has the session of who
+     * looks, so whatever would pass the filter still runs no script, asks the server nothing and loads no image from another address.
      */
     public function example(string $namespace, string $name, Request $request, BlockRegistry $registry): SymfonyResponse
     {
@@ -137,7 +146,11 @@ class BlockController extends Controller
         try {
             [$blocks] = (new PageValidator($revealed))->inSections([self::withIds(self::instance($block, $fixture))]);
 
-            return app(PublicPage::class)->show($request, new Page(['path' => '/', 'title' => $block->title, 'layout' => 'blank', 'noindex' => true, 'blocks' => $blocks]));
+            $nonce = Vite::useCspNonce();
+            $response = app(PublicPage::class)->show($request, new Page(['path' => '/', 'title' => $block->title, 'layout' => 'blank', 'noindex' => true, 'blocks' => $blocks]));
+            $response->headers->set('Content-Security-Policy', "script-src 'nonce-$nonce' 'strict-dynamic'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+
+            return $response;
         } finally {
             app()->forgetInstance(BlockRegistry::class);
         }
@@ -178,7 +191,7 @@ class BlockController extends Controller
 
         return $hash === null || $block->hash === $hash
             ? $block
-            : throw ValidationException::withMessages(['hash' => __('This block was replaced after you opened it. Reload the page, and look at what it is now.')]);
+            : throw ValidationException::withMessages(['hash' => __('This block was replaced after you opened it. Close this, and look at what it is now.')]);
     }
 
     /**

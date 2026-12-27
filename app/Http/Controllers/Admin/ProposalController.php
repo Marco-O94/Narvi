@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Page;
 use App\Models\Proposal;
+use App\PageWarnings;
 use App\PublicPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
@@ -35,6 +37,8 @@ class ProposalController extends Controller
                 'createdAt' => $proposal->created_at,
             ],
             'changes' => $proposal->changes($page),
+            // The preview leaves them out, as the public page would.
+            'held' => array_map(fn (Violation $held): array => ['type' => $held->found, 'message' => $held->message], PageWarnings::held($proposal->content->blocks, $registry)),
             // To say what each block is, and where.
             'catalogue' => $registry->catalogue(),
             'blocks' => ['now' => $page->blocks, 'proposed' => $proposal->content->blocks],
@@ -58,7 +62,7 @@ class ProposalController extends Controller
         PageController::refuse($page->publicationViolations($validator));
         $proposal->accept($page);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Visitors now see the new version of :title.', ['title' => $page->title])]);
+        PageController::announce($page, __('Visitors now see the new version of :title.', ['title' => $page->title]));
 
         return redirect()->route('admin.pages.edit', $page);
     }

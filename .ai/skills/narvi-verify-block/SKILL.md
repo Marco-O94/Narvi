@@ -97,13 +97,14 @@ Of a block of the kind `markup`. `path` is `/markup` or `/style`, and `found` is
 | Rule        | Meaning                                                                                                           | Fix                                                                                                 |
 | ----------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `markup`    | It cannot be read, a browser would read another structure, or it has more than 1000 parts or 32 levels            | Close each element where it ends, put values in quotes, write `<tbody>`, remove comments. Draw less |
-| `element`   | An element that is not on the list, or one of a drawing outside an `<svg>`                                        | Use one of the list. What does something is another block                                           |
+| `element`   | An element that is not on the list, one of a drawing outside an `<svg>`, or any in a `<title>` or a `<desc>`      | Use one of the list. What does something is another block                                           |
 | `attribute` | An attribute or a value that is not on the list, an address that is written, or an `<img>` without `src` or `alt` | Move a `style` to `style`. Make the address a prop                                                  |
 | `text`      | A word that is written in the markup                                                                              | Declare a prop for it, and write `{{name}}`                                                         |
 | `prop`      | A prop is not declared, does not suit its place, or the markup never shows it                                     | The message says which schema that place needs                                                      |
 | `id`        | An id is there twice, or something refers to one that is not there                                                | Correct the name                                                                                    |
+| `a11y`      | A drawing or a link without a name, or a link or the slot inside `aria-hidden="true"`                             | `aria-hidden="true"` for a decoration, else `role="img"` with an `aria-label`. A text in the link   |
 | `slot`      | `children` and `<slot></slot>` do not agree, or the slot is in an element such as `<p>`                           | One slot in a `<div>` when `children` is not `[]`, and none otherwise                               |
-| `style`     | The style holds a rule, a property, a function or a selector that is not on the lists                             | Write it another way, or leave it out. For colours use the variables of the theme                   |
+| `style`     | The style holds something that is not on the lists, is not finished, or would reach the blocks in the slot        | Write it another way, or leave it out. For colours use the variables of the theme                   |
 
 ### JSON Schema keywords
 

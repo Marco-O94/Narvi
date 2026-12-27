@@ -7,6 +7,7 @@ use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\StyleFilter;
 use Narvi\Core\Blocks\Violation;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
@@ -19,7 +20,8 @@ class MarkupFilterTest extends TestCase
         'tone' => ['type' => 'string', 'enum' => ['calm', 'loud']],
         'link' => ['type' => 'string', 'pattern' => SchemaValidator::ADDRESS],
         'other' => ['type' => 'string', 'pattern' => '^.*$'],
-        'photo' => ['type' => 'string', 'format' => 'image'],
+        'photo' => ['type' => 'string', 'format' => 'image', 'pattern' => SchemaValidator::ADDRESS],
+        'anywhere' => ['type' => 'string', 'format' => 'image'],
         'list' => ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 3],
     ];
 
@@ -93,18 +95,18 @@ class MarkupFilterTest extends TestCase
             'a srcset' => ['<img src="{{photo}}" alt="" srcset="/a.png 2x">', 'attribute', '<img srcset>'],
             'an attribute of a drawing outside it' => ['<div fill="red"></div>', 'attribute', '<div fill>'],
             'an element of a drawing outside it' => ['<path></path>', 'element'],
-            'a link in a drawing' => ['<svg><a></a></svg>', 'element'],
+            'a link in a drawing' => ['<svg aria-hidden="true"><a></a></svg>', 'element'],
             'an address that is written' => ['<a href="https://example.com">1</a>', 'attribute'],
             'an address that runs code' => ['<a href="javascript:alert(1)">1</a>', 'attribute'],
             'an address hidden by an entity' => ['<a href="&#106;avascript:1">1</a>', 'attribute'],
-            'a file in a gradient' => ['<svg><linearGradient href="/a.svg#b"></linearGradient></svg>', 'attribute'],
-            'an address of a prop in a gradient' => ['<svg><linearGradient href="{{link}}"></linearGradient></svg>', 'prop'],
+            'a file in a gradient' => ['<svg aria-hidden="true"><linearGradient href="/a.svg#b"></linearGradient></svg>', 'attribute'],
+            'an address of a prop in a gradient' => ['<svg aria-hidden="true"><linearGradient href="{{link}}"></linearGradient></svg>', 'prop'],
             'an address of an image that is written' => ['<img src="/a.png" alt="">', 'attribute'],
             'an image without a text' => ['<img src="{{photo}}">', 'attribute', '<img>'],
-            'a file in an attribute' => ['<svg><path fill="url(https://example.com/a.svg#b)"/></svg>', 'attribute'],
+            'a file in an attribute' => ['<svg aria-hidden="true"><path fill="url(https://example.com/a.svg#b)"/></svg>', 'attribute'],
             'an address that no link has' => ['<a href="{{other}}">1</a>', 'prop', 'other'],
             'an id that nothing has' => ['<a href="#there">1</a>', 'id', 'there'],
-            'an id that nothing has, in a drawing' => ['<svg><path fill="url(#there)"/></svg>', 'id', 'there'],
+            'an id that nothing has, in a drawing' => ['<svg aria-hidden="true"><path fill="url(#there)"/></svg>', 'id', 'there'],
             'a class beside a prop' => ['<p class="a {{tone}}"></p>', 'prop'],
             'an id twice' => ['<p id="a"></p><p id="a"></p>', 'id', 'a'],
             'a class of another form' => ['<p class="md:flex"></p>', 'attribute'],
@@ -123,10 +125,24 @@ class MarkupFilterTest extends TestCase
             'a prop that is a list' => ['<p>{{list}}</p>', 'prop', 'list'],
             'a style choice as a text' => ['<p>{{tone}}</p>', 'prop', 'tone'],
             'a text as a class' => ['<p class="{{words}}"></p>', 'prop', 'words'],
-            'a text as a number' => ['<svg><circle r="{{words}}"/></svg>', 'prop', 'words'],
+            'a text as a number' => ['<svg aria-hidden="true"><circle r="{{words}}"/></svg>', 'prop', 'words'],
             'a text as an image' => ['<img src="{{words}}" alt="">', 'prop', 'words'],
             'links in a link' => ['<a href="{{link}}">{{rich}}</a>', 'prop', 'rich'],
             'links in a drawing' => ['<svg><text>{{rich}}</text></svg>', 'prop', 'rich'],
+            'an image from any address' => ['<img src="{{anywhere}}" alt="">', 'prop', 'anywhere'],
+            'links in something hidden' => ['<p aria-hidden="true">{{rich}}</p>', 'prop', 'rich'],
+            'a <p> in a title' => ['<svg><title><p>{{words}}</p></title></svg>', 'element', '<p>'],
+            'a <div> in a description' => ['<svg aria-label="{{words}}"><desc><div>1</div></desc></svg>', 'element', '<div>'],
+            'a link in a title' => ['<svg><title><a href="{{link}}">1</a></title></svg>', 'element', '<a>'],
+            'an image in a description' => ['<svg aria-label="{{words}}"><desc><img src="{{photo}}" alt=""></desc></svg>', 'element', '<img>'],
+            'a drawing in a title' => ['<svg><title><svg aria-label="{{words}}"></svg></title></svg>', 'element'],
+            'a drawing without a name' => ['<svg><circle r="1"/></svg>', 'a11y', '<svg>'],
+            'a drawing with an empty title' => ['<svg><title> </title></svg>', 'a11y', '<svg>'],
+            'a picture without a name' => ['<div role="img"><p>{{words}}</p></div>', 'a11y', '<div>'],
+            'a drawing as a picture without a name' => ['<svg role="img"><text>{{words}}</text></svg>', 'a11y', '<svg>'],
+            'a link without a text' => ['<a href="{{link}}"> </a>', 'a11y', '<a>'],
+            'a link with a decoration' => ['<a href="{{link}}"><img src="{{photo}}" alt=""><svg aria-hidden="true"><title>1</title></svg></a>', 'a11y', '<a>'],
+            'a link that nobody hears' => ['<div aria-hidden="true"><p><a href="{{link}}">1</a></p></div>', 'a11y', '<a>'],
             'a prop as an id' => ['<p id="{{words}}"></p>', 'prop', 'words'],
             'a comment' => ['<p></p><!-- a -->', 'markup', '<!-- a -->'],
             'a declaration' => ['<!DOCTYPE html>', 'markup'],
@@ -158,9 +174,31 @@ class MarkupFilterTest extends TestCase
         $this->assertSame([], $violations);
         $this->assertEquals([(object) ['slot' => true]], $drawing->nodes[0]->children);
 
-        foreach (['<div></div>', '<slot></slot><slot></slot>', '<p><slot></slot></p>', '<h2><slot></slot></h2>', '<slot class="a"></slot>', '<slot><b></b></slot>', '<svg><slot></slot></svg>'] as $markup) {
+        foreach (['<div></div>', '<slot></slot><slot></slot>', '<p><slot></slot></p>', '<h2><slot></slot></h2>', '<slot class="a"></slot>', '<slot><b></b></slot>', '<svg><slot></slot></svg>', '<div aria-hidden="true"><section><slot></slot></section></div>'] as $markup) {
             $this->assertNotSame([], self::read($markup, children: ['*'])[1], $markup);
         }
+    }
+
+    public function test_what_has_a_name_in_any_way_is_taken(): void
+    {
+        foreach (['<svg><title>{{words}}</title></svg>', '<svg role="img" aria-label="{{words}}"><svg><path d="M0 0"/></svg></svg>', '<svg><text>{{words}}</text></svg>', '<a href="{{link}}"><img src="{{photo}}" alt="{{words}}"></a>',
+            '<a href="{{link}}"><svg><title>{{words}}</title></svg></a>', '<a href="{{link}}" aria-label="{{words}}"><svg aria-hidden="true"></svg></a>', '<div aria-hidden="true"><svg></svg></div>'] as $markup) {
+            $this->assertSame([], self::read($markup)[1], $markup);
+        }
+    }
+
+    #[TestWith(['https://evil.example/pixel.gif'])]
+    #[TestWith(['http://evil.example/p.gif'])]
+    #[TestWith(['//evil.example/p.gif'])]
+    #[TestWith(['data:image/svg+xml,<svg/>'])]
+    #[TestWith(['/storage/media/a.png', true])]
+    public function test_the_block_itself_loads_no_image_from_another_address(string $default, bool $isTaken = false): void
+    {
+        // Those that are not an address at all are for the pattern, which BlockLoader checks.
+        $violations = MarkupFilter::read(self::manifest('<img src="{{photo}}" alt="">', '', [], ['photo' => [...self::PROPS['photo'], 'default' => $default]]))[1];
+        $isAddress = new SchemaValidator()->check($default, (object) self::PROPS['photo'], 'block.json') === [];
+
+        $this->assertSame($isTaken, $violations === [] && $isAddress);
     }
 
     public function test_a_prop_that_the_markup_does_not_show_is_refused(): void
@@ -220,15 +258,17 @@ class MarkupFilterTest extends TestCase
             'position: fixed', 'position: FIXED', 'position: sticky', 'position: -webkit-sticky', 'position: var(--p); --p: fixed', 'position: fi/**/xed',
             'background: url(a.png)', 'background: url("https://example.com/a")', 'background: URL(a)', 'background: src("a")', 'background: image-set("1" 1x)', 'background: -webkit-image-set(1)', 'background: image("1")',
             'background: cross-fade(red, blue)', 'background: element(p)', 'background: paint(a)', 'width: expression(alert(1))', 'width: attr(class)', 'width: env(a)', 'behavior: a', '-moz-binding: none', 'content: "Hello"', '--a: "Hello"', 'content: counter(a)',
-            'color: var(--unknown)', '--primary: red', 'color: red !important', 'color: \72 ed', 'co\6cor: red', 'color: r/* red', 'color: "a', 'content: "</style>"', 'color: #ggg', 'color: {red}', 'color: red)', 'color: (red', 'color',
+            'color: var(--unknown)', '--primary: red', 'color: red !important', 'color: \72 ed', 'co\6cor: red', 'color: r/* red', 'color: "a', 'content: "</style>"', 'color: #ggg', 'color: {red}', 'color: red)', 'color: (red', 'color', 'top:', '--a: ',
             'color: @red', 'animation: turn 1s', 'animation-name: spin', 'animation-timeline: scroll()', 'view-transition-name: a', 'anchor-name: --a', 'container-type: size', 'counter-reset: a', 'direction: rtl', 'all: unset', 'color-scheme: dark', 'zoom: 2', 'position-anchor: --a', 'src: none',
         ];
-        $selectors = [':root', ':host', ':scope', '&', '[class]', 'p[title="1"]', '::part(a)', '::slotted(p)', '::backdrop', '::view-transition', 'a|p', '||', '.', 'p { p', ':is([id])'];
+        $selectors = [':root', ':host', ':scope', '&', '[class]', 'p[title="1"]', '::part(a)', '::slotted(p)', '::backdrop', '::view-transition', 'a|p', '||', '.', 'p { p', ':is([id])', 'p,', ', p', 'p,, b', 'p >', 'p > ~ b', 'p:not()', 'p:is(b,)'];
 
         return [
             ...array_combine($rules, array_map(fn (string $rule): array => [$rule], $rules)),
             ...array_combine($values, array_map(fn (string $value): array => ["p { $value }"], $values)),
             ...array_combine($selectors, array_map(fn (string $selector): array => ["$selector { top: 0 }"], $selectors)),
+            'a rule without a selector' => ['{ top: 0 }'],
+            'a rule without a selector beside a movement' => ['{} @keyframes a { to { top: 0 } }'],
             'a rule in a rule' => ['p { b { top: 0 } }'],
             'a rule that is not closed' => ['p { top: 0'],
             'a rule closed twice' => ['p { top: 0 } }'],
@@ -253,6 +293,18 @@ class MarkupFilterTest extends TestCase
         $this->assertCount(1, self::read(str_repeat('<p>Hello</p>', 400))[1]);
     }
 
+    #[TestWith(['.a::first-line { color: red }', '::first-line'])]
+    #[TestWith(['.a:first-letter { color: red }', ':first-letter'])]
+    #[TestWith(['.a::SELECTION { color: red }', '::SELECTION'])]
+    #[TestWith(['.a { text-decoration: line-through }', 'text-decoration'])]
+    #[TestWith(['.a { text-decoration-line: underline }', 'text-decoration-line'])]
+    #[TestWith(['.a { text-box-trim: trim-both }', 'text-box-trim'])]
+    public function test_what_would_reach_the_blocks_in_the_slot_is_refused(string $style, string $found): void
+    {
+        $this->assertSame([], self::read('<div class="a"></div>', $style)[1]);
+        $this->assertSame([['style', $found]], array_map(fn (Violation $violation): array => [$violation->rule, $violation->found], self::read('<div class="a"><slot></slot></div>', $style, children: ['*'])[1]));
+    }
+
     public function test_every_mistake_of_a_style_is_reported_at_once(): void
     {
         [, $violations] = self::read('<p></p>', ':root { zoom: 2; color: red; position: fixed } p { behavior: a }');
@@ -266,6 +318,30 @@ class MarkupFilterTest extends TestCase
 
         foreach (StyleFilter::THEME as $name) {
             $this->assertStringContainsString("\n    --$name:", $css);
+        }
+    }
+
+    /**
+     * No test runs a browser with this file, and docs/blocks.md promises what these rules do.
+     */
+    public function test_the_rules_that_keep_a_block_in_its_place_are_there(): void
+    {
+        $css = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(dirname(__DIR__, 3).'/resources/css/app.css'));
+        $stop = ['animation-duration: 0.01ms !important', 'animation-delay: 0s !important', 'animation-iteration-count: 1 !important', 'transition-duration: 0.01ms !important', 'transition-delay: 0s !important'];
+
+        foreach ([
+            '[data-markup] {' => ['position: relative', 'isolation: isolate', 'overflow: clip', 'contain: content', 'max-width: 100%'],
+            "[data-markup='still'] *, [data-markup='still'] ::before, [data-markup='still'] ::after {" => $stop,
+            ":root[data-movement='paused'] *, :root[data-movement='paused'] ::before, :root[data-movement='paused'] ::after {" => $stop,
+            ":root:not([data-calm], [data-movement='playing']) *, :root:not([data-calm], [data-movement='playing']) ::before, :root:not([data-calm], [data-movement='playing']) ::after {" => $stop,
+            '[data-markup-slot] {' => ['all: initial', 'display: contents'],
+        ] as $selector => $declarations) {
+            $this->assertStringContainsString($selector, $css);
+            $rule = strstr(explode($selector, $css, 2)[1], '}', before_needle: true);
+
+            foreach ($declarations as $declaration) {
+                $this->assertStringContainsString("$declaration;", (string) $rule, $selector);
+            }
         }
     }
 

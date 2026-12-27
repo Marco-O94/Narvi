@@ -45,6 +45,9 @@ final class StyleFilter
 
     private const string PSEUDO = '~^(?:hover|active|focus|focus-visible|focus-within|first-child|last-child|only-child|first-of-type|last-of-type|only-of-type|empty|before|after|marker|first-letter|first-line|selection)$~D';
 
+    /** What @scope does not stop at the slot, because it is drawn on the lines of the blocks in it and not inherited. */
+    private const string PAST_THE_SLOT = '~^(?:first-letter|first-line|selection|text-(?:decoration|box)(?:-[a-z-]+)?)$~D';
+
     private const string PSEUDO_FUNCTIONS = '~^(?:not|is|where|has|nth-child|nth-last-child|nth-of-type|nth-last-of-type)$~D';
 
     private const string ANIMATION = '~^(?:none|initial|inherit|unset|revert|revert-layer|infinite|normal|reverse|alternate|alternate-reverse|forwards|backwards|both|running|paused|linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|start|end|jump-start|jump-end|jump-none|jump-both)$~D';
@@ -83,7 +86,10 @@ final class StyleFilter
     /** @var string in front of every name that would hold in the whole page */
     private readonly string $prefix;
 
-    public function __construct(string $type)
+    /**
+     * @param  bool  $holdsBlocks  whether a page puts blocks in the slot of this one
+     */
+    public function __construct(string $type, private readonly bool $holdsBlocks)
     {
         // Of a type only the "/" is not part of a name, and none has a "_", so no two types get the same.
         $this->prefix = str_replace('/', '_', $type).'_';
@@ -276,7 +282,20 @@ final class StyleFilter
             self::refuse('A markup block cannot set this property. Leave it out, and reach the look with others.', $name);
         }
 
-        return (str_starts_with($name, '--') ? $this->variable($name) : $name).':'.trim($this->value($name, $tokens)).';';
+        $this->checkReach($name, $name);
+        $value = trim($this->value($name, $tokens));
+
+        return $value === '' ? self::refuse('Here a style has "property: value".', $name) : (str_starts_with($name, '--') ? $this->variable($name) : $name).":$value;";
+    }
+
+    /**
+     * @param  string  $name  of a property or a pseudo-element, in small letters
+     */
+    private function checkReach(string $name, string $found): void
+    {
+        if ($this->holdsBlocks && preg_match(self::PAST_THE_SLOT, $name) === 1) {
+            self::refuse('In a block with a <slot></slot> this would also change the blocks in it. Leave it out.', $found);
+        }
     }
 
     /**
@@ -350,6 +369,7 @@ final class StyleFilter
                 $colons = $name === ':' ? '::' : ':';
                 $at += strlen($colons);
                 [$after, $name] = $tokens[$at] ?? [null, ''];
+                $this->checkReach(strtolower($name), $colons.$name);
                 $css .= match (true) {
                     $after === 'name' && preg_match(self::PSEUDO, strtolower($name)) === 1 => $colons.$name,
                     $after === 'function' && preg_match(self::PSEUDO_FUNCTIONS, strtolower($name)) === 1 => "$colons$name(",
@@ -368,7 +388,14 @@ final class StyleFilter
             }
         }
 
-        return trim($css);
+        $css = trim($css);
+
+        // A browser would drop the whole rule. In @scope a selector can start with a combinator.
+        if (preg_match('~^(?:$|,)|[(,]\s*[,)]|[,>+\~]\s*(?:$|[,)>+\~])~D', $css) === 1) {
+            self::refuse('This selector is not finished.', $css);
+        }
+
+        return $css;
     }
 
     /**

@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
+use Narvi\Core\Blocks\MarkupFilter;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Verifier;
 use Narvi\Core\Pages\Markdown;
@@ -20,13 +21,22 @@ class MarkupBlockTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
-    public function test_the_example_passes_every_check(): void
+    /**
+     * It renders them too, so what the filter takes is what the browser draws.
+     */
+    public function test_the_examples_pass_every_check_and_hold_every_element(): void
     {
         $report = (new Verifier(base_path()))->verify(base_path('tests/fixtures/markup'));
 
         $this->assertSame([], $report->violations);
         $this->assertSame([], $report->skipped);
-        $this->assertCount(1, $report->blocks);
+        $this->assertCount(2, $report->blocks);
+
+        $markup = json_decode((string) file_get_contents(base_path('tests/fixtures/markup/site/every-element/block.json')))->markup;
+
+        foreach ([...MarkupFilter::lists()->html, ...MarkupFilter::lists()->svg] as $element) {
+            $this->assertMatchesRegularExpression("~<$element\b~", $markup);
+        }
     }
 
     public function test_a_page_gets_the_block_as_a_tree_and_its_text_as_a_prop(): void

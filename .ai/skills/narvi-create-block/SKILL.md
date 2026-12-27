@@ -35,7 +35,7 @@ pages use already (`block` and `fixtures` are the content of the two files):
 1. Call it with `dry_run: true` and fix every violation. It makes the checks of `narvi:verify` that run no code.
 2. Call it without `dry_run`. Pages can use a composite at once.
 
-A markup block on a running site is refused with the rule `markup` until an administrator turns on "Agents may send markup blocks" in the panel, under Site, Identity. It then waits: visitors see nothing in its place until an administrator approves it at the `review_url` of the answer, and each new content waits again.
+A markup block on a running site is refused with the rule `not_allowed` until an administrator turns on "Agents may send markup blocks" in the panel, under Site, Identity. It then waits: visitors see nothing in its place until an administrator approves it at the `review_url` of the answer, and each new content waits again.
 No tool does either: tell the user. To change one that visitors see, install the new one under another type. In the repository it needs no approval.
 
 Skip steps 3 and 7. The type cannot be in `core` or in the namespace of a module, or be one that ships in `blocks/`, and every block in the tree must be
@@ -392,10 +392,11 @@ It has `markup` and `style` in `block.json`, and no `index.tsx`:
 }
 ```
 
-- A text that people read is a prop, `{{label}}`: a word that is written in the markup is refused. An address is a prop too, with the `pattern` of `href` in `core/button`, and an image has `"format": "image"`.
+- A text that people read is a prop, `{{label}}`: a word that is written in the markup is refused. An address is a prop too, with the `pattern` of `href` in `core/button`, and an image is a prop as `src` of `core/image`, with its `format` and its `pattern`. A `default` for it is a path of the site.
 - A choice of look is an `enum` in `class="{{tone}}"`, with a class of that name in the style.
 - Colours, fonts and corners are the variables of the theme, such as `var(--primary)`. Nobody checks the contrast of a colour that you write.
-- Every element is closed, `<tbody>` is written, and `<slot></slot>` is where the blocks of the page go when `children` is not `[]`.
+- A drawing that says nothing has `aria-hidden="true"`, and any other a name: `role="img"` with an `aria-label` that is a prop. A link has a text, or an image with one.
+- Every element is closed, `<tbody>` is written, and `<slot></slot>` is where the blocks of the page go when `children` is not `[]`: write `["*"]`, or the types.
 - `@container (width >= 42rem)` is for a wider page. No `!important`, no `position: fixed`, no rule inside another one.
 - What moves stops with the page by itself. "Markup blocks" in `docs/blocks.md` has the lists, the variables and the limits.
 
@@ -418,7 +419,7 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 | `url`                                                                   | An address from a prop in `href` or `src`                                                                  | Pass it through `safeUrl`                                              |
 | `member`                                                                | A computed name, `sizes[size]`                                                                             | `own(sizes, size)`, with `own` from `@/lib/own`                        |
 | `types`                                                                 | The component's props are narrower than the schema                                                         | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
-| `a11y`                                                                  | An image without `alt`, a button or a link without a name                                                  | Fix the markup. If the text must come from data, add a prop for it     |
+| `a11y`                                                                  | An image without `alt`, a button, a link or a drawing without a name                                       | Fix the markup. If the text must come from data, add a prop for it     |
 | `element`, `attribute`, `text`, `prop`, `id`, `slot`, `markup`, `style` | Something in a markup block that is not on its lists: `path` is `/markup` or `/style`                      | Read the message, and `found`: see "Markup blocks" in `docs/blocks.md` |
 | `size`                                                                  | Too many blocks or too much text once the tree is expanded                                                 | Use fewer blocks, or bind a long prop fewer times                      |
 

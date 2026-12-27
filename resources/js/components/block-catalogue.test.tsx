@@ -25,11 +25,18 @@ vi.mock('@inertiajs/react', async () => {
             <a href={href}>{children}</a>
         ),
         // The server refuses whatever is sent.
-        Form: ({ children }: { children: (state: object) => ReactNode }) => {
+        Form: ({
+            action,
+            children,
+        }: {
+            action?: string;
+            children: (state: object) => ReactNode;
+        }) => {
             const [errors, setErrors] = useState({});
 
             return (
                 <form
+                    action={action}
                     onSubmit={(event) => {
                         event.preventDefault();
                         setErrors(refused);
@@ -61,8 +68,8 @@ vi.mock('@/routes/admin/blocks', () => ({
             `/blocks?${new URLSearchParams(query)}`,
     }),
     show: () => '/block',
-    unlock: (_?: object, options?: { query: { for: string } }) =>
-        options ? `/unlock?for=${options.query.for}` : '/unlock',
+    unlock: (_?: object, options?: { query: { approve: string } }) =>
+        options ? `/unlock?approve=${options.query.approve}` : '/unlock',
     download: { url: () => '' },
     downloadAll: { url: () => '' },
     example: {
@@ -74,7 +81,11 @@ vi.mock('@/actions/App/Http/Controllers/Admin/BlockController', () => ({
     default: {
         store: { form: () => ({}) },
         destroy: { form: () => ({}) },
-        approve: { form: () => ({}) },
+        approve: {
+            form: ({ hash }: { hash: string }) => ({
+                action: `/approve/${hash}`,
+            }),
+        },
         refuseReview: { form: () => ({}) },
     },
 }));
@@ -323,7 +334,7 @@ test('a markup block that waits is drawn in a frame of its own, with its source 
 
     // The password comes first, and only for the approval.
     expect(control('Approve')?.getAttribute('href')).toBe(
-        '/unlock?for=approve',
+        '/unlock?approve=abc',
     );
     act(() => control('Refuse')!.click());
     expect(document.querySelector('[role=dialog]')).not.toBeNull();
@@ -346,6 +357,71 @@ test('after the password only the dialog that asked for it is open', () => {
         'Approve this block?',
     );
 });
+
+test('the dialog approves only the content that was on the screen when it opened', () => {
+    const screen = (hash: string) => (
+        <BlockPage
+            canManage
+            isLocked={false}
+            parts={{}}
+            usages={[]}
+            block={{ ...sent, review: { ...sent.review, hash } }}
+        />
+    );
+    const asked = () =>
+        document.querySelector('[role=dialog] form')!.getAttribute('action');
+
+    page.flash = {};
+    const container = render(screen('abc'));
+    const frame = container.querySelector('iframe');
+    act(() => control('Approve')!.click());
+
+    // The refusal brings the block that took its place. Another press is refused again.
+    act(() => root.render(screen('new')));
+    expect(asked()).toBe('/approve/abc');
+    expect(container.querySelector('iframe')).not.toBe(frame);
+
+    act(() => control('Cancel')!.click());
+    act(() => control('Approve')!.click());
+    expect(asked()).toBe('/approve/new');
+});
+
+test.each([
+    ['Approve', 'approved' as const, false],
+    ['Approve', 'approved' as const, true],
+    ['Refuse', 'refused' as const, false],
+])(
+    'after %s the focus stays where the answer is',
+    async (name, state, isOpen) => {
+        const screen = (state: 'waiting' | 'approved' | 'refused') => (
+            <BlockPage
+                canManage
+                isLocked={false}
+                parts={{}}
+                usages={[]}
+                block={{ ...sent, review: { ...sent.review, state } }}
+            />
+        );
+
+        // Open from the start after the password.
+        page.flash = isOpen ? { unlocked: 'approve' } : {};
+        render(screen('waiting'));
+
+        if (!isOpen) {
+            control(name)!.focus();
+            act(() => control(name)!.click());
+        }
+
+        act(() => root.render(screen(state)));
+
+        await vi.waitFor(() =>
+            expect(document.activeElement?.textContent).toMatch(
+                new RegExp(`^${state}`, 'i'),
+            ),
+        );
+        expect(document.activeElement).not.toBe(document.body);
+    },
+);
 
 test('who is not an administrator sees that a block waits, and neither its preview nor the buttons', () => {
     const container = render(

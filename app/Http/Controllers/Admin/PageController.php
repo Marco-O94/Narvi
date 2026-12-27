@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\RevisionRequest;
 use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
+use App\PageWarnings;
 use App\RevisionConflict;
 use App\Rules\PagePath;
 use App\Site;
@@ -189,7 +190,7 @@ class PageController extends Controller
 
         // The editor stays open here too.
         Inertia::flash('revision', $page->revision);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':title is now public.', ['title' => $page->title])]);
+        self::announce($page, __(':title is now public.', ['title' => $page->title]));
 
         return back();
     }
@@ -295,6 +296,18 @@ class PageController extends Controller
                 return $errors;
             }, []));
         }
+    }
+
+    /**
+     * Say that a page is public, and what of it visitors do not see because no administrator approved it.
+     */
+    public static function announce(Page $page, string $message): void
+    {
+        $held = array_column(PageWarnings::held($page->blocks, app(BlockRegistry::class)), 'found');
+
+        Inertia::flash('toast', $held === []
+            ? ['type' => 'success', 'message' => $message]
+            : ['type' => 'warning', 'message' => $message.' '.__('Visitors see nothing in the place of :held until an administrator approves it.', ['held' => implode(', ', $held)])]);
     }
 
     private function editor(Request $request, ?Page $page, BlockRegistry $registry, SiteFrame $frame): Response

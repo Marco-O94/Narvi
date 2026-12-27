@@ -73,6 +73,7 @@ export type DashboardData = {
     /** Only for administrators. */
     administration: {
         pendingAccounts: number;
+        waitingBlocks: number;
         setup: Record<SetupStep, boolean>;
         moduleSetup: ModuleStep[];
         /** Null when all is well. */
@@ -155,6 +156,7 @@ function NeedsAttention({
     administration,
 }: DashboardData) {
     const pending = administration?.pendingAccounts ?? 0;
+    const held = administration?.waitingBlocks ?? 0;
     const update = administration?.update;
     const waiting = [
         ...(update
@@ -186,6 +188,17 @@ function NeedsAttention({
                           pending,
                       ),
                       href: users.url(),
+                  },
+              ]
+            : []),
+        ...(held > 0
+            ? [
+                  {
+                      title: tn(
+                          ':count block is waiting for approval|:count blocks are waiting for approval',
+                          held,
+                      ),
+                      href: blocks.url(),
                   },
               ]
             : []),

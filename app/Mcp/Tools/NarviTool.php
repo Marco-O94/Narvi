@@ -135,7 +135,7 @@ abstract class NarviTool extends Tool
      */
     protected static function refusedMarkup(mixed $block, string $path): ?Violation
     {
-        return ($block->kind ?? null) !== 'markup' || Site::current()->agents_send_markup ? null : new Violation('arguments', "$path/kind", 'markup', 'This site does not take blocks of kind "markup" from an agent, and nothing was written. Build it with the blocks of list_blocks, or with a composite of them. When only a markup block can show it, tell the user: an administrator allows them in the admin panel, under Site, Identity, with "Agents may send markup blocks". No tool changes that, so do not try again before the user says that it is on.', 'markup');
+        return ($block->kind ?? null) !== 'markup' || Site::current()->agents_send_markup ? null : new Violation('arguments', "$path/kind", 'not_allowed', 'This site does not take blocks of kind "markup" from an agent, and nothing was written. Build it with the blocks of list_blocks, or with a composite of them. When only a markup block can show it, tell the user: an administrator allows them in the admin panel, under Site, Identity, with "Agents may send markup blocks". No tool changes that, so do not try again before the user says that it is on.', 'markup');
     }
 
     /**

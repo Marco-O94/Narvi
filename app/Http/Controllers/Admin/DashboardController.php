@@ -170,12 +170,13 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array{pendingAccounts: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
+     * @return array{pendingAccounts: int, waitingBlocks: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
      */
     private function administration(Modules $modules, Site $site, bool $homePage, bool $warnsAboutRendering): array
     {
         return [
             'pendingAccounts' => User::waiting()->count(),
+            'waitingBlocks' => app(BlockRegistry::class)->waiting(),
             'setup' => [
                 'homePage' => $homePage,
                 'header' => $site->header !== [],

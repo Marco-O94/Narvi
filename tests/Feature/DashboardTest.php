@@ -84,6 +84,7 @@ class DashboardTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('administration', [
                     'pendingAccounts' => 1,
+                    'waitingBlocks' => 0,
                     'setup' => ['homePage' => false, 'header' => false, 'registrationClosed' => false, 'storageLink' => false],
                     'moduleSetup' => [],
                     'rendering' => json_decode((string) json_encode(Checks::rendering()), true),

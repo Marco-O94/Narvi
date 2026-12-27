@@ -181,120 +181,136 @@ function Approval({
 }) {
     const [open, setOpen] = useState(usePage().flash.unlocked === 'approve');
     const button = useRef<HTMLButtonElement>(null);
+    // The button of the answer goes away with it.
+    const card = useRef<HTMLDivElement>(null);
     const { state, hash, user, token, reviewer } = review;
-    const answered = { ...route(type), hash };
+    // The content on the screen when the dialog opened. A refusal brings the new one, which nobody looked at yet.
+    const [seen, setSeen] = useState(hash);
 
     return (
-        <SectionCard
-            icon={ShieldCheck}
-            title={t(
-                state === 'waiting'
-                    ? 'Waiting for approval'
-                    : state === 'approved'
-                      ? 'Approved'
-                      : 'Refused',
-            )}
-            description={
-                review.sentAt === null
-                    ? t('Nobody knows who put it on this site.')
-                    : tx(
-                          user
-                              ? token
-                                  ? 'Sent :when by :user with the token “:token”'
-                                  : 'Sent :when by :user'
-                              : token
-                                ? 'Sent :when by a deleted account with the token “:token”'
-                                : review.local
-                                  ? 'Sent :when by the local agent'
-                                  : 'Sent :when by a deleted account',
-                          {
-                              when: <RelativeTime date={review.sentAt} />,
-                              user,
-                              token,
-                          },
-                      )
-            }
-        >
-            <div className="space-y-4">
-                <p className="max-w-prose text-sm/6 text-pretty">
-                    {state === 'waiting'
-                        ? t(
-                              'Visitors see nothing in its place. Look at each example in the three widths and read the markup and the style, then approve it only if you want every visitor to see it.',
-                          )
+        <div ref={card} tabIndex={-1} className="outline-none">
+            <SectionCard
+                icon={ShieldCheck}
+                title={t(
+                    state === 'waiting'
+                        ? 'Waiting for approval'
                         : state === 'approved'
-                          ? t(
-                                'Visitors see it on the pages that use it. The approval is for this content: when somebody replaces the block, it waits again.',
-                            )
-                          : t('Visitors see nothing in its place.')}
-                </p>
-                {state !== 'waiting' && review.reviewedAt && (
-                    <p className="text-sm/6 text-muted-foreground">
-                        {tx(
-                            reviewer
-                                ? 'Answered :when by :user'
-                                : 'Answered :when by a deleted account',
-                            {
-                                when: <RelativeTime date={review.reviewedAt} />,
-                                user: reviewer,
-                            },
-                        )}
-                    </p>
+                          ? 'Approved'
+                          : 'Refused',
                 )}
-                {canManage && (
-                    <div className="flex flex-wrap gap-2">
-                        {state !== 'approved' &&
-                            (isLocked ? (
-                                <Button asChild>
-                                    <Link
-                                        href={unlock(route(type), {
-                                            query: { for: 'approve' },
-                                        })}
-                                    >
-                                        {t('Approve')}
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <ConfirmDialog
-                                    open={open}
-                                    onOpenChange={setOpen}
-                                    trigger={
-                                        <Button ref={button}>
+                description={
+                    review.sentAt === null
+                        ? t('Nobody knows who put it on this site.')
+                        : tx(
+                              user
+                                  ? token
+                                      ? 'Sent :when by :user with the token “:token”'
+                                      : 'Sent :when by :user'
+                                  : token
+                                    ? 'Sent :when by a deleted account with the token “:token”'
+                                    : review.local
+                                      ? 'Sent :when by the local agent'
+                                      : 'Sent :when by a deleted account',
+                              {
+                                  when: <RelativeTime date={review.sentAt} />,
+                                  user,
+                                  token,
+                              },
+                          )
+                }
+            >
+                <div className="space-y-4">
+                    <p className="max-w-prose text-sm/6 text-pretty">
+                        {state === 'waiting'
+                            ? t(
+                                  'Visitors see nothing in its place. Look at each example in the three widths and read the markup and the style, then approve it only if you want every visitor to see it.',
+                              )
+                            : state === 'approved'
+                              ? t(
+                                    'Visitors see it on the pages that use it. The approval is for this content: when somebody replaces the block, it waits again.',
+                                )
+                              : t('Visitors see nothing in its place.')}
+                    </p>
+                    {state !== 'waiting' && review.reviewedAt && (
+                        <p className="text-sm/6 text-muted-foreground">
+                            {tx(
+                                reviewer
+                                    ? 'Answered :when by :user'
+                                    : 'Answered :when by a deleted account',
+                                {
+                                    when: (
+                                        <RelativeTime
+                                            date={review.reviewedAt}
+                                        />
+                                    ),
+                                    user: reviewer,
+                                },
+                            )}
+                        </p>
+                    )}
+                    {canManage && (
+                        <div className="flex flex-wrap gap-2">
+                            {state !== 'approved' &&
+                                (isLocked ? (
+                                    <Button asChild>
+                                        <Link
+                                            href={unlock(route(type), {
+                                                query: { approve: hash },
+                                            })}
+                                        >
                                             {t('Approve')}
+                                        </Link>
+                                    </Button>
+                                ) : (
+                                    <ConfirmDialog
+                                        open={open}
+                                        onOpenChange={(open) => {
+                                            setOpen(open);
+                                            setSeen(hash);
+                                        }}
+                                        trigger={
+                                            <Button ref={button}>
+                                                {t('Approve')}
+                                            </Button>
+                                        }
+                                        title={t('Approve this block?')}
+                                        description={t(
+                                            'Visitors see it at once on the public pages that use it, and authors find it in the builder.',
+                                        )}
+                                        confirmLabel={t('Approve')}
+                                        // Nothing had it before a dialog that is open from the start.
+                                        focusAfter={button}
+                                        fallbackFocus={card}
+                                        form={BlockController.approve.form({
+                                            ...route(type),
+                                            hash: seen,
+                                        })}
+                                    />
+                                ))}
+                            {state !== 'refused' && (
+                                <ConfirmDialog
+                                    trigger={
+                                        <Button variant="outline">
+                                            {t('Refuse')}
                                         </Button>
                                     }
-                                    title={t('Approve this block?')}
+                                    title={t('Refuse this block?')}
                                     description={t(
-                                        'Visitors see it at once on the public pages that use it, and authors find it in the builder.',
+                                        'Visitors see nothing in its place, and authors do not find it in the builder. It stays here, and you can still approve it.',
                                     )}
-                                    confirmLabel={t('Approve')}
-                                    // Nothing had it before a dialog that is open from the start.
-                                    focusAfter={button}
-                                    form={BlockController.approve.form(
-                                        answered,
-                                    )}
+                                    confirmLabel={t('Refuse')}
+                                    fallbackFocus={card}
+                                    form={BlockController.refuseReview.form({
+                                        ...route(type),
+                                        hash,
+                                    })}
                                 />
-                            ))}
-                        {state !== 'refused' && (
-                            <ConfirmDialog
-                                trigger={
-                                    <Button variant="outline">
-                                        {t('Refuse')}
-                                    </Button>
-                                }
-                                title={t('Refuse this block?')}
-                                description={t(
-                                    'Visitors see nothing in its place, and authors do not find it in the builder. It stays here, and you can still approve it.',
-                                )}
-                                confirmLabel={t('Refuse')}
-                                form={BlockController.refuseReview.form(
-                                    answered,
-                                )}
-                            />
-                        )}
-                    </div>
-                )}
-            </div>
-        </SectionCard>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </SectionCard>
+        </div>
     );
 }
 
@@ -411,15 +427,18 @@ function Examples({ block, canManage }: { block: Block; canManage: boolean }) {
             >
                 <Appear key={name}>
                     {isHeld && canManage && name ? (
-                        // A page of the public site, so that nothing of the panel is around what nobody approved yet.
+                        // A page of the public site, so that nothing of the panel is around what nobody approved yet. Its headers let only the scripts
+                        // of the build run in it, which need the origin. At its whole width, because the style can ask for it: what is around scrolls.
                         <iframe
+                            // Another content is at the same address.
+                            key={block.review?.hash}
                             src={example.url(route(block.type), {
                                 query: { example: name },
                             })}
                             title={t('Preview')}
                             sandbox="allow-scripts allow-same-origin"
                             style={{ width }}
-                            className="mx-auto h-[60svh] max-w-full bg-background"
+                            className="mx-auto h-[60svh] bg-background"
                         />
                     ) : nodes ? (
                         <BlockStage

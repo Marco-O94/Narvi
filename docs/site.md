@@ -173,8 +173,8 @@ Under `/admin` and `/settings`, and on the sign-in pages, an error has a page of
 
 ## Theme
 
-The theme is the look of every block, chosen once for the site. A block has no colour or font of its own: a page that needs
-another look needs another theme. It is data, never CSS: each choice is one of a list, or a colour of six digits.
+The theme is the look of every block, chosen once for the site. No block of Narvi has a colour or a font of its own: a page that needs
+another look needs another theme. A [markup block](blocks.md#markup-blocks) reads the variables of the theme, and can write a colour that does not follow it. It is data, never CSS: each choice is one of a list, or a colour of six digits.
 
 | Field          | Values                                                                                                                             | Default              |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
