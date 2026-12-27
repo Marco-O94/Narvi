@@ -376,6 +376,13 @@
     }
 }
 
+/* A browser without it, such as Safari before 26, has the whole movement at once, and its end could hide a text for good. */
+@supports not (animation-timeline: scroll()) {
+    [data-markup] {
+        --markup-fill: none;
+    }
+}
+
 /* The blocks that a page puts in a markup block. The style around them stops here, and so does what a text would inherit from it. */
 [data-markup-slot] {
     all: initial;

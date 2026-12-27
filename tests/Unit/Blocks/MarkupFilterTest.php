@@ -471,6 +471,7 @@ class MarkupFilterTest extends TestCase
             '[data-markup] {' => ['position: relative', 'isolation: isolate', 'overflow: clip', 'contain: content', 'max-width: 100%'],
             "[data-markup='still'], :root[data-movement='paused'] [data-markup] {" => ['--markup-fill: none'],
             ":root:not([data-calm], [data-movement='playing']) [data-markup] {" => ['--markup-fill: none'],
+            '@supports not (animation-timeline: scroll()) { [data-markup] {' => ['--markup-fill: none'],
             "[data-markup='still'] *, [data-markup='still'] ::before, [data-markup='still'] ::after {" => $stop,
             ":root[data-movement='paused'] *, :root[data-movement='paused'] ::before, :root[data-movement='paused'] ::after {" => $stop,
             ":root:not([data-calm], [data-movement='playing']) *, :root:not([data-calm], [data-movement='playing']) ::before, :root:not([data-calm], [data-movement='playing']) ::after {" => $stop,
