@@ -171,7 +171,7 @@ Both commands exit with 1 when a check failed, and with 0 otherwise, also with a
 }
 ```
 
-`status` is `ok`, `warning`, `failed` or `skipped`. A `warning` is about a site that works and could do better, and it does not stop an update: today `rendering`, `uploads` and `media_files` give one. `fix` is null unless the check failed or warns. Read the exit code or `ok` first, then
+`status` is `ok`, `warning`, `failed` or `skipped`. A `warning` is about a site that works and could do better, and it does not stop an update: today `rendering`, `fonts`, `uploads` and `media_files` give one. `fix` is null unless the check failed or warns. Read the exit code or `ok` first, then
 the `fix` of each failure.
 
 ## Assets
@@ -371,6 +371,7 @@ By the name of the check that failed in `narvi:doctor`:
 - **`images`**: install and enable `gd` or `imagick` with WebP, for both PHPs, then run `php artisan narvi:media:variants`.
 - **`uploads`**: a warning when `upload_max_filesize` or `post_max_size` of PHP is under the 10 MB that Narvi accepts for an image. Raise both in the `php.ini` of the web server and restart its PHP. The command reads the one of the command line, so it can go on after that: the limit
   that counts is on the Media page.
+- **`fonts`**: a warning when the site does not serve the fonts of its theme, so visitors see one of their device. Build again with `npm run build`, or copy `public/build` from the archive of the same version: see [Fonts](site.md#fonts).
 - **`media_files`**: a warning about files of the media library that belong to no image. Run `php artisan narvi:media:orphans`: see [Files without an image](media.md#files-without-an-image).
 - **`rendering`**: a warning when [server-side rendering](#server-side-rendering) is off, and a failure when it is on and the process does not answer or `bootstrap/ssr` is missing. Build with
   `npm run build:ssr` and start the process, or set `INERTIA_SSR_ENABLED=false`.

@@ -60,7 +60,7 @@ A page with the layout `blank` can have choices of the [theme](site.md#theme) in
 Any field of the theme can be there. Together with those of the site they must make a theme that passes the same checks, contrast included, when the page is saved, published and restored. When the theme of the site changes later the page follows it
 in all the rest, and nobody checks the two again until the page is saved. A page with the header and the footer of the site cannot have one: the rule is `layout`.
 
-Over MCP it is the argument `theme` of `save_page`, whole each time, and `null` takes it away. In the panel the Page tab has the page colour, the text colour and the image behind the page, under Layout, and keeps the other choices that an agent made.
+Over MCP it is the argument `theme` of `save_page`, whole each time, and `null` takes it away. In the panel the Page tab has the page colour, the text colour and the image behind the page, under Layout, and lists the other choices that an agent made, each to be taken away. With the header and the footer of the site back, they stay in the open builder until the page is saved.
 
 ## Languages
 

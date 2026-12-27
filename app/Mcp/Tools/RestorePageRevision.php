@@ -19,7 +19,7 @@ use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_page_revision')]
-#[Description('Go back to an earlier version of a page. It brings back a state from list_page_revisions: the path, title, description, share image, noindex, layout, appearance, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. A state that was public is refused when it can no longer be published, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
+#[Description('Go back to an earlier version of a page. It brings back a state from list_page_revisions: the path, title, description, share image, noindex, layout, appearance, theme, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. A state that was public is refused when it can no longer be published, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

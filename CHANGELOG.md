@@ -7,7 +7,9 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
-- An agent that is asked to rebuild a page that exists, such as a mockup, now aims for the same look and compares the two at three widths, and the guide for it has a whole example.
+- A new skill for AI agents, narvi-import-page: how to rebuild on a site a page that exists already, such as a mockup, so that it looks the same. It compares the two at three widths, has a whole example, and says what is still different.
+- Before an administrator approves a block, its preview is as wide as on the page and has the colours of that page, also for a block with buttons. The builder shows the blocks inside one with code, to write in them, and the Page tab lists all that a page has of its own.
+- A menu can be drawn in a markup block, at any width and with any look. A markup block shows only images of the site.
 - The theme can have the page colour and the text colour of a design, and an image of the library that repeats behind the pages. A page without the header and the footer can have a theme of its own.
 - A blank page lets the blocks that draw a design go from edge to edge, with no width, space or veil to turn off. It is also a choice of every section.
 - A window can be bare, for blocks that draw all of it, the pause button and the menu on a phone can be round icons, and a carousel can go round, show a whole slide on a phone and leave its arrows to the page.
@@ -17,7 +19,6 @@ on one line and without markup, because a site shows them as plain text. The top
 - A markup block can do more of what a design asks: parts that are pressed and open a window or act on another block, titles that unfold, several places for blocks, a picture of the library as a pattern or a mask, photos that melt into the page, a bar that stays at the top, and a movement that follows the scroll. In the builder, Place in the settings of a block says where it goes in the one around it.
 - A link to a part of a page glides there instead of jumping, unless the visitor asked for less movement or stopped it, and a part of a markup block can have a name for such links.
 - A photo that a markup block crops is sharp also in a tall and narrow frame, and the picture that a page loads first is no longer a pattern in the background.
-- A new skill for AI agents, narvi-import-page: how to rebuild on a site a page that exists already, such as an HTML file, with the simplest kind of block for each part, and how to say what came out the same and what did not.
 - A site can have blocks of a new kind, markup: a drawing or a layout in HTML, SVG and CSS that no other block has. Their texts, links and images are settings like those of any block, so people edit them in the builder and agents translate them. They hold no script, their style changes nothing around them or in the blocks inside them, and their movement stops with that of the page.
 - Visitors see a markup block that came in on a running site only after an administrator approves it, under Blocks, with the password. There they see it in a frame of its own, read its markup and its style, and see who sent it and when. The approval is for exactly that content: a block that is replaced waits again, and one can also be refused. A page that uses one can be published before, and shows nothing in its place. The menu and the dashboard say how many wait.
 - AI agents can send markup blocks where an administrator allows it, with Agents may send markup blocks under Site, Identity. It is off, and no agent can turn it on or approve a block.

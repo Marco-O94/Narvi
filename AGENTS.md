@@ -196,7 +196,7 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Let code that AI wrote run for visitors before the checks passed and an administrator approved it. No tool of the MCP server approves a block or turns one on.
 - Run code that AI wrote on the server, or in a page of the panel outside a frame that is isolated from it.
 - Give a tool of the MCP server a way to approve a markup block, or to change a setting of `Site::FOR_A_PERSON`.
-- Accept markup or style from an agent that can run script, send a form, load from an address that is written in it, or in its style from one that is not an image of the media library, or cover what is outside its block. What it draws inside its block, and what a button of it does from the closed list, is free.
+- Accept markup or style from an agent that can run script, send a form, load from an address outside the site, also when a prop gives it, or cover what is outside its block. What it draws inside its block, and what a button of it does from the closed list, is free.
 - Put a text that people read inside markup or code, where the builder and the translation do not reach it.
 - Let anything but a release signed by the project replace the code of Narvi: no setting, variable, option or tool for another address or key, or to skip the signature.
 - Run an update against this checkout, or make a release key, a tag or a release, unless the owner asks.

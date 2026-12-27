@@ -58,7 +58,7 @@ For a page written from nothing, follow this order and stop at the first step th
 2. **Ready-made blocks.** `core/hero`, `core/feature-grid`, `core/card` and the others of `list_blocks`.
 3. **Layout blocks.** `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`, for what no ready-made block shows.
 4. **Your own composites**, sent [in the same call as the page](#design-something-new). There is nothing to install first.
-5. **A markup block**, for a drawing or a layout that no block and no composite can show, such as an illustration, a diagram or parts that overlap in their own way. Never for behaviour, and only where the site allows it: see [Draw something of its own](#draw-something-of-its-own).
+5. **A markup block**, for a drawing or a layout that no block and no composite can show, such as an illustration, a diagram or parts that overlap in their own way. A part of it can be a link, a button that acts on another block, or a `<details>`: never for other behaviour, and only where the site allows it: see [Draw something of its own](#draw-something-of-its-own).
 6. **A block with code, only for behaviour** or a drawing over time that nothing above has, and only where the site allows it: see [Add behaviour](#add-behaviour). Never fake it with something that only looks like it.
 
 ## Set the look

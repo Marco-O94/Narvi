@@ -41,7 +41,7 @@ No tool does either: tell the user. To change one that visitors see, install the
 ### Send one with code to a running site
 
 1. Look at `agents_send_code` in `get_site`. While it is `false`, `submit_block` is refused with the rule `not_allowed`: tell the user that an administrator turns on "Agents may send blocks with code" in the panel, under Site, Identity. No tool does.
-2. Write the three files as steps 4 to 6 say, with a type in `site`. Add a `fallback` to `block.json`: a tree of other blocks, as the `tree` of a composite, that says the same without the behaviour. Visitors have it until the approval, without JavaScript and after an error. Start it with a `core/stack` or a `core/box`, never with a `core/section`, and make it about as tall as the block, so that the page does not jump.
+2. Write the three files as steps 4 to 6 say, with a type in `site`. Add a `fallback` to `block.json`: a tree of other blocks, as the `tree` of a composite, that says the same without the behaviour. A decoration needs none, and it cannot hold the blocks that a page puts inside yours. Visitors have it until the approval, without JavaScript and after an error. Start it with a `core/stack` or a `core/box`, never with a `core/section`, and make it about as tall as the block, so that the page does not jump.
 3. Call `submit_block` with `block`, `fixtures`, `code`, which is the text of `index.tsx`, and `dry_run: true`. Fix every violation, then call it without `dry_run`.
 4. Give the user the `review_url`. An administrator sees the source and the preview there, and approves or refuses it.
 5. When `source_checked` was `false`, or the user says that the checks did not pass, read `checks` and `violations` of `get_block`, correct the files and send all three again.
@@ -218,12 +218,12 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
 
 - The component is the default export, and its props match the schema: a prop missing from `required` is
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
-- Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
+- Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`. To place each block inside by itself read it as an array: `Array.isArray(children) ? children : [children]`. `Children` of `react` is refused.
 - Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
   `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `ConsentBanner`, `ConsentButton`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`, `ActionButton` and `useTarget` from `@/blocks/actions`, `Canvas` from `@/blocks/canvas`, and `Reveal` and `useMovement` from `@/blocks/movement`.
 - Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`. Copy the `pattern` of `href` in `blocks/core/button/block.json`,
   or the server accepts addresses that `safeUrl` does not show.
-- A press that acts on another block is `<ActionButton does={action}>`, with the prop `action` of `core/button`, and never a handler of your own. A block that opens, closes or moves lists its `actions` in `block.json` and runs them with `useTarget`: see "Actions between blocks" in `docs/blocks.md`.
+- A press that acts on another block is `<ActionButton does={action}>`, with the prop `action` of `core/button`, and never a handler of your own. A block that opens, closes or moves lists its `actions` in `block.json` and runs them with `useTarget`, which takes one function that gets the word: `useTarget((what) => setFirst(what === 'next' ? first + 1 : first - 1))`. One that opens also says whether it is open: `useTarget((what) => setOpen(what === 'open' || (what === 'toggle' && !open)), { isOpen: open })`. A finger that moves across is `onPointerDown` and `onPointerUp` with `clientX` and `pointerType` of the event, and the class `touch-pan-y`: see "Actions between blocks" in `docs/blocks.md`.
 - What moves follows the one state of the page: `moves:` in front of a class, `<Reveal>` for what appears, `<Canvas draw={...}>` for a drawing that changes with the time, and `isMoving` of `useMovement` for what else moves by itself. See "Movement" in `docs/blocks.md`.
 - A name that only screen readers get, or the text of a button, is a prop too, optional and with an English `default`: the page can be in any language.
 - Something of another site, such as a map, loads only after the visitor asks for it: see "The map" in `docs/blocks.md`.
@@ -404,17 +404,17 @@ It has `markup` and `style` in `block.json`, and no `index.tsx`:
 }
 ```
 
-- A text that people read is a prop, `{{label}}`: a word that is written in the markup is refused. An address is a prop too, with the `pattern` of `href` in `core/button`, and an image is a prop as `src` of `core/image`, with its `format` and its `pattern`. A `default` for it is a path of the site.
+- A text that people read is a prop, `{{label}}`: a word that is written in the markup is refused, and digits and signs such as `→`, `★` and `©` are not. An address is a prop too, with the `pattern` of `href` in `core/button`, and an image is a prop as `src` of `core/image`, with its `format` and its `pattern`. A `default` for it is a path of the site.
 - A choice of look is an `enum` in `class="{{tone}}"`, with a class of that name in the style.
 - Colours, fonts and corners are the variables of the theme, such as `var(--primary)`. Nobody checks the contrast of a colour that you write.
 - A drawing that says nothing has `aria-hidden="true"`, and any other a name: `role="img"` with an `aria-label` that is a prop. A link, a button and a `<summary>` have a text, or an image with one, and none is inside another.
 - Every element is closed, `<tbody>` is written, and `<slot></slot>` is where the blocks of the page go when `children` is not `[]`: write `["*"]`, or the types. For several places write `<slot name="menu"></slot>`, and give each block of the page its `"slot": "menu"`.
-- A press is `<button action="{{open}}">`, with a copy of the prop `action` of `core/button` that is in `required`. A card that is one press is such a button around its photo and its name. `[aria-expanded="true"]` in the style is for the time that its window is open.
+- A press is `<button action="{{open}}">`, with a copy of the prop `action` of `core/button` that is in `required`. A card that is one press is such a button around its photo and its name. `[aria-expanded="true"]` in the style is for the time that its window is open. A `<details>` with a `<nav>` in it is a menu: it closes with Escape, a press elsewhere and a press on a link.
 - An image that repeats or masks is a prop too: `background: url({{paper}}) 0 0 / 480px repeat`. A photo is an `<img>` with `object-fit: cover`. With `mix-blend-mode: multiply` it melts into what is under the block.
-- The name of a part for the links to it is `<section id="{{place}}">`, with the `pattern` of `anchor` in `core/box`. A written `id` is for the block alone.
+- The name of a part for the links to it is `<section id="{{anchor}}">`, with the `pattern` of `anchor` in `core/box`. A written `id` is for the block alone.
 - Use `header`, `nav`, `main`, `aside` and `footer` for the parts of a page, and `lang="ja"` for words in another language. One `<main>` in a page.
 - `@container (width >= 42rem)` is for a wider page. No `position: fixed`, no `:root`, no rule inside another one, and no `!important` for what moves. `position: sticky` stays in the block.
-- The violations of a block come all in one answer: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block, and `tests/fixtures/import/` a whole page made of such blocks.
+- The violations of the markup and the style come in one answer, once the rest of `block.json` is valid: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block, and `tests/fixtures/import/` a whole page made of such blocks.
 - What moves stops with the page by itself. "Markup blocks" in `docs/blocks.md` has the lists, the variables and the limits.
 
 ## 7. Verify
