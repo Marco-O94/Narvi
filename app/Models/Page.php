@@ -480,7 +480,24 @@ class Page extends Model
      */
     public function look(Site $site): stdClass
     {
-        return Theme::over($site->theme, $this->layout === 'blank' ? $this->theme : null);
+        // The database can hold an empty list, which is no theme.
+        return Theme::over($site->theme, $this->layout === 'blank' && $this->theme instanceof stdClass ? $this->theme : null);
+    }
+
+    /**
+     * The pages with a look of their own that do not go with this theme of the site, such as one whose dark background gets the dark text of the site.
+     * Visitors see them so at once.
+     *
+     * @return list<Violation> one for each page, with "theme" as the file
+     */
+    public static function notReadableWith(stdClass $theme): array
+    {
+        return array_values(self::query()->whereNotNull('theme')->where('layout', 'blank')->oldest('path')->get(['path', 'theme'])
+            ->map(fn (self $page): ?Violation => ($wrong = Theme::violations((object) [...(array) $theme, ...(array) $page->theme])[0] ?? null) === null
+                ? null
+                : new Violation('theme', $wrong->path, 'page', "The page $page->path has a theme of its own, which no longer goes with that of the site: $wrong->message Save the page with colours that do.", $page->path))
+            ->filter()
+            ->all());
     }
 
     /**

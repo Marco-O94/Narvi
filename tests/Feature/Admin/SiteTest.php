@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Page;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Models\User;
@@ -207,6 +208,17 @@ class SiteTest extends TestCase
             ->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme/band/dark']);
         $this->putJson(route('admin.site.update'), self::site(['revision' => 2, 'theme' => null]))
             ->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme']);
+    }
+
+    public function test_a_theme_names_the_pages_that_no_longer_go_with_it(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Page::factory()->create(['path' => '/night', 'layout' => 'blank', 'theme' => (object) ['background' => (object) ['light' => '#101010', 'dark' => null]]]);
+
+        $this->putJson(route('admin.site.update'), self::site(['theme' => self::theme(['text' => ['light' => '#111111', 'dark' => null]])]))->assertRedirect()
+            ->assertInertiaFlash('toast.type', 'warning')->assertInertiaFlash('toast.message', 'Site saved. These pages have colours of their own that no longer go with it, and are hard to read: /night.');
+        // Not again with each other setting.
+        $this->putJson(route('admin.site.update'), self::site(['revision' => 1, 'name' => 'Oak']))->assertInertiaFlash('toast.type', 'success');
     }
 
     public function test_an_unsaved_theme_is_checked_and_derived_without_storing_it(): void

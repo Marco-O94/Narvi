@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use stdClass;
+use Throwable;
 
 /**
  * The look of the public site: the few choices that schemas/theme.json describes, and every colour, font and size that follows
@@ -331,10 +332,9 @@ final class Theme
 
         // Stronger than :root and .dark, so it does not matter which style comes first.
         $css = '';
-
         $images = Media::images([], '', array_filter((array) $theme->texture_image));
+
         foreach (['light' => 'html:root', 'dark' => 'html.dark:root'] as $mode => $selector) {
-            $css .= "$selector{background-color:var(--background);";
             $image = $images[$theme->texture_image->{$mode} ?? ''] ?? null;
 
             // Every page loads it, so the largest copy, which is lighter. It repeats at the size of the original.
@@ -343,6 +343,7 @@ final class Theme
                 $tokens[$mode]['--texture'] = $width === $image['width'] ? "url(\"$src\")" : sprintf('image-set(url("%s") %.4Fx)', $src, $width / $image['width']);
             }
 
+            $css .= "$selector{background-color:var(--background);";
 
             foreach ($tokens[$mode] as $name => $value) {
                 $css .= "$name:$value;";
@@ -599,7 +600,16 @@ final class Theme
 
             $contrast = INF;
 
-            foreach (MediaVariants::shades($media, self::rgb($tokens['--background'])) as $shade) {
+            try {
+                $shades = MediaVariants::shades($media, self::rgb($tokens['--background']));
+            } catch (Throwable) {
+                // Its file is gone, or it is one that no library of this server reads, such as an animation.
+                $violations[] = new Violation('theme', "/texture_image/$mode", 'image', __('This image cannot be read, so nobody knows whether text can be read on it. Choose another one, which does not move.'), $src);
+
+                continue;
+            }
+
+            foreach ($shades as $shade) {
                 foreach (['--foreground', '--muted-foreground', '--highlight', '--danger', '--success'] as $text) {
                     $contrast = min($contrast, self::contrast($tokens[$text], self::hex($shade)));
                 }

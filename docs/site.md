@@ -224,10 +224,12 @@ readable enough on it. Of a `text` and a `background` that do not go together, t
 Two things are allowed, and `save_theme` names them in `warnings` with the rule `visibility`: a main colour so close to the background that a button hardly shows, although its text can be read, and one so close to
 the band that buttons are inverted there. The panel does not say so: look at its preview, in light and in dark.
 
+A page with a [theme of its own](pages.md) takes the rest from that of the site, so a change here can make its text hard to read. It is saved all the same, or one page would hold back the whole site: `save_theme` names those pages in `warnings` with the rule `page`, and the panel after the save. Visitors see them so until somebody saves them with other colours.
+
 The grain of `paper` is darker than the background in the light theme and lighter in the dark one. On average it stays between the background and the colour of `muted`, on which every text is checked, so it lowers no contrast below the limit.
 
 A `texture_image` is measured: Narvi averages it in 16 by 16 parts, and refuses it, with the same rule, when a text would have less than 4.5:1 on any of them. A light paper is thus refused in the dark theme: leave it out there. Small dark marks
-in an even paper pass, because only the averages count.
+in an even paper pass, because only the averages count. An image that cannot be read, such as an animated one or one whose file is gone, is refused with the rule `image`.
 
 ### Fonts
 

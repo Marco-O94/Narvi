@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Installation\Checks;
 use App\Mcp\Administration;
+use App\Models\Page;
 use App\RevisionConflict;
 use App\Site;
 use App\Theme;
@@ -23,7 +24,7 @@ use Narvi\Core\Blocks\Violation;
 use stdClass;
 
 #[Name('save_theme')]
-#[Description('Change the look of the whole site: colours, the background and the text of a design, fonts, corners, spacing and texture. Every block follows it, so set it before you design pages. For one page alone use "theme" of save_page. Only what you send changes, and visitors see it at once, on every page. The other colours, such as those of a pressed button or of a link inside a band, are derived for you. A colour on which text would be hard to read is refused with the rule "contrast", and the message gives the nearest shade that passes. "warnings" in the result says when a button hardly shows on the page, or has another colour on a band, and when the site does not serve a font. Call it with dry_run first.')]
+#[Description('Change the look of the whole site: colours, the background and the text of a design, fonts, corners, spacing and texture. Every block follows it, so set it before you design pages. For one page alone use "theme" of save_page. Only what you send changes, and visitors see it at once, on every page. The other colours, such as those of a pressed button or of a link inside a band, are derived for you. A colour on which text would be hard to read is refused with the rule "contrast", and the message gives the nearest shade that passes. "warnings" in the result says when a button hardly shows on the page, or has another colour on a band, when the site does not serve a font, and which pages with a theme of their own no longer go with it. Call it with dry_run first.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -94,7 +95,7 @@ class SaveTheme extends NarviTool implements Administration
         $dryRun = $request->get('dry_run', false);
         $revision = $dryRun ? $site->revision : $site->save(['theme' => $theme]);
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'update', 'changed' => array_keys($values), 'theme' => $theme, 'revision' => $revision, 'warnings' => [...Theme::warnings($theme), ...self::fonts($theme)]]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'update', 'changed' => array_keys($values), 'theme' => $theme, 'revision' => $revision, 'warnings' => [...Theme::warnings($theme), ...self::fonts($theme), ...Page::notReadableWith($theme)]]);
     }
 
     /**

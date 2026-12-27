@@ -64,6 +64,38 @@ class MediaVariantsTest extends TestCase
         $this->assertSame('/storage/media/large-1000.webp', $shown[$png->src()]['variants'][2]['src']);
     }
 
+    public function test_one_that_is_much_heavier_than_its_copy_is_shown_as_the_copy(): void
+    {
+        $webp = $this->media('media/sky.webp', self::image(1000, 100, 'webp'));
+        $this->command();
+        $copy = $webp->refresh()->variants[2]['bytes'] ?? 0;
+        // As one without loss.
+        $webp->update(['size' => 2 * $copy + 1]);
+
+        $shown = Media::images([], 'en', ['image' => $webp->src()])[$webp->src()];
+        $this->assertSame('/storage/media/sky-1000.webp', $shown['variants'][2]['src']);
+
+        // A drawing of few colours is the other way round.
+        $drawing = $this->media('media/drawing.png', self::image(1000, 100));
+        $this->command();
+        $drawing->update(['size' => $drawing->refresh()->variants[2]['bytes'] ?? 0]);
+        $this->assertSame($drawing->src(), Media::images([], 'en', ['image' => $drawing->src()])[$drawing->src()]['variants'][2]['src']);
+    }
+
+    public function test_there_is_room_for_an_image_before_its_colours_are_read(): void
+    {
+        $image = $this->media('media/large.png', self::image(3000, 2000));
+        $before = (string) ini_get('memory_limit');
+
+        try {
+            ini_set('memory_limit', (string) (memory_get_usage(true) + 8 * 1024 ** 2));
+            MediaVariants::shades($image, [255, 255, 255]);
+            $this->assertGreaterThan(4 * 3000 * 2000 + memory_get_usage(), ini_parse_quantity((string) ini_get('memory_limit')));
+        } finally {
+            ini_set('memory_limit', $before);
+        }
+    }
+
     public function test_the_copy_as_wide_as_the_image_loses_less(): void
     {
         $image = imagecreatetruecolor(1000, 100);

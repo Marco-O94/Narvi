@@ -159,8 +159,8 @@ class SavePage extends NarviTool
         $page->fill($request->all(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance']));
 
         if (array_key_exists('theme', $request->all())) {
-            // The package gives objects as arrays.
-            $page->theme = json_decode((string) json_encode($request->get('theme')));
+            // The package gives objects as arrays, and an empty one has no choice in it.
+            $page->theme = in_array($theme = $request->get('theme'), [null, []], true) ? null : json_decode((string) json_encode($theme));
         }
 
         if (($violations = $page->themeViolations()) !== []) {

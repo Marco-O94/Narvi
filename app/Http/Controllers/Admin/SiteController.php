@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\SiteRequest;
 use App\Http\Requests\Admin\SiteTextsRequest;
 use App\Installation\Checks;
 use App\Listing;
+use App\Models\Page;
 use App\Models\Redirect;
 use App\Models\Revision;
 use App\RevisionConflict;
@@ -68,9 +69,16 @@ class SiteController extends Controller
         $site = Site::current();
         RevisionConflict::check('site', $request->integer('revision'), $site->revision);
 
+        $values = $request->site();
+        // Loose, because PostgreSQL gives the two modes of a colour back in another order.
+        $theme = $values['theme'] ?? $site->theme;
+        $pages = $theme == $site->theme ? [] : array_column(Page::notReadableWith($theme), 'found');
+
         // The editor stays open: what it sends next is based on this change, and not on one that came after it.
-        Inertia::flash('revision', $site->save($request->site()));
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Site saved.')]);
+        Inertia::flash('revision', $site->save($values));
+        Inertia::flash('toast', $pages === []
+            ? ['type' => 'success', 'message' => __('Site saved.')]
+            : ['type' => 'warning', 'message' => __('Site saved. These pages have colours of their own that no longer go with it, and are hard to read: :pages.', ['pages' => implode(', ', $pages)])]);
 
         return redirect()->route('admin.site.edit');
     }

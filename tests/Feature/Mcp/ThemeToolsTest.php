@@ -11,6 +11,7 @@ use App\Mcp\Tools\SaveTheme;
 use App\MediaUpload;
 use App\MediaUses;
 use App\Models\Media;
+use App\Models\Page;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Site;
@@ -20,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
 use Tests\TestCase;
 
 class ThemeToolsTest extends TestCase
@@ -67,6 +69,44 @@ class ThemeToolsTest extends TestCase
 
         $this->assertStringContainsString("--texture:url(\"$paper\");", Theme::css(Site::current()->theme));
         $this->assertSame([Media::findBySrc($grey)?->id], app(MediaUses::class)->unused());
+    }
+
+    public function test_an_image_that_cannot_be_read_is_refused_with_the_reason(): void
+    {
+        Storage::fake('public');
+        // The header of a WebP that moves, which GD does not read.
+        $animation = 'RIFF'.pack('V', 22).'WEBPVP8X'.pack('V', 10)."\x02\0\0\0\x2F\0\0\x2F\0\0";
+        Storage::disk('public')->put('media/moves.webp', $animation);
+
+        foreach (['media/moves.webp', 'media/gone.webp'] as $path) {
+            Media::query()->create(['path' => $path, 'name' => 'paper', 'mime_type' => 'image/webp', 'size' => 30, 'width' => 48, 'height' => 48]);
+
+            NarviServer::tool(SaveTheme::class, ['revision' => 0, 'texture_image' => ['light' => "/storage/$path", 'dark' => null]])
+                ->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => '/texture_image/light', 'violations.0.rule' => 'image', 'violations.0.found' => "/storage/$path"]);
+        }
+    }
+
+    public function test_the_image_behind_the_pages_is_its_largest_copy_in_the_size_of_the_original(): void
+    {
+        $theme = fn (string $path): stdClass => (object) [...(array) Theme::defaults(), 'texture_image' => (object) ['light' => "/storage/$path", 'dark' => null]];
+
+        foreach (['paper' => 1024, 'large' => 4000] as $name => $width) {
+            $media = Media::query()->create(['path' => "media/$name.png", 'name' => $name, 'mime_type' => 'image/png', 'size' => 120000, 'width' => $width, 'height' => $width]);
+            $media->forceFill(['variants' => array_map(fn (int $width): array => ['width' => $width, 'path' => "media/$name-$width.webp", 'bytes' => $width], [480, min($width, 2560)])])->save();
+        }
+
+        $this->assertStringContainsString('--texture:url("/storage/media/paper-1024.webp");', Theme::css($theme('media/paper.png')));
+        $this->assertStringContainsString('--texture:image-set(url("/storage/media/large-2560.webp") 0.6400x);', Theme::css($theme('media/large.png')));
+    }
+
+    public function test_it_names_the_pages_with_colours_of_their_own_that_no_longer_go_with_it(): void
+    {
+        $night = (object) ['background' => (object) ['light' => '#101010', 'dark' => null]];
+        Page::factory()->create(['path' => '/night', 'layout' => 'blank', 'theme' => $night]);
+        Page::factory()->create(['path' => '/deep', 'layout' => 'blank', 'theme' => (object) [...(array) $night, 'text' => (object) ['light' => '#ffffff', 'dark' => null]]]);
+        // The site may also not serve its fonts here, which is another warning.
+        NarviServer::tool(SaveTheme::class, ['revision' => 0, 'text' => ['light' => '#111111', 'dark' => null]])->assertOk()
+            ->assertStructuredContentPath('warnings', fn (mixed $warnings): bool => collect((array) $warnings)->where('rule', 'page')->pluck('found')->all() === ['/night']);
     }
 
     public function test_a_dry_run_shows_the_theme_and_writes_nothing(): void

@@ -435,6 +435,18 @@ class NarviServerTest extends TestCase
         $this->assertEquals('#fcf1e2', Page::sole()->at(1)['theme']->background->light ?? null);
     }
 
+    public function test_an_empty_theme_is_none(): void
+    {
+        $page = Page::factory()->create(['path' => '/haru', 'layout' => 'blank', 'theme' => (object) ['radius' => 'lg']]);
+
+        NarviServer::tool(SavePage::class, ['id' => $page->id, 'revision' => 1, 'path' => '/haru', 'title' => 'Haru', 'blocks' => [], 'theme' => []])->assertOk();
+        $this->assertNull($page->refresh()->theme);
+
+        // One that an earlier version stored.
+        DB::table('pages')->update(['theme' => '[]']);
+        $this->withoutVite()->get('/haru')->assertOk();
+    }
+
     public function test_the_appearance_is_kept_when_it_is_left_out(): void
     {
         $arguments = ['path' => '/offer', 'title' => 'Offer', 'blocks' => []];

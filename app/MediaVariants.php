@@ -185,13 +185,14 @@ final class MediaVariants
     public static function shades(Media $media, array $under): array
     {
         // The smallest copy: what counts are large areas, and not the grain.
-        $bytes = Storage::disk('public')->get($media->variants[0]['path'] ?? $media->path) ?? throw new RuntimeException('The file is missing or cannot be read.');
-        self::size($bytes);
+        $copy = $media->variants[0]['path'] ?? null;
+        $mimeType = $copy === null ? $media->mime_type : 'image/webp';
+        $bytes = Storage::disk('public')->get($copy ?? $media->path) ?? throw new RuntimeException('The file is missing or cannot be read.');
+        $size = self::size($bytes);
         $side = 16;
 
-        if (self::library($media->mime_type) === 'imagick') {
-            $image = new Imagick;
-            $image->readImageBlob($bytes);
+        if (self::library($mimeType) === 'imagick') {
+            $image = self::read($mimeType, $bytes);
             $image->setImageBackgroundColor(vsprintf('rgb(%d,%d,%d)', $under));
             $image->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
             $image->resizeImage($side, $side, Imagick::FILTER_BOX, 1);
@@ -200,6 +201,7 @@ final class MediaVariants
             return array_chunk($image->exportImagePixels(0, 0, $side, $side, 'RGB', Imagick::PIXEL_CHAR), 3);
         }
 
+        self::makeRoom($size, 0);
         $image = @imagecreatefromstring($bytes) ?: throw new RuntimeException('GD cannot read the image.');
         $small = imagecreatetruecolor($side, $side);
         imagefill($small, 0, 0, (int) imagecolorallocate($small, ...array_map(fn (int $channel): int => max(0, min(255, $channel)), $under)));
@@ -281,17 +283,8 @@ final class MediaVariants
     {
         [$width, $height] = self::size($bytes);
 
-        // Running out of memory cannot be caught, so ask first: 4 bytes for each pixel of the original and of the
-        // two largest copies it works on. About 430 MB at most, for 8192 x 8192 pixels.
-        $needed = memory_get_usage() + 4 * $width * $height + 144 * 1024 ** 2;
-
-        if (self::memoryLimit() < $needed) {
-            @ini_set('memory_limit', (string) $needed);
-
-            if (self::memoryLimit() < $needed) {
-                throw new RuntimeException("An image of $width x $height pixels needs more memory than PHP may use: see memory_limit.");
-            }
-        }
+        // For the two largest copies it works on. About 430 MB in all at most, for 8192 x 8192 pixels.
+        self::makeRoom([$width, $height], 128 * 1024 ** 2);
 
         // Silenced: a browser shows an image with a small defect too, and what cannot be read is false.
         $image = @imagecreatefromstring($bytes) ?: throw new RuntimeException('GD cannot read the image.');
@@ -352,16 +345,7 @@ final class MediaVariants
     {
         self::size($bytes);
 
-        // The header that was just read can lie about what a frame of a GIF holds.
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_WIDTH, MediaUploadRequest::MAX_SIDE);
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, MediaUploadRequest::MAX_SIDE);
-        // It takes up to 16 bytes for each pixel: over this it works in a temporary file.
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, 256 * 1024 ** 2);
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 0);
-
-        $image = new Imagick;
-        // Naming the format keeps ImageMagick from guessing one that runs other programs.
-        $image->readImageBlob($bytes, self::format($mimeType).':image');
+        $image = self::read($mimeType, $bytes);
         $image->setImageOrientation(self::orientation($mimeType, $bytes));
         $image->autoOrient();
 
@@ -392,6 +376,44 @@ final class MediaVariants
         }
 
         return ['width' => $width, 'height' => $height, 'copies' => $copies];
+    }
+
+    private static function read(string $mimeType, string $bytes): Imagick
+    {
+        // The header that size() reads can lie about what a frame of a GIF holds.
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_WIDTH, MediaUploadRequest::MAX_SIDE);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, MediaUploadRequest::MAX_SIDE);
+        // It takes up to 16 bytes for each pixel: over this it works in a temporary file.
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, 256 * 1024 ** 2);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 0);
+
+        $image = new Imagick;
+        // Naming the format keeps ImageMagick from guessing one that runs other programs.
+        $image->readImageBlob($bytes, self::format($mimeType).':image');
+
+        return $image;
+    }
+
+    /**
+     * Running out of memory cannot be caught, so ask before GD reads an image: it takes 4 bytes for each pixel, and some for the reading.
+     *
+     * @param  array{int, int}  $size
+     * @param  int  $besides  in bytes, what is made of the image
+     *
+     * @throws RuntimeException
+     */
+    private static function makeRoom(array $size, int $besides): void
+    {
+        [$width, $height] = $size;
+        $needed = memory_get_usage() + 4 * $width * $height + 16 * 1024 ** 2 + $besides;
+
+        if (self::memoryLimit() < $needed) {
+            @ini_set('memory_limit', (string) $needed);
+
+            if (self::memoryLimit() < $needed) {
+                throw new RuntimeException("An image of $width x $height pixels needs more memory than PHP may use: see memory_limit.");
+            }
+        }
     }
 
     /**

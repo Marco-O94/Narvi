@@ -2823,6 +2823,8 @@
     "The theme of the site repeats this image behind the pages.": "Il tema del sito ripete questa immagine dietro le pagine.",
     "Only a page without the header and the footer of the site has a look of its own.": "Solo una pagina senza l'intestazione e il piè di pagina del sito può avere un aspetto suo.",
     "This colour on the page": "Questo colore sulla pagina",
+    "This image cannot be read, so nobody knows whether text can be read on it. Choose another one, which does not move.": "Questa immagine non si può leggere, quindi non si sa se il testo si legge sopra di essa. Scegline un'altra, che non si muova.",
+    "Site saved. These pages have colours of their own that no longer go with it, and are hard to read: :pages.": "Sito salvato. Queste pagine hanno colori propri che non vanno più d'accordo con il sito, e si leggono male: :pages.",
     "Text on this image has a contrast of :contrast:1 and needs 4.5:1. Choose an image that is even and close to the background, or leave it out in this mode.": "Il testo su questa immagine ha un contrasto di :contrast:1 e ne serve uno di 4.5:1. Scegli un'immagine uniforme e vicina allo sfondo, o toglila in questa modalità.",
     "What the same press does next, in this order.": "Che cosa fa poi la stessa pressione, in quest'ordine.",
     "A button in a window can close it and then open another: [{\"do\": \"open\", \"target\": \"route\"}] after \"do\": \"close\".": "Un pulsante in una finestra può chiuderla e poi aprirne un'altra: [{\"do\": \"open\", \"target\": \"route\"}] dopo \"do\": \"close\".",
