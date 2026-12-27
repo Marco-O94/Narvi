@@ -11,6 +11,8 @@ export type Part = {
     type: string;
     props: Props;
     children: Part[];
+    /** The place of the markup block around it that it goes in. */
+    slot?: string;
     /** The prop of the composite that each bound value comes from, by its path here: { "text": "title" }. */
     origins: Record<string, string>;
 };
@@ -36,7 +38,13 @@ export function originOf(
  * together. In the browser so that a letter written on the page is drawn at once. Null when a part is not installed.
  */
 export function expand(
-    node: { id?: string; type: string; props: Props; children?: BlockNode[] },
+    node: {
+        id?: string;
+        slot?: string;
+        type: string;
+        props: Props;
+        children?: BlockNode[];
+    },
     catalogue: BlockType[],
     depth = 0,
 ): Part | null {
@@ -58,6 +66,7 @@ export function expand(
             ? null
             : {
                   ...(definition.actions && { id: node.id }),
+                  ...(node.slot !== undefined && { slot: node.slot }),
                   type: node.type,
                   props: node.props,
                   children: children as Part[],
@@ -65,12 +74,16 @@ export function expand(
               };
     }
 
-    return bind(
+    const part = bind(
         scoped(tree, node.id ?? ''),
         { ...defaultsOf(definition), ...node.props },
         catalogue,
         depth + 1,
     );
+
+    return part && node.slot !== undefined
+        ? { ...part, slot: node.slot }
+        : part;
 }
 
 /** The tree with ids for one instance of the composite alone, as Actions::scoped() gives it on the server. */
@@ -107,7 +120,7 @@ function bind(
 
     if (type?.tree ?? type?.fallback) {
         const part = expand(
-            { id: node.id, type: node.type, props },
+            { id: node.id, slot: node.slot, type: node.type, props },
             catalogue,
             depth + 1,
         );
@@ -123,6 +136,7 @@ function bind(
         ? null
         : {
               ...(type.actions && { id: node.id }),
+              ...(node.slot !== undefined && { slot: node.slot }),
               type: node.type,
               props,
               children: children as Part[],

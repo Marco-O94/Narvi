@@ -28,6 +28,8 @@ export type FrameProps = {
     alsoIn?: AlsoIn | null;
     /** What measures the page, or null when nothing does. The panel gives none. */
     measurement?: Measurement | null;
+    /** Whether a block of the page is its <main>: see holdsMain(). */
+    hasMain?: boolean;
 };
 
 /** The language of the words, when it is not that of the site. */
@@ -45,6 +47,7 @@ export function Frame({
     skip = null,
     alsoIn = null,
     measurement,
+    hasMain = false,
     isStill = false,
     children,
 }: {
@@ -56,6 +59,7 @@ export function Frame({
     skip?: SkipWords | null;
     alsoIn?: AlsoIn | null;
     measurement?: Measurement | null;
+    hasMain?: boolean;
     /** The builder, while it changes the page: no block moves by itself. */
     isStill?: boolean;
     children: ReactNode;
@@ -67,6 +71,7 @@ export function Frame({
     const { url, props, flash } = usePage();
     const path = url.replace(/[?#].*$/, '');
     const hasSkip = skip !== null && !isEmpty(header);
+    const Main = hasMain ? 'div' : 'main';
 
     return (
         <CurrentPageContext value={path}>
@@ -82,7 +87,10 @@ export function Frame({
                             <ButtonIconContext value={null}>
                                 <MovementScope isStill={isStill}>
                                     {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
-                                    <div className="@container relative flex min-h-svh flex-col">
+                                    <div
+                                        data-site=""
+                                        className="@container relative flex min-h-svh flex-col"
+                                    >
                                         {hasSkip && (
                                             <a
                                                 href={`#${contentId}`}
@@ -98,7 +106,7 @@ export function Frame({
                                                 {draw(header)}
                                             </header>
                                         )}
-                                        <main
+                                        <Main
                                             className="flex-1 outline-none"
                                             {...(hasSkip && {
                                                 id: contentId,
@@ -106,7 +114,7 @@ export function Frame({
                                             })}
                                         >
                                             {children}
-                                        </main>
+                                        </Main>
                                         {!isEmpty(footer) && (
                                             <footer className="border-t">
                                                 {draw(footer)}

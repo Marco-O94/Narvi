@@ -259,7 +259,7 @@ Rules:
 ## Markup blocks
 
 A markup block has a drawing or a layout that no other block can express, such as an illustration, a diagram or columns that overlap. It holds HTML, SVG and CSS from closed lists, and
-no script. Behaviour is never for it: that is a block of the lists below, or a primitive.
+no script. A part of it can be pressed, to open a window or to act on another block, but what then happens is always a block of the lists below, or a primitive.
 
 ```json
 {
@@ -287,10 +287,10 @@ no script. Behaviour is never for it: that is a block of the lists below, or a p
 }
 ```
 
-A whole one, with a gradient and a movement, is in `tests/fixtures/markup/site/growth-ring/`.
+A whole one, with a gradient and a movement, is in `tests/fixtures/markup/site/growth-ring/`. `tests/fixtures/markup/site/photo-cover/` has a photo that is one button, a paper that repeats, a bar that stays and two places for blocks.
 
 `Narvi\Core\Blocks\MarkupFilter` is the one gate. `BlockLoader` calls it, so `narvi:verify`, `Installer` and every request that reads the blocks do. It parses the markup as a browser does and the style by the structure of CSS, keeps
-what is on the lists, and **refuses the rest: nothing is left out in silence**. The page gets the result as a tree in JSON, and `resources/js/blocks/markup.tsx` makes elements of React from it, with the lists of the build. No text of HTML ever reaches the browser.
+what is on the lists, and **refuses the rest: nothing is left out in silence**, and every refusal of a block comes in one answer. The page gets the result as a tree in JSON, and `resources/js/blocks/markup.tsx` makes elements of React from it, with the lists of the build. No text of HTML ever reaches the browser.
 
 ### Props in the markup
 
@@ -302,6 +302,10 @@ what is on the lists, and **refuses the rest: nothing is left out in silence**. 
 | `aria-label`, `alt`                           | A string for people, without a `format`. `alt=""` is for a decoration                                                                                                                                                                                |
 | `href` of an `<a>`                            | A string with the `pattern` of `href` in `core/button`. It goes through `safeUrl`                                                                                                                                                                    |
 | `src` of an `<img>`                           | A string with the `format` and the `pattern` of `src` in `core/image`. A `default` is a path of this site: the block itself loads nothing from another address. [`BlockImage`](#showing-an-image) shows it, and without an address there is no image |
+| A background: `url({{paper}})` in the style   | The same. For `background`, `mask`, `border-image` and `shape-outside`, with any position, size and repetition. Only an image of the media library: any other address shows none                                                                     |
+| `href` of an `<image>` in an `<svg>`          | The same, and only an image of the media library                                                                                                                                                                                                     |
+| `action` of a `<button>`                      | The prop `action` of `core/button`, with its schema and its role, in `required`: see [Actions between blocks](#actions-between-blocks)                                                                                                               |
+| `id`                                          | A string with the `pattern` of `anchor` in `core/box`: a link to `/page#prices` then [leads to this part](#a-link-to-a-part-of-it)                                                                                                                   |
 | `class`                                       | A string with an `enum`: its value is the class, so `.calm` in the style is for `"tone": "calm"`                                                                                                                                                     |
 | A number of a drawing, such as `r` or `width` | An `integer` or a `number`                                                                                                                                                                                                                           |
 
@@ -314,10 +318,12 @@ what is on the lists, and **refuses the rest: nothing is left out in silence**. 
 
 `schemas/markup.json` is the list, for the server and for the browser.
 
-- **HTML**: `div`, `section`, `article`, `figure`, `figcaption`, `h1` to `h6`, `p`, `blockquote`, `span`, `strong`, `em`, `b`, `i`, `small`, `mark`, `s`, `sub`, `sup`, `abbr`, `q`, `cite`, `code`, `br`, `hr`, lists, tables, `a` and `img`.
-- **SVG**: `svg`, `g`, the basic shapes and `path`, `text`, `tspan`, `textPath`, `title`, `desc`, `defs`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern` and `marker`. No filters and no `use`: write the shape again.
-- **Attributes**: `class`, `id`, `role` (`img`, `presentation`, `none`, `group`, `list`, `listitem`), `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-hidden="true"`, those of the shapes, `colspan`, `rowspan` and `scope`.
-- Never: script, frames, forms and their fields, buttons, `<style>`, the attribute `style`, `on…`, `target`, `srcset`, `data-…`, `xmlns`, the animations of SVG, and any address that is written. `#name` is an element of the same block, in `href` and in `url(#name)`.
+- **HTML**: `div`, `section`, `article`, `header`, `nav`, `main`, `aside`, `footer`, `address`, `figure`, `figcaption`, `h1` to `h6`, `p`, `blockquote`, `span`, `strong`, `em`, `b`, `i`, `small`, `mark`, `s`, `sub`, `sup`, `abbr`, `q`, `cite`, `code`, `time`, `br`, `wbr`, `hr`, lists, tables, `a`, `button`, `details`, `summary` and `img`.
+- **SVG**: `svg`, `g`, the basic shapes and `path`, `text`, `tspan`, `textPath`, `title`, `desc`, `defs`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `marker`, `image`, `symbol` and `use`. No filters: those of CSS do the same. A `use` repeats a shape of the same block that holds no other `use`, and counts with all that it repeats.
+- **Attributes**: `class`, `id`, `lang` (such as `ja`), `role` (`img`, `presentation`, `none`, `group`, `list`, `listitem`), `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-hidden="true"`, those of the shapes, `colspan`, `rowspan`, `scope`, `datetime` and `open` of `<details>`.
+- **What is pressed**: `<a href="{{link}}">`, `<button action="{{open}}">` and `<details>`, which starts with its `<summary>` and opens without a script. Each has a text, or an image or an `aria-label` that says one, and none is inside another. A button has no look of its own, and its text is in the middle until `text-align` says otherwise: with a photo and a name in it, it is a card that is one press.
+- **The parts of a page**: a `<main>` in the markup takes the place of the one that Narvi puts around the content, so on a page with the layout `blank` a `<header>` and a `<footer>` beside it are those of the page. Write one `<main>` in a page.
+- Never: script, frames, forms and their fields, `<style>`, the attribute `style`, `on…`, `target`, `srcset`, `data-…`, `xmlns`, the animations of SVG, and any address that is written. `#name` is an element of the same block, in `href` and in `url(#name)`.
 - Each use of a block in a page has ids of its own, and what refers to them follows.
 - Write what a browser would read: each element closed where it ends, `<tbody>` in a table, values in quotes, no comment.
 - An `<svg>` that says nothing has `aria-hidden="true"`. One that says something has `role="img"` and an `aria-label`. One with none of these, nor a `<text>` or a `<title>`, is refused with the rule `a11y`. So is any `role="img"` without a name, a link without a text or an image that has one, and a link or a slot inside `aria-hidden="true"`.
@@ -325,30 +331,75 @@ what is on the lists, and **refuses the rest: nothing is left out in silence**. 
 
 ### Style
 
-- **Rules**: `@media`, `@container`, `@supports` and `@keyframes`. `@container (width >= 42rem)` asks for the width of the page, [as every block does](#how-a-block-looks): no block is a container of its own.
-- **Selectors**: elements, classes, ids, `*`, the combinators, `:hover`, `:focus-visible` and the like, `:nth-child()` and its family, `:not()`, `:is()`, `:where()`, `:has()`, `::before`, `::after`, `::marker`, `::first-letter`, `::first-line`, `::selection`. No attributes, and no rule inside another one. In a block with a [slot](#the-blocks-inside-it) also no `::first-letter`, `::first-line` and `::selection`, and no `text-decoration` and `text-box`: they would change the blocks in it.
-- **Values**: no `url()` but `url(#name)`, no `attr()`, no `!important`, no backslash. `position` is `static`, `relative` or `absolute`. A text in `content` has no words, as in the markup. A comment is dropped.
-- Also refused: whatever gives a name to the whole page or changes what the blocks inside it ask, such as `container`, `view-transition-name`, `anchor-name`, `counter-*` and `direction`. The violation names the property.
+- **Rules**: `@media`, `@container`, `@supports`, `@starting-style` and `@keyframes`. `@container (width >= 42rem)` asks for the width of the page, [as every block does](#how-a-block-looks), until the block has a `container-type` of its own: then it, and the blocks in a slot inside, ask for the width of that element. A `container-name` is of the block alone.
+- **Selectors**: elements, classes, ids, `*`, the combinators, `:hover`, `:focus-visible`, `:target` and the like, `:nth-child()` and its family, `:not()`, `:is()`, `:where()`, `:has()`, `:lang()`, `[open]`, `[aria-expanded="true"]` for a button whose window is open, `::before`, `::after`, `::marker`, `::first-letter`, `::first-line`, `::selection`, `::details-content` and `::-webkit-scrollbar`. No other attributes, no `:root`, `html` or `body`, and no rule inside another one: write the whole selector.
+- **Properties**: those of layout, type, colour, shape, movement and scrolling that a design uses, also `mix-blend-mode`, `backdrop-filter`, `mask`, `scroll-snap-type`, `scroll-margin`, `aspect-ratio`, `counter-increment`, `will-change` and `-webkit-font-smoothing`. The site smooths letters with `antialiased`: a source that says nothing has `auto`, which is a little bolder on a Mac.
+- **Values**: no `url()` but `url({{name}})` and `url(#name)`, no `attr()`, no backslash. `position` is `static`, `relative`, `absolute` or `sticky`, which stays in its block. A text in `content` has no words, as in the markup. A comment is dropped.
+- **`!important`** is taken but for `animation`, `transition`, `scroll-behavior` and `all`: there it could go on moving after the visitor stopped the page.
+
+What is refused, and why:
+
+| Refused                                                                                                    | Why                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `url()` with an address, `image-set()`, `@import`, `@font-face`                                            | It would load a file, from anywhere. An image is a prop, and the fonts are those of the theme and of the device     |
+| `position: fixed`, `::backdrop`                                                                            | It would leave the block and cover the page. A window is a `core/dialog`                                            |
+| `:root`, `html`, `body`, variables of the theme                                                            | They are of the page. Put what is for the whole block in a class of its outermost element                           |
+| `@layer`, `@property`, `@counter-style`, `view-transition-name`, `anchor-name`                             | The name holds in the whole page, where another block can have the same                                             |
+| `direction`, `unicode-bidi`, `zoom`                                                                        | They would also change the blocks in a slot                                                                         |
+| `attr()`, `field-sizing`, `:checked`, `::placeholder`                                                      | Nothing in the block is for them: it has no fields, and a value is written                                          |
+| `touch-action: none`                                                                                       | A finger could not move the page past the block                                                                     |
+| `z-index` over 9 in a block with `mix-blend-mode`                                                          | Such a block [is no layer of its own](#what-it-cannot-reach), and could cover the menu of another                   |
+| `text-decoration`, `text-box`, `::first-letter`, `::first-line`, `::selection` on an element around a slot | They would change the blocks in it. `text-decoration: none` is taken, and so are all on what does not hold the slot |
+
 - The classes, the variables and the `@keyframes` of a block are its own: no class of the site reaches it, so Tailwind does nothing there.
 - **Colours and fonts come from the variables of the [theme](site.md#theme)**, and then follow it, also in the dark theme and in a band: `--background`, `--foreground`, `--card`, `--card-foreground`, `--primary`, `--primary-hover`, `--primary-foreground`, `--highlight`, `--secondary`,
   `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--danger`, `--danger-soft`, `--success`, `--success-soft`, `--warning`, `--warning-soft`, `--border`, `--input`, `--ring`, `--corner-sm`, `--corner-md`, `--corner-lg`, `--density`,
-  `--font-sans`, `--heading-font`, `--card-shadow` and `--raised-shadow`. A block sets variables of other names only. For a text in the colour of the brand use `--highlight`: `--primary` cannot be read on a light background.
+  `--font-sans`, `--heading-font`, `--card-shadow`, `--raised-shadow` and `--texture`, the grain of the page, for a `background-image`. A block sets variables of other names only. For a text in the colour of the brand use `--highlight`: `--primary` cannot be read on a light background.
 - A colour can also be written, such as `#fff` or `light-dark(#fff, #000)`. **Nobody checks its contrast**, and it does not follow the theme.
 
 ### What it cannot reach
 
 - **Its style ends with it.** It is in `@scope`, from the block down to the slot. A Shadow DOM was left out: React cannot take over one that the server wrote, and the builder could not write texts in it.
 - **It keeps to its place.** The element around it cuts off what is drawn outside, also with `absolute` and a high `z-index`, and is never wider than what holds it. The ring around a link at its very edge is cut off too: leave some space.
-- **Its movement stops with that of the page**, with [`core/motion-toggle`](#movement) and for who asked for less, whatever its style says. It then shows the end of each animation, also of one that would start later. In the builder and in an example it stands still. One that goes on for more than five seconds needs a `core/motion-toggle` in the site.
+- **It is a layer of its own, unless it has a `mix-blend-mode`.** With one it mixes with what is under it, so a photo with a paper ground melts into the page or into the block around it, up to the first element around that is a layer, such as a `core/section` with a photo. It is still cut off.
+- **Its movement stops with that of the page**, with [`core/motion-toggle`](#movement) and for who asked for less, whatever its style says. It then shows the end of each animation, also of one that would start later. In the builder and in an example it stands still. What follows the scroll of the page, with `animation-timeline: scroll()` or `view()`, then goes back to where it is without the movement. One that goes on for more than five seconds needs a `core/motion-toggle` in the site.
 - `@scope` needs Chrome 118, Safari 17.4 or Firefox 146. An older browser shows the content without its style.
 - What it does not stop: a block can be ugly, very tall, slow to draw, or have a link that says one thing and leads to another.
 
 ### The blocks inside it
 
-With `"children": ["*"]`, or a list of types, the markup has one `<slot></slot>` where the blocks go: in a `div`, `section`, `article`, `figure`, `blockquote`, `li`, `dd` or `td`.
+With `"children": ["*"]`, or a list of types, the markup has a `<slot></slot>` where the blocks go: in a `div`, `section`, `article`, `header`, `nav`, `main`, `aside`, `footer`, `figure`, `blockquote`, `details`, `li`, `dd` or `td`.
 
+For blocks in more than one place, give each slot a name, `<slot name="menu"></slot>`: lowercase letters, digits and hyphens, each once. One can stay without. A block of the page says where it goes with `slot`, beside its `type`:
+
+```json
+{
+    "id": "nav",
+    "slot": "menu",
+    "type": "core/nav",
+    "version": 1,
+    "props": { "links": [] },
+    "children": []
+}
+```
+
+- A block without `slot` goes in the place without a name, or else in the first. A name that the markup does not have is refused, with the rule `slot`. In the builder it is **Place**, in the settings of the block, and a block that is moved goes where the one before it is.
 - The style stops there, and so does what a text inherits: a block inside has the colour, the font and the size that it has anywhere else in the site. For a dark surface put the markup block in a `core/section` with the background `primary`, and do not paint one behind the slot.
 - The blocks stand in the element around the slot: with `display: grid; gap: 1rem` there they have that space.
+
+### A link to a part of it
+
+`<section id="{{place}}">`, with a prop that has the `pattern` of `anchor` in `core/box`, gives that part a name of the page, and a link to `/services#prices` leads there. A written `id` does not: it is for the block alone.
+
+- The page glides there, and jumps for who asked for less movement or stopped the page.
+- It stops under a bar of a markup block that stays at the top with `position: sticky`. For more space give the part a `scroll-margin-top`.
+- Two parts with the same name, or a link to one that no block has, get the [warning](mcp.md#warnings) `anchor`.
+
+### An image that fills a frame
+
+- An `<img>` with `object-fit: cover` gets a copy as wide as the image is drawn, not as the frame. Prefer it for a photo: it loads late, in the size that fits, and has an `alt`.
+- An image of the style is for a pattern or a mask. It has the largest copy when the original is larger, in the size of the original, and loads at once.
+- The page preloads the largest `<img>` of its first block, and not one that repeats, one under 480 pixels or one of the style.
 
 ### The approval
 
@@ -482,7 +533,7 @@ Three whole ones, a pricing table, an opening beside an image and a row of logos
 What they cannot do yet:
 
 - **Tables**, such as a list of prices or opening times with columns. Use a row of `core/stack` for each line.
-- **A tile that is one link, or one button.** Put a `core/button`, or a `core/styled-text` with an `href` or an `action`, inside it.
+- **A tile that is one link, or one button.** Put a `core/button`, or a `core/styled-text` with an `href` or an `action`, inside it, or write the tile as a [markup block](#markup-blocks).
 - **Another image in the dark theme.**
 - **A part for each item of a list, or one that is left out when a prop is missing.** The tree of a composite is fixed. Write the number of items that the page needs, or a second composite.
 - **A drawing, or parts that overlap.** That is a [markup block](#markup-blocks).
@@ -533,7 +584,7 @@ What they cannot do yet:
 
 ### Actions between blocks
 
-A press on one block can act on another one of the same page. `core/button`, `core/image` and `core/styled-text` take a prop `action`:
+A press on one block can act on another one of the same page. `core/button`, `core/image` and `core/styled-text` take a prop `action`, and so does each `<button>` of a [markup block](#markup-blocks):
 
 ```json
 { "do": "open", "target": "size-guide" }
@@ -655,7 +706,7 @@ The frame shows the attribution that OpenStreetMap asks for. A site that sends a
 
 ## Block instance
 
-How a block is stored in a page. Every field is required, also when empty.
+How a block is stored in a page. Every field is required, also when empty. Only `slot` is left out, but in a [markup block with several places](#the-blocks-inside-it).
 
 ```json
 {

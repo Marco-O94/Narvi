@@ -79,6 +79,15 @@ class ExpandTest extends TestCase
                     ['type' => 'test/window', 'id' => 'second', 'version' => 1, 'props' => ['press' => ['do' => 'open', 'target' => 'second']], 'children' => []],
                 ],
             ]),
+            'test/places' => $this->block('test/places', [], [
+                'type' => 'test/box',
+                'version' => 1,
+                'props' => new stdClass,
+                'children' => [
+                    ['type' => 'test/card', 'slot' => 'menu', 'version' => 1, 'props' => new stdClass, 'children' => []],
+                    ['type' => 'test/box', 'slot' => 'body', 'version' => 1, 'props' => new stdClass, 'children' => []],
+                ],
+            ]),
             'test/panel' => $this->block('test/panel', [], actions: ['open', 'close']),
         ]);
 
@@ -91,6 +100,10 @@ class ExpandTest extends TestCase
             'every prop given' => ['type' => 'test/card', 'props' => ['title' => 'A', 'note' => 'B', 'size' => 'sm']],
             'an action of the page, and those of the tree' => ['id' => 'a', 'type' => 'test/window', 'props' => ['press' => ['do' => 'open', 'target' => 'elsewhere']]],
             'the same composite twice inside another' => ['id' => 'a', 'type' => 'test/windows', 'props' => new stdClass],
+            'a composite and its parts in the places of a markup block' => ['type' => 'test/box', 'props' => new stdClass, 'children' => [
+                ['type' => 'test/card', 'slot' => 'menu', 'props' => ['title' => 'A'], 'children' => []],
+                ['type' => 'test/places', 'slot' => 'side', 'props' => new stdClass, 'children' => []],
+            ]],
             'a composite in a composite' => ['type' => 'test/pair', 'props' => ['first' => 'A']],
         ];
 

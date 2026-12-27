@@ -110,7 +110,7 @@ final readonly class BlockTexts
         // An id of the tree of a composite is not one that a page can store.
         $id = fn (string $id): string => str_contains($id, '/') ? hash('xxh128', $id) : $id;
 
-        return (object) ['id' => isset($node->id) ? $id($node->id) : (string) Str::uuid(), 'type' => $node->type, 'version' => 1, 'props' => Actions::retarget($node->props, $id), 'children' => array_map(self::stored(...), $node->children)];
+        return (object) ['id' => isset($node->id) ? $id($node->id) : (string) Str::uuid(), ...isset($node->slot) ? ['slot' => $node->slot] : [], 'type' => $node->type, 'version' => 1, 'props' => Actions::retarget($node->props, $id), 'children' => array_map(self::stored(...), $node->children)];
     }
 
     /**

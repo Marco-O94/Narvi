@@ -236,6 +236,33 @@ test('a move takes the block to where the page shows it', () => {
     expect(to('s', 's', 0)).toBe(blocks);
 });
 
+test('a block goes in the same place of a markup block as the one before it', () => {
+    const at = (id: string, slot?: string): BlockInstance => ({
+        ...block(id, 'text'),
+        ...(slot && { slot }),
+    });
+    const blocks = [
+        block('r', 'section', [
+            block('d', 'box', [at('a', 'menu'), at('b', 'menu'), at('c')]),
+        ]),
+        block('s', 'section', [at('e')]),
+    ];
+    const slots = (list: BlockInstance[]) =>
+        list[0].children[0].children.map(({ id, slot }) => [id, slot]);
+    const to = (id: string, parentId: string, index: number) =>
+        moveTo(blocks, id, { parentId, index }, catalogue);
+
+    expect(slots(to('c', 'd', 1))).toEqual([
+        ['a', 'menu'],
+        ['c', 'menu'],
+        ['b', 'menu'],
+    ]);
+    expect(slots(to('e', 'd', 0))[0]).toEqual(['e', 'menu']);
+    expect(slots(to('a', 'd', 3))[2]).toEqual(['a', undefined]);
+    // What it leaves has no such place.
+    expect(locate(to('a', 's', 1), 'a')!.block).not.toHaveProperty('slot');
+});
+
 test('a section that a move takes away is noticed, and one that stays is not', () => {
     const blocks = [
         block('s', 'section', [block('a', 'text')]),

@@ -11,6 +11,8 @@ export type BlockNode = {
     type: string;
     props: Record<string, unknown>;
     children: BlockNode[];
+    /** The place of the block around it that it goes in, by its name: only a markup block has more than one. */
+    slot?: string;
     /** What the source of the block answered. Null when it did not, or the site does not have the block: it is left out. */
     data?: Record<string, unknown> | null;
     /** Of a markup block, which has no component in the build. */
@@ -34,6 +36,8 @@ export function RenderBlock({
 }: {
     node: BlockNode;
     components: BlockComponents;
+    /** Read by the markup block around it. */
+    slot?: string;
 }) {
     // Before the component: the block may be one that the site does not have, such as one of a module that is off.
     if (node.data === null) {
@@ -46,6 +50,7 @@ export function RenderBlock({
             // eslint-disable-next-line react/no-array-index-key
             key={index}
             node={child}
+            slot={child.slot}
             components={components}
         />
     ));

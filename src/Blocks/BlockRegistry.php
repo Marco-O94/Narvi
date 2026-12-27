@@ -264,8 +264,8 @@ final readonly class BlockRegistry
             $violations[] = new Violation($file, $path.'/version', 'version', "The installed version of \"$block->type\" is $block->version.", $node->version);
         }
 
-        // Of a composite the blocks of its tree are checked below: it can give a link to one and an action to another.
-        if ($block !== null && $block->tree === null && $violations === []) {
+        // Of a composite the blocks of its tree are checked below: it can give a link to one and an action to another. A markup block has a part for each.
+        if ($block !== null && $block->tree === null && $block->drawing === null && $violations === []) {
             $violations = Actions::ofProps($node->props, $block->props, $file, $path.'/props');
         }
 
@@ -293,6 +293,7 @@ final readonly class BlockRegistry
                 );
             }
 
+            array_push($violations, ...self::checkPlace($child, $block?->drawing, $file, "$path/children/$index/slot"));
             array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $bytes, $stopped, $depth + 1));
         }
 
@@ -304,6 +305,21 @@ final readonly class BlockRegistry
         }
 
         return $violations;
+    }
+
+    /**
+     * The place that a block names in the one around it.
+     *
+     * @param  stdClass|null  $drawing  of the block around it
+     * @return list<Violation>
+     */
+    public static function checkPlace(stdClass $child, ?stdClass $drawing, string $file, string $path): array
+    {
+        $slots = $drawing->slots ?? [];
+
+        return ! isset($child->slot) || in_array($child->slot, $slots, true) ? [] : [new Violation($file, $path, 'slot', $slots === []
+            ? 'The block around this one has no places with a name. Leave "slot" out.'
+            : 'The block around this one has no place with this name. It has: '.implode(', ', array_filter($slots)).'. Without "slot" a block goes in the place without a name, or else in the first.', $child->slot)];
     }
 
     /**
@@ -369,7 +385,7 @@ final readonly class BlockRegistry
         $block = $this->blocks[$node->type] ?? null;
 
         if ($block?->isHeld() && $block->fallback !== null) {
-            return $this->expand($this->tree($block, $node->props, $node->id ?? ''), $runs);
+            return $this->expand($this->inPlaceOf($node, $block), $runs);
         }
 
         if ($block === null || $block->isHeld()) {
@@ -378,7 +394,7 @@ final readonly class BlockRegistry
         }
 
         if ($block->tree !== null) {
-            return $this->expand($this->tree($block, $node->props, $node->id ?? ''), $runs);
+            return $this->expand($this->inPlaceOf($node, $block), $runs);
         }
 
         // The header and the footer are expanded twice, and translated in between.
@@ -386,6 +402,7 @@ final readonly class BlockRegistry
 
         return (object) [
             ...$block->actions !== [] && isset($node->id) ? ['id' => $node->id] : [],
+            ...isset($node->slot) ? ['slot' => $node->slot] : [],
             'type' => $node->type,
             'props' => $node->props,
             'children' => array_map(fn (stdClass $child): stdClass => $this->expand($child, $runs), $node->children),
@@ -393,6 +410,17 @@ final readonly class BlockRegistry
             ...$block->isSent() ? ['fallback' => $fallback === null ? null : $this->expand($fallback, $runs)] : [],
             ...$runs && $block->built !== null ? ['file' => $block->built] : [],
         ];
+    }
+
+    /**
+     * The tree that stands for an instance of a composite, or for one with code that is held, in the same place of the block around it.
+     */
+    private function inPlaceOf(stdClass $node, BlockDefinition $block): stdClass
+    {
+        $tree = $this->tree($block, $node->props, $node->id ?? '');
+        unset($tree->slot);
+
+        return isset($node->slot) ? (object) [...(array) $tree, 'slot' => $node->slot] : $tree;
     }
 
     /**

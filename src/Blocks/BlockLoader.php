@@ -84,7 +84,7 @@ final class BlockLoader
 
             // Fixtures are only worth validating against a props schema known to be sound.
             if ($violations === []) {
-                $violations = $this->checkFixtures($manifest, $fixtures);
+                $violations = $this->checkFixtures($manifest, $fixtures, $drawing);
             }
 
             if ($violations === [] && $installed && $manifest->kind === 'primitive') {
@@ -285,7 +285,7 @@ final class BlockLoader
      * @param  list<stdClass>  $fixtures
      * @return list<Violation>
      */
-    private function checkFixtures(stdClass $manifest, array $fixtures): array
+    private function checkFixtures(stdClass $manifest, array $fixtures, ?stdClass $drawing): array
     {
         $violations = [];
         $names = [];
@@ -308,6 +308,8 @@ final class BlockLoader
             }
 
             foreach ($fixture->children ?? [] as $childIndex => $child) {
+                array_push($violations, ...BlockRegistry::checkPlace($child, $drawing, self::FIXTURES, "/$index/children/$childIndex/slot"));
+
                 if (! in_array('*', $manifest->children, true) && ! in_array($child->type, $manifest->children, true)) {
                     $violations[] = new Violation(
                         self::FIXTURES,

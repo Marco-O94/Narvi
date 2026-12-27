@@ -4,6 +4,12 @@
         "div",
         "section",
         "article",
+        "header",
+        "nav",
+        "main",
+        "aside",
+        "footer",
+        "address",
         "figure",
         "figcaption",
         "h1",
@@ -28,7 +34,9 @@
         "q",
         "cite",
         "code",
+        "time",
         "br",
+        "wbr",
         "hr",
         "ul",
         "ol",
@@ -45,6 +53,9 @@
         "th",
         "td",
         "a",
+        "button",
+        "details",
+        "summary",
         "img"
     ],
     "svg": [
@@ -69,12 +80,16 @@
         "clipPath",
         "mask",
         "pattern",
-        "marker"
+        "marker",
+        "image",
+        "symbol",
+        "use"
     ],
     "attributes": {
         "*": {
             "class": "class",
             "id": "id",
+            "lang": "language",
             "role": [
                 "img",
                 "presentation",
@@ -158,6 +173,9 @@
             "startOffset": "value"
         },
         "a": { "href": "address" },
+        "button": { "action": "action" },
+        "details": { "open": [""] },
+        "time": { "datetime": "text" },
         "img": { "src": "image", "alt": "text" },
         "td": { "colspan": "value", "rowspan": "value" },
         "th": {
@@ -165,6 +183,8 @@
             "rowspan": "value",
             "scope": ["col", "row", "colgroup", "rowgroup"]
         },
+        "image": { "href": "image" },
+        "use": { "href": "local" },
         "linearGradient": { "href": "local" },
         "radialGradient": { "href": "local" },
         "pattern": { "href": "local" },

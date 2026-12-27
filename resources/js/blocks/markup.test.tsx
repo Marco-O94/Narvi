@@ -7,6 +7,7 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import '@/blocks/components';
 import { Blocks, Frame } from '@/blocks/frame';
+import { holdsMain } from '@/blocks/markup';
 import type { Drawing } from '@/blocks/markup';
 import type { BlockNode } from '@/blocks/render';
 import lists from '../../../schemas/markup.json';
@@ -41,13 +42,30 @@ const block = (
     drawing: { nodes, style },
 });
 
+const photo = '/storage/media/a.jpg';
+const images = {
+    [photo]: {
+        width: 4000,
+        height: 1000,
+        variants: [480, 960, 1600].map((width) => ({
+            src: `/storage/media/a-${width}.webp`,
+            width,
+        })),
+    },
+};
+
 let clean = () => {};
 afterEach(() => clean());
 
 /** The blocks as the server writes them and the browser takes them over, without a word in the console. */
 function show(...blocks: BlockNode[]) {
     const page: ReactNode = (
-        <Frame header={[]} footer={[]} images={{}}>
+        <Frame
+            header={[]}
+            footer={[]}
+            images={images}
+            hasMain={holdsMain(blocks)}
+        >
             <Blocks blocks={blocks} />
         </Frame>
     );
@@ -76,10 +94,14 @@ test('nothing on the lists runs code, asks something or leaves its place', () =>
     expect([...lists.html, ...lists.svg]).not.toEqual(
         expect.arrayContaining([
             expect.stringMatching(
-                /^(script|style|iframe|object|embed|form|input|button|select|textarea|link|meta|base|template|foreignObject|use|image|set|animate.*)$/i,
+                /^(script|style|iframe|object|embed|form|input|select|textarea|link|meta|base|template|foreignObject|set|animate.*)$/i,
             ),
         ]),
     );
+    // A shape and an image that a drawing repeats, and what a press does: none is an address that is written.
+    expect(lists.attributes.use.href).toBe('local');
+    expect(lists.attributes.image.href).toBe('image');
+    expect(lists.attributes.button).toEqual({ action: 'action' });
     expect(names.join(' ')).not.toMatch(
         /\bon|style|srcset|target|download|ping|xlink|data-|dangerous/i,
     );
@@ -249,4 +271,242 @@ test('it stands still where no block moves by itself', () => {
     expect(renderToString(<Blocks blocks={[node]} />)).toContain(
         'data-markup="still"',
     );
+});
+
+test('a button of the block acts on another one of the page', () => {
+    const container = show(
+        block(
+            [
+                element(
+                    'button',
+                    {
+                        class: 'card',
+                        id: 'press',
+                        action: { prop: 'open' },
+                        'aria-label': { prop: 'name' },
+                    },
+                    element('strong', {}, { prop: 'name' }),
+                ),
+            ],
+            { open: { do: 'open', target: 'kyoto' }, name: 'Kyoto' },
+        ),
+        {
+            id: 'kyoto',
+            type: 'core/dialog',
+            props: { title: 'Three days' },
+            children: [],
+        },
+    );
+    const button = container.querySelector('button')!;
+
+    expect(button.type).toBe('button');
+    expect(button.className).toContain('_card');
+    expect(button.id).toMatch(/-press$/);
+    expect(button.getAttribute('aria-label')).toBe('Kyoto');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.hasAttribute('action')).toBe(false);
+
+    act(() => button.click());
+    expect(document.querySelector('[role=dialog]')!.textContent).toContain(
+        'Three days',
+    );
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+});
+
+test('each block goes in the place that it names, and any other in the usual one', () => {
+    const child = (text: string, slot?: string): BlockNode => ({
+        type: 'core/text',
+        props: { text },
+        children: [],
+        ...(slot && { slot }),
+    });
+    const texts = (slots: string[]) => {
+        const node = block(
+            [
+                element('header', {}, { slot: slots[0] || true }),
+                element('div', {}, { slot: slots[1] || true }),
+            ],
+            {},
+            [child('A'), child('B', 'menu'), child('C', 'gone'), child('D')],
+        );
+        node.drawing!.slots = slots;
+        const container = show(node);
+        const found = ['header', 'div'].map(
+            (tag) =>
+                container.querySelector(
+                    `[data-markup] ${tag} > [data-markup-slot]`,
+                )!.textContent,
+        );
+        clean();
+        clean = () => {};
+
+        return found;
+    };
+
+    expect(texts(['menu', ''])).toEqual(['B', 'ACD']);
+    expect(texts(['', 'menu'])).toEqual(['ACD', 'B']);
+    expect(texts(['menu', 'side'])).toEqual(['ABCD', '']);
+});
+
+test('a style shows an image of the library, and no other', () => {
+    const styleOf = (value?: string, width = 4000) => {
+        const node = block(
+            [element('p')],
+            value === undefined ? {} : { paper: value },
+            [],
+            'p{background:url({{$paper}}) repeat, linear-gradient(red, red);}',
+        );
+        node.drawing!.images = [{ prop: 'paper' }];
+        images[photo].width = width;
+        const text = show(node).querySelector('style')!.textContent;
+        clean();
+        clean = () => {};
+        images[photo].width = 4000;
+
+        return text.replace(/ repeat.*/, '');
+    };
+
+    // The largest copy, in the size of the original.
+    expect(styleOf(photo)).toBe(
+        'p{background:image-set(url("/storage/media/a-1600.webp") 0.4000x)',
+    );
+    expect(styleOf(photo, 1600)).toBe(`p{background:url("${photo}")`);
+    expect(styleOf('/storage/media/b.png')).toBe(
+        'p{background:url("/storage/media/b.png")',
+    );
+
+    for (const refused of [
+        undefined,
+        'https://example.com/a.png',
+        '/logout',
+        '/storage/media/../a',
+        '/storage/media/a.png") red;} * {top:0',
+    ]) {
+        expect(styleOf(refused)).toBe('p{background:none');
+    }
+});
+
+test('an image of a drawing is one of the library', () => {
+    const draw = (address: string) =>
+        block(
+            [
+                element(
+                    'svg',
+                    { 'aria-hidden': 'true' },
+                    element('image', { href: { prop: 'photo' }, width: '9' }),
+                ),
+            ],
+            { photo: address },
+        );
+    const container = show(draw(photo), draw('https://example.com/a.png'));
+    const [image, ...others] = container.querySelectorAll('image');
+
+    expect(image.outerHTML).toBe(
+        '<image width="9" href="/storage/media/a-1600.webp"></image>',
+    );
+    expect(others).toHaveLength(0);
+});
+
+test('an image that is cropped at its sides gets a copy as wide as it is drawn', () => {
+    const tell: (() => void)[] = [];
+    const box = { width: 300, height: 600 };
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(listener: (entries: unknown[]) => void) {
+                this.listener = listener;
+            }
+
+            listener;
+
+            observe(target: Element) {
+                tell.push(() => this.listener([{ target, contentRect: box }]));
+            }
+
+            disconnect() {}
+        },
+    );
+    const container = show(
+        block(
+            [
+                element('img', {
+                    src: { prop: 'photo' },
+                    alt: '',
+                    id: 'tree',
+                    class: 'photo',
+                }),
+            ],
+            { photo },
+            [],
+            'img{object-fit:cover;}',
+        ),
+    );
+    const image = container.querySelector('img')!;
+    expect(image.id).toMatch(/-tree$/);
+    expect(image.sizes).toBe('auto, 100vw');
+
+    image.style.objectFit = 'cover';
+    act(() => tell.forEach((one) => one()));
+    expect(image.sizes).toBe('2400px');
+
+    // The larger copy is there already.
+    box.height = 200;
+    act(() => tell.forEach((one) => one()));
+    expect(image.sizes).toBe('2400px');
+    vi.stubGlobal('ResizeObserver', undefined);
+});
+
+test('a place has the name that the page gives it, and what unfolds can start open', () => {
+    const container = show(
+        block(
+            [
+                element('section', { id: { prop: 'place' }, lang: 'ja' }),
+                element('aside', { id: { prop: 'wrong' } }),
+                element('details', { open: '' }, element('summary', {}, '1')),
+                element('details', {}, element('summary', {}, '2')),
+                element('time', { datetime: '2026' }, '3'),
+            ],
+            { place: 'prices', wrong: 'a b' },
+        ),
+    );
+
+    expect(container.querySelector('section')!.outerHTML).toBe(
+        '<section id="prices" lang="ja"></section>',
+    );
+    expect(container.querySelector('aside')!.outerHTML).toBe('<aside></aside>');
+    expect(
+        [...container.querySelectorAll('details')].map(({ open }) => open),
+    ).toEqual([true, false]);
+    expect(container.querySelector('time')!.dateTime).toBe('2026');
+});
+
+test('a page has one <main>, also when a block brings it', () => {
+    const main = (container: Element) =>
+        [...container.querySelectorAll('main')].map(({ textContent }) =>
+            textContent.trim(),
+        );
+
+    expect(main(show(block([element('p', {}, '1')])))).toEqual(['1']);
+    clean();
+    expect(
+        main(
+            show(
+                block([element('div', {}, { slot: true })], {}, [
+                    block([element('nav', {}, '1'), element('main', {}, '2')]),
+                ]),
+            ),
+        ),
+    ).toEqual(['2']);
+});
+
+test('only a block that mixes its colours with the page is no layer of its own', () => {
+    const node = block([element('p')]);
+    const blending = block([element('p')]);
+    blending.drawing!.blends = true;
+
+    expect(
+        [...show(node, blending).querySelectorAll('[data-markup]')].map(
+            (host) => host.hasAttribute('data-blends'),
+        ),
+    ).toEqual([false, true]);
 });

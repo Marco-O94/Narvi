@@ -69,6 +69,7 @@ export function ObjectFields({
     path,
     errors,
     only = () => true,
+    hasManyPresses = false,
     mark,
     onChange,
 }: {
@@ -78,6 +79,8 @@ export function ObjectFields({
     errors: BlockErrors;
     /** Which fields to show. */
     only?: (name: string) => boolean;
+    /** Each link and each action is of a part of its own, as in a markup block: none takes the place of another. */
+    hasManyPresses?: boolean;
     /** What stands at the right of the label of a field, such as who filled it in. */
     mark?: (name: string) => ReactNode;
     /** "arranged" is the list of which an item was added, removed or moved. */
@@ -116,7 +119,10 @@ export function ObjectFields({
                             property.role ?? ''
                         ];
                         const kept =
-                            rival && next !== undefined && next !== ''
+                            rival &&
+                            !hasManyPresses &&
+                            next !== undefined &&
+                            next !== ''
                                 ? Object.fromEntries(
                                       Object.entries(value).filter(
                                           ([other]) =>

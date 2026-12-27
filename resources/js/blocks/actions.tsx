@@ -7,7 +7,7 @@ import {
     useState,
     useSyncExternalStore,
 } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 /** All that a press can make another block do: the same list as in Narvi\Core\Blocks\Actions. */
 export type What = 'open' | 'close' | 'toggle' | 'show' | 'next' | 'previous';
@@ -110,11 +110,15 @@ export function ActionButton({
     does,
     className = '',
     children,
+    ...own
 }: {
     does: Action;
     className?: string;
     children: ReactNode;
-}) {
+} & Pick<
+    ComponentProps<'button'>,
+    'id' | 'lang' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'
+>) {
     const scope = useContext(ScopeContext);
     const target = useSyncExternalStore(
         scope?.subscribe ?? never,
@@ -125,6 +129,7 @@ export function ActionButton({
 
     return (
         <button
+            {...own}
             type="button"
             // The builder tells it from the buttons that a block has for itself.
             data-action=""

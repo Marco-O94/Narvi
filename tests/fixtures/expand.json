@@ -243,6 +243,40 @@
             }
         },
         {
+            "type": "test/places",
+            "version": 1,
+            "kind": "composite",
+            "title": "test/places",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+            },
+            "children": [],
+            "tree": {
+                "type": "test/box",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/card",
+                        "slot": "menu",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    },
+                    {
+                        "type": "test/box",
+                        "slot": "body",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
             "type": "test/panel",
             "version": 1,
             "kind": "primitive",
@@ -522,6 +556,99 @@
                             {
                                 "id": "a/second/#.1",
                                 "type": "test/panel",
+                                "props": {},
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a composite and its parts in the places of a markup block",
+            "node": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/card",
+                        "slot": "menu",
+                        "props": {
+                            "title": "A"
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/places",
+                        "slot": "side",
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "slot": "menu",
+                        "type": "test/box",
+                        "props": {
+                            "size": "md",
+                            "items": [
+                                {
+                                    "label": "A"
+                                },
+                                "fixed"
+                            ]
+                        },
+                        "children": [
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "A"
+                                },
+                                "children": []
+                            },
+                            {
+                                "type": "test/text",
+                                "props": {
+                                    "text": "Fixed"
+                                },
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "slot": "side",
+                        "type": "test/box",
+                        "props": {},
+                        "children": [
+                            {
+                                "slot": "menu",
+                                "type": "test/box",
+                                "props": {
+                                    "size": "md",
+                                    "items": [{}, "fixed"]
+                                },
+                                "children": [
+                                    {
+                                        "type": "test/text",
+                                        "props": {},
+                                        "children": []
+                                    },
+                                    {
+                                        "type": "test/text",
+                                        "props": {
+                                            "text": "Fixed"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            },
+                            {
+                                "slot": "body",
+                                "type": "test/box",
                                 "props": {},
                                 "children": []
                             }

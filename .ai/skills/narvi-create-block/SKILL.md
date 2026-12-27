@@ -20,7 +20,7 @@ it includes the blocks installed at runtime.
 ## 2. Choose the kind
 
 - **composite** whenever existing blocks can express it: it is JSON, with no code and no build.
-- **markup** for a drawing or a layout that no block has, such as an illustration or parts that overlap: HTML, SVG and CSS from closed lists, with no code and no build. Never for behaviour.
+- **markup** for a drawing or a layout that no block has, such as an illustration or parts that overlap: HTML, SVG and CSS from closed lists, with no code and no build. A part of it can be a link, a button that acts on another block, or a `<details>`. Never for other behaviour.
 - **primitive** only when behaviour or a drawing over time is needed. It is code: it needs this repository, a review and a build, or on a running site the approval of an administrator: see [Send one with code](#send-one-with-code-to-a-running-site).
 
 Most designs that no block has are not new markup: build them as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
@@ -54,7 +54,7 @@ Skip steps 3 and 7. The type cannot be in `core` or in the namespace of a module
 installed already. To change the block, install the same type again: that is refused when a stored page, or the
 header or footer of the site, would no longer be valid. `remove_block` removes it, unless it is in use. Use the repository when the block should ship with the code.
 
-A composite accepts no children. A block that must hold arbitrary child blocks is a markup block with a `<slot></slot>`, or a primitive.
+A composite accepts no children. A block that must hold arbitrary child blocks is a markup block with a `<slot></slot>`, or with several that have names, or a primitive.
 
 ## 3. Generate it
 
@@ -407,9 +407,14 @@ It has `markup` and `style` in `block.json`, and no `index.tsx`:
 - A text that people read is a prop, `{{label}}`: a word that is written in the markup is refused. An address is a prop too, with the `pattern` of `href` in `core/button`, and an image is a prop as `src` of `core/image`, with its `format` and its `pattern`. A `default` for it is a path of the site.
 - A choice of look is an `enum` in `class="{{tone}}"`, with a class of that name in the style.
 - Colours, fonts and corners are the variables of the theme, such as `var(--primary)`. Nobody checks the contrast of a colour that you write.
-- A drawing that says nothing has `aria-hidden="true"`, and any other a name: `role="img"` with an `aria-label` that is a prop. A link has a text, or an image with one.
-- Every element is closed, `<tbody>` is written, and `<slot></slot>` is where the blocks of the page go when `children` is not `[]`: write `["*"]`, or the types.
-- `@container (width >= 42rem)` is for a wider page. No `!important`, no `position: fixed`, no rule inside another one.
+- A drawing that says nothing has `aria-hidden="true"`, and any other a name: `role="img"` with an `aria-label` that is a prop. A link, a button and a `<summary>` have a text, or an image with one, and none is inside another.
+- Every element is closed, `<tbody>` is written, and `<slot></slot>` is where the blocks of the page go when `children` is not `[]`: write `["*"]`, or the types. For several places write `<slot name="menu"></slot>`, and give each block of the page its `"slot": "menu"`.
+- A press is `<button action="{{open}}">`, with a copy of the prop `action` of `core/button` that is in `required`. A card that is one press is such a button around its photo and its name. `[aria-expanded="true"]` in the style is for the time that its window is open.
+- An image that repeats or masks is a prop too: `background: url({{paper}}) 0 0 / 480px repeat`. A photo is an `<img>` with `object-fit: cover`. With `mix-blend-mode: multiply` it melts into what is under the block.
+- The name of a part for the links to it is `<section id="{{place}}">`, with the `pattern` of `anchor` in `core/box`. A written `id` is for the block alone.
+- Use `header`, `nav`, `main`, `aside` and `footer` for the parts of a page, and `lang="ja"` for words in another language. One `<main>` in a page.
+- `@container (width >= 42rem)` is for a wider page. No `position: fixed`, no `:root`, no rule inside another one, and no `!important` for what moves. `position: sticky` stays in the block.
+- The violations of a block come all in one answer: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block.
 - What moves stops with the page by itself. "Markup blocks" in `docs/blocks.md` has the lists, the variables and the limits.
 
 ## 7. Verify

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Props } from '@/components/blocks/schema';
 import {
     accepts,
+    inSlot,
     locate,
     replace,
     retarget,
@@ -160,6 +161,7 @@ export function separate(
     };
     const make = (node: NonNullable<BlockType['tree']>): BlockInstance => ({
         id: idOf(node.id!),
+        ...(node.slot !== undefined && { slot: node.slot }),
         type: node.type,
         version: typeOf(catalogue, node.type)?.version ?? 1,
         props: retarget(resolve(node.props, given) as Props, (target) =>
@@ -167,7 +169,7 @@ export function separate(
         ),
         children: node.children.map(make),
     });
-    const made = make(scoped(type.tree, id));
+    const made = inSlot(make(scoped(type.tree, id)), place.block.slot);
 
     return {
         id: made.id,

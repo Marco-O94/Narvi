@@ -19,6 +19,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,64}$"
                 },
+                "slot": {
+                    "description": "The place of the markup block around it that it goes in, by its name: <slot name=\"menu\">. Left out, it goes in the place without a name, or else in the first.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
                 "type": {
                     "$ref": "#/$defs/type"
                 },
@@ -48,6 +53,11 @@
                     "description": "Only for a block that an action in the same tree has as its target.",
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "slot": {
+                    "description": "The place of the markup block around it that it goes in, by its name: <slot name=\"menu\">. Left out, it goes in the place without a name, or else in the first.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
                 },
                 "type": {
                     "$ref": "#/$defs/type"

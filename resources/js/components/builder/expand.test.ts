@@ -12,8 +12,15 @@ import fixture from '../../../../tests/fixtures/expand.json';
 
 const catalogue = fixture.catalogue as unknown as BlockType[];
 
-const withoutOrigins = ({ id, type, props, children }: Part): unknown => ({
+const withoutOrigins = ({
     id,
+    slot,
+    type,
+    props,
+    children,
+}: Part): unknown => ({
+    id,
+    slot,
     type,
     props,
     children: children.map(withoutOrigins),

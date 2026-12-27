@@ -285,12 +285,16 @@ final class PageWarnings
             }
         }
 
-        if ($node->type === 'core/box' && isset($props->anchor)) {
-            if (isset($this->anchors[$props->anchor])) {
-                $this->warn($at('/props/anchor'), 'anchor', __('Another box of the page has this anchor, and a link goes to the first one.'), $props->anchor);
+        foreach ($node->type === 'core/box' ? ['anchor' => $props->anchor ?? null] : self::places($block->drawing->nodes ?? [], $props) as $name => $anchor) {
+            if ($anchor === null) {
+                continue;
             }
 
-            $this->anchors[$props->anchor] ??= $window === null;
+            if (isset($this->anchors[$anchor])) {
+                $this->warn($at("/props/$name"), 'anchor', __('Another block of the page has this anchor, and a link goes to the first one.'), $anchor);
+            }
+
+            $this->anchors[$anchor] ??= $window === null;
         }
 
         if ($node->type === 'core/styled-text' && ($props->direction ?? null) === 'vertical' && mb_strlen($props->text) > self::VERTICAL) {
@@ -328,6 +332,26 @@ final class PageWarnings
 
             $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true), $node->type === 'core/dialog' ? $node : $window);
         }
+    }
+
+    /**
+     * The names that a markup block gives to its parts, for the links to them, by the prop that each comes from.
+     *
+     * @param  list<string|stdClass>  $nodes  of its drawing
+     * @return array<string, string|null>
+     */
+    private static function places(array $nodes, stdClass $props): array
+    {
+        $places = [];
+
+        foreach ($nodes as $node) {
+            if (isset($node->tag)) {
+                $id = $node->attributes->id ?? null;
+                $places += [...$id instanceof stdClass ? [$id->prop => $props->{$id->prop} ?? $id->default ?? null] : [], ...self::places($node->children, $props)];
+            }
+        }
+
+        return $places;
     }
 
     private function checkSpan(stdClass $child, int $columns, string $path, bool $isInside): void
@@ -407,7 +431,7 @@ final class PageWarnings
             }
         }
 
-        $this->warn($path, 'anchor', __('No block of the page ":page" has the anchor ":anchor", so the link opens the page at its top. Put what it leads to in a core/box with "anchor": ":anchor", and not inside a core/dialog, which no link opens.', ['page' => $target, 'anchor' => $anchor]), $link);
+        $this->warn($path, 'anchor', __('No block of the page ":page" has the anchor ":anchor", so the link opens the page at its top. Put what it leads to in a core/box with "anchor": ":anchor", or give that name to a part of a markup block, and not inside a core/dialog, which no link opens.', ['page' => $target, 'anchor' => $anchor]), $link);
     }
 
     private function warn(string $path, string $rule, string $message, mixed $found): void

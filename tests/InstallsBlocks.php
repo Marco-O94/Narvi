@@ -61,6 +61,21 @@ trait InstallsBlocks
     }
 
     /**
+     * A markup block of tests/fixtures/markup with a button, an image of its style and two places for blocks.
+     *
+     * @return array{'block.json': string, 'fixtures.json': string}
+     */
+    private static function cover(): array
+    {
+        $directory = base_path('tests/fixtures/markup/site/photo-cover');
+
+        return [
+            'block.json' => (string) file_get_contents("$directory/block.json"),
+            'fixtures.json' => (string) file_get_contents("$directory/fixtures.json"),
+        ];
+    }
+
+    /**
      * The block with code of tests/fixtures/sent.
      *
      * @param  array<string, mixed>  $manifest  what to change in it
@@ -119,9 +134,10 @@ trait InstallsBlocks
 
     /**
      * @param  array<string, mixed>  $props
+     * @param  list<object>  $children
      */
-    private static function pageBlock(string $type, array $props = ['text' => 'Team']): object
+    private static function pageBlock(string $type, array $props = ['text' => 'Team'], array $children = []): object
     {
-        return (object) ['id' => 'a', 'type' => $type, 'version' => 1, 'props' => (object) $props, 'children' => []];
+        return (object) ['id' => 'a', 'type' => $type, 'version' => 1, 'props' => (object) $props, 'children' => $children];
     }
 }

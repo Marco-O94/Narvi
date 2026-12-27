@@ -156,7 +156,7 @@ class MakeBlock extends Command
             'next' => [
                 "Edit $blocks/$type/block.json: ".($this->option('description') ? '' : 'rewrite the description, ').'declare the props'.match ($kind) {
                     'primitive' => ' and the accepted children.',
-                    'markup' => ' and write the markup and the style.',
+                    'markup' => ' and write the markup and the style. A press is <button action="{{open}}"> with the prop "action" of core/button, an image that repeats is url({{paper}}) in the style, and blocks go in <slot></slot>: see "Markup blocks" in docs/blocks.md.',
                     default => ' and build the tree.',
                 },
                 ...($kind === 'primitive' ? ["Edit $blocks/$type/index.tsx: render those props."] : []),

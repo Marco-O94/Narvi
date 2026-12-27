@@ -22,10 +22,13 @@ final class MarkupFilter
 
     private const string SVG = 'http://www.w3.org/2000/svg';
 
-    private const array VOID = ['br', 'hr', 'img'];
+    private const array VOID = ['br', 'hr', 'img', 'wbr'];
 
     /** What can hold any block. In a <p> or a title the browser would close it before the first one. */
-    private const array AROUND_SLOT = ['body', 'div', 'section', 'article', 'figure', 'blockquote', 'li', 'dd', 'td'];
+    private const array AROUND_SLOT = ['body', 'div', 'section', 'article', 'header', 'nav', 'main', 'aside', 'footer', 'figure', 'blockquote', 'details', 'li', 'dd', 'td'];
+
+    /** What a visitor presses. None is inside another, where a press would have two meanings. */
+    private const string PRESSED = 'a, button, summary';
 
     /** In these a browser drops a space. */
     private const array SPACELESS = ['table', 'thead', 'tbody', 'tfoot', 'tr'];
@@ -33,6 +36,9 @@ final class MarkupFilter
     private const string PROP = '~\{\{\s*([a-zA-Z]\w*)\s*\}\}~';
 
     private const string NAME = '~^[a-zA-Z][\w-]*$~D';
+
+    /** The "pattern" of "anchor" in core/box: the name of a place of a page that a link leads to. */
+    public const string ANCHOR = '^[a-z][a-z0-9-]*$';
 
     /** An attribute with its value in quotes. */
     private const string ATTRIBUTE = '\s++[a-zA-Z][a-zA-Z0-9:-]*+(?:\s*+=\s*+(?:"[^"<>]*+"|\'[^\'<>]*+\'))?+';
@@ -51,7 +57,14 @@ final class MarkupFilter
 
     private int $nodes = 0;
 
-    private int $slots = 0;
+    /** Whether a part of the markup could not be read, so what misses may be there. */
+    private bool $isCut = false;
+
+    /** @var list<string> the name of each slot, "" for one without */
+    private array $slots = [];
+
+    /** @var list<array{tag: string, classes: list<string>, id: string|null}> the elements around the slots */
+    private array $around = [];
 
     private readonly StyleFilter $style;
 
@@ -62,16 +75,25 @@ final class MarkupFilter
 
     /**
      * @param  stdClass  $manifest  the block.json of a markup block, valid against its schema
-     * @return array{stdClass, list<Violation>} "nodes" and "style" for the browser, only to use when nothing is wrong
+     * @return array{stdClass, list<Violation>} for the browser, only to use when nothing is wrong: "nodes" and "style", and where there are some "images", the props
+     *                                          that the style shows, "slots", the names of the places for blocks, and "blends", for one that mixes its colours with the page
      */
     public static function read(stdClass $manifest): array
     {
         $filter = new self($manifest);
         // First, because the markup reads the variables that it sets.
         $style = $filter->style->sheet($manifest->style ?? '');
+        $images = array_map(fn (string $name): ?stdClass => $filter->prop($name, 'image'), array_keys($filter->style->images));
         $nodes = $filter->markup($manifest->markup);
+        $filter->style->keepOut($filter->around);
 
-        return [(object) ['nodes' => $nodes, 'style' => $style], [...array_values($filter->violations), ...$filter->style->violations]];
+        return [(object) [
+            'nodes' => $nodes,
+            'style' => $style,
+            ...$images === [] ? [] : ['images' => $images],
+            ...array_filter($filter->slots) === [] ? [] : ['slots' => $filter->slots],
+            ...$filter->style->blends ? ['blends' => true] : [],
+        ], [...array_values($filter->violations), ...array_values($filter->style->violations)]];
     }
 
     /**
@@ -85,14 +107,32 @@ final class MarkupFilter
             return [];
         }
 
+        // What is left out below was said already.
+        $isWhole = $this->violations === [];
         $nodes = $this->children($body, 0);
+
+        foreach ($body->getElementsByTagName('use') as $use) {
+            $id = substr((string) $use->getAttribute('href'), 1);
+            $shape = preg_match(self::NAME, $id) === 1 ? $body->querySelector("#$id") : null;
+
+            if ($shape?->querySelector('use') !== null) {
+                $this->refuse('element', 'A <use> shows a shape that holds no other <use>.', "#$id");
+            }
+
+            // It draws all of it again.
+            $this->nodes += $shape?->getElementsByTagName('*')->length ?? 0;
+        }
 
         if ($this->nodes > self::MAX_NODES) {
             $this->refuse('markup', sprintf('The markup has more than %d elements and texts, or they are nested deeper than %d levels.', self::MAX_NODES, self::MAX_DEPTH), $this->nodes);
         }
 
-        if ($this->slots !== ($this->manifest->children === [] ? 0 : 1)) {
-            $this->refuse('slot', 'A block that accepts "children" has one <slot></slot>, where they go, and any other has none.', $this->slots);
+        if (($this->slots === []) !== ($this->manifest->children === []) || $this->slots !== array_unique($this->slots)) {
+            $this->refuse('slot', 'A block that accepts "children" has a <slot></slot>, where they go, and any other has none. With more than one, each has a name of its own, such as <slot name="menu"></slot>.', count($this->slots));
+        }
+
+        if (! $isWhole) {
+            return $nodes;
         }
 
         foreach (array_keys(array_diff_key($this->wanted + $this->style->ids, $this->ids)) as $id) {
@@ -113,13 +153,22 @@ final class MarkupFilter
     {
         $written = [];
         $closed = 0;
+        $whole = '';
 
         for ($at = 0; $at < strlen($markup); $at += strlen($match[0])) {
             if (preg_match('~\G(?:[^<>]++|(</)[a-zA-Z][a-zA-Z0-9-]*+\s*+>|<([a-zA-Z][a-zA-Z0-9-]*+)((?:'.self::ATTRIBUTE.')*+)\s*+(/?)>)~', $markup, $match, PREG_UNMATCHED_AS_NULL, $at) !== 1) {
                 $this->refuse('markup', 'The markup cannot be read from here. It holds elements, with the values of their attributes in quotes, and props, and no comment. Write &lt; and &gt; for the signs.', mb_strcut($markup, $at, 60));
+                // Go on after it, to report the rest too.
+                $this->isCut = true;
+                $length = substr($markup, $at, 4) === '<!--'
+                    ? (strpos($markup, '-->', $at) ?: strlen($markup)) + 3 - $at
+                    : 1 + strcspn($markup, '<>', $at + 1);
+                $match = [substr($markup, $at, $length + (int) (substr($markup, $at + $length, 1) === '>'))];
 
-                return null;
+                continue;
             }
+
+            $whole .= $match[0];
 
             if ($match[2] !== null) {
                 $written[] = [strtolower($match[2]), preg_match_all('~'.self::ATTRIBUTE.'~', (string) $match[3]), $match[4] === '/'];
@@ -134,13 +183,9 @@ final class MarkupFilter
             $this->refuse('element', sprintf('A markup block cannot have this element. It takes these: %s.', implode(', ', [...self::lists()->html, 'slot', ...self::lists()->svg])), "<$name>");
         }
 
-        if ($this->violations !== []) {
-            return null;
-        }
-
         $before = libxml_use_internal_errors(true);
         libxml_clear_errors();
-        $body = HTMLDocument::createFromString("<!DOCTYPE html><body>$markup", overrideEncoding: 'UTF-8')->body;
+        $body = HTMLDocument::createFromString("<!DOCTYPE html><body>$whole", overrideEncoding: 'UTF-8')->body;
         $error = libxml_get_last_error();
         libxml_clear_errors();
         libxml_use_internal_errors($before);
@@ -158,6 +203,11 @@ final class MarkupFilter
         }
 
         if ($body === null || $error !== false || $read !== $written || $closed !== count($written) - $unclosed) {
+            // Likely for what was said already.
+            if ($this->violations !== []) {
+                return null;
+            }
+
             $wrong = array_find_key($written, fn (array $tag, int $index): bool => $tag !== ($read[$index] ?? null));
             $this->refuse('markup', 'A browser would read another structure than the one that is written. Close each element where it ends, also <li> and <p>, write <tbody> in a <table>, no <div> in a <p>, and no attribute twice.', $wrong === null ? null : "<{$written[$wrong][0]}>");
 
@@ -202,10 +252,11 @@ final class MarkupFilter
         $lists = self::lists();
 
         if (! $isDrawing && $tag === 'slot') {
-            $this->slots++;
+            $name = $element->getAttribute('name');
+            $this->slots[] = $name ?? '';
 
-            if ($element->attributes->length > 0 || $element->hasChildNodes()) {
-                $this->refuse('slot', 'Write <slot></slot>, with nothing in it.', null);
+            if ($element->attributes->length > (int) ($name !== null) || $element->hasChildNodes() || preg_match('~^[a-z][a-z0-9-]{0,39}$~D', $name ?? 'a') !== 1) {
+                $this->refuse('slot', 'Write <slot></slot>, with nothing in it, or <slot name="menu"></slot>, with a name of lowercase letters, digits and hyphens.', $name);
             }
 
             if (self::isHidden($element)) {
@@ -216,9 +267,16 @@ final class MarkupFilter
                 if (! in_array($around->localName, self::AROUND_SLOT, true)) {
                     $this->refuse('slot', 'The <slot></slot> cannot be in this element, which does not hold every block. Use a <div>.', "<$around->localName>");
                 }
+
+                $this->around[] = ['tag' => $around->localName, 'classes' => $this->classes($around), 'id' => $around->getAttribute('id')];
             }
 
-            return (object) ['slot' => true];
+            return (object) ['slot' => $name ?? true];
+        }
+
+        // Said already. What is in it is read all the same, to report the rest too.
+        if (! self::isKnown($tag)) {
+            return (object) ['tag' => $tag, 'attributes' => new stdClass, 'children' => $this->children($element, $depth + 1)];
         }
 
         // <title> and <text> are elements of a drawing, and in HTML they are something else.
@@ -245,11 +303,26 @@ final class MarkupFilter
             }
         }
 
-        if ($tag === 'img' && ! ($element->hasAttribute('src') && $element->hasAttribute('alt'))) {
-            $this->refuse('attribute', 'An <img> has a "src" and an "alt", both a prop. An alt="" is for a decoration.', '<img>');
+        $missing = match ($tag) {
+            'img' => $element->hasAttribute('src') && $element->hasAttribute('alt') ? null : 'An <img> has a "src" and an "alt", both a prop. An alt="" is for a decoration.',
+            'button' => $element->hasAttribute('action') ? null : 'A <button> has an "action", a prop that says what a press does: <button action="{{open}}">.',
+            'image' => $element->hasAttribute('href') ? null : 'An <image> has an "href", a prop as "src" of core/image.',
+            'use' => $element->hasAttribute('href') ? null : 'A <use> has an "href", the id of a shape of this block, such as #petal.',
+            'details' => $element->firstElementChild?->localName === 'summary' ? null : 'A <details> starts with a <summary>, which opens it.',
+            'summary' => $element->parentElement?->localName === 'details' && $element->previousElementSibling === null ? null : 'A <summary> is the first element of a <details>.',
+            'main' => $element->parentElement?->closest('main, article, aside, footer, header, nav') === null ? null : 'A <main> is the content of the page, so it is not in another part of it.',
+            default => null,
+        };
+
+        if ($missing !== null) {
+            $this->refuse('attribute', $missing, "<$tag>");
         }
 
-        if (! $isDrawing || $element->parentElement?->namespaceURI !== self::SVG) {
+        if ($element->matches(self::PRESSED) && ($around = $element->parentElement?->closest(self::PRESSED)) !== null) {
+            $this->refuse('a11y', 'A press does one thing, so nothing that is pressed is inside something else that is.', "<$around->localName> <$tag>");
+        }
+
+        if (! $this->isCut && (! $isDrawing || $element->parentElement?->namespaceURI !== self::SVG)) {
             $this->checkName($element);
         }
 
@@ -257,7 +330,26 @@ final class MarkupFilter
     }
 
     /**
-     * Who does not see the block hears what a drawing and a link are, or that the drawing says nothing.
+     * The classes that an element can have: of a prop, any of its values.
+     *
+     * @return list<string>
+     */
+    private function classes(Element $element): array
+    {
+        $class = (string) $element->getAttribute('class');
+
+        return preg_match(self::PROP.'D', $class, $match) === 1
+            ? $this->manifest->props->properties->{$match[1]}->enum ?? []
+            : (preg_split('/\s+/', $class, flags: PREG_SPLIT_NO_EMPTY) ?: []);
+    }
+
+    private static function isKnown(string $tag): bool
+    {
+        return in_array($tag, [...self::lists()->html, ...self::lists()->svg], true);
+    }
+
+    /**
+     * Who does not see the block hears what a drawing and what is pressed are, or that the drawing says nothing.
      *
      * @param  Element  $element  of HTML, or a whole <svg>
      */
@@ -266,11 +358,11 @@ final class MarkupFilter
         $tag = $element->localName;
 
         if (self::isHidden($element)) {
-            if ($tag === 'a') {
-                $this->refuse('a11y', 'A link in something with aria-hidden="true" takes the focus, and nobody hears what it is. Hide only the decoration in it.', '<a>');
+            if ($element->matches(self::PRESSED)) {
+                $this->refuse('a11y', 'What is pressed in something with aria-hidden="true" takes the focus, and nobody hears what it is. Hide only the decoration in it.', "<$tag>");
             }
-        } elseif ($tag === 'a' && ! self::says($element)) {
-            $this->refuse('a11y', 'A link says where it leads: put a text in it, or an <img> with an "alt", or give it an "aria-label".', '<a>');
+        } elseif ($element->matches(self::PRESSED) && ! self::says($element)) {
+            $this->refuse('a11y', 'What is pressed says what happens: put a text in it, or an <img> with an "alt", or give it an "aria-label".', "<$tag>");
         } elseif ($element->getAttribute('role') === 'img' && ! self::isNamed($element)) {
             $this->refuse('a11y', 'With role="img" an element has a name: an "aria-label" or an "aria-labelledby", and an <svg> can have a <title>.', "<$tag>");
         } elseif ($tag === 'svg' && ! self::says($element)) {
@@ -318,6 +410,12 @@ final class MarkupFilter
 
         $names = preg_split('/\s+/', $value, flags: PREG_SPLIT_NO_EMPTY) ?: [];
 
+        if ($kind === 'language') {
+            return preg_match('~^([a-z]{2,3})(?:-[a-z0-9]{2,8})*$~Di', $value, $match) === 1 && isset(self::languages()->{strtolower($match[1])})
+                ? $value
+                : $this->refuse('attribute', 'This is not a language of schemas/languages.json, such as "ja" or "pt-BR".', $value);
+        }
+
         if ($kind === 'value') {
             try {
                 return $this->style->attribute($name, $value);
@@ -334,10 +432,12 @@ final class MarkupFilter
             $names = str_starts_with($value, '#') ? [substr($value, 1)] : [];
         }
 
-        if ($names === [] || $kind === 'image' || ($kind === 'id' && count($names) > 1) || array_any($names, fn (string $one): bool => preg_match(self::NAME, $one) !== 1)) {
-            return $this->refuse('attribute', in_array($kind, ['address', 'image'], true)
-                ? 'An address is a prop, such as {{href}}, or for a link the id of an element of this block, such as #part.'
-                : 'This attribute cannot have this value.', "$name=\"$value\"");
+        if ($names === [] || in_array($kind, ['image', 'action'], true) || ($kind === 'id' && count($names) > 1) || array_any($names, fn (string $one): bool => preg_match(self::NAME, $one) !== 1)) {
+            return $this->refuse('attribute', match ($kind) {
+                'address', 'image' => 'An address is a prop, such as {{href}}, or for a link the id of an element of this block, such as #part.',
+                'action' => 'What a press does is a prop, such as {{open}}.',
+                default => 'This attribute cannot have this value.',
+            }, "$name=\"$value\"");
         }
 
         if ($kind === 'id') {
@@ -364,6 +464,10 @@ final class MarkupFilter
         $isDrawing = $parent?->namespaceURI === self::SVG;
         $parts = [];
 
+        if ($parent !== null && $parent->localName !== 'body' && ! self::isKnown($parent->localName)) {
+            return [];
+        }
+
         if (trim($text->data) === '' && ($isDrawing || in_array($parent?->localName, self::SPACELESS, true))) {
             return [];
         }
@@ -378,7 +482,7 @@ final class MarkupFilter
             if ($index % 2 === 1) {
                 $prop = $this->prop($part, 'words');
 
-                if (($prop->format ?? null) === 'inline' && ($isDrawing || $text->parentElement?->closest('a, [aria-hidden]') !== null)) {
+                if (($prop->format ?? null) === 'inline' && ($isDrawing || $text->parentElement?->closest(self::PRESSED.', [aria-hidden]') !== null)) {
                     $this->refuse('prop', 'A prop with the format "inline" can hold a link, so it is not for here.', $part);
                 }
 
@@ -416,6 +520,12 @@ final class MarkupFilter
         $wrong = match ($kind) {
             'words' => $isNumber || $isText ? null : $words,
             'text' => $isText && ! isset($schema->format) ? null : 'The text of an attribute comes from a prop that is a string for people, without a "format".',
+            'id' => $schema->type === 'string' && ($schema->pattern ?? null) === self::ANCHOR ? null : 'An "id" that is a prop is the name of this place for the links of any page, such as "prices". It has the "pattern" of "anchor" in core/box.',
+            'action' => match (true) {
+                ($schema->role ?? null) !== 'action' || ! Actions::isSchema($schema) => 'What a press does comes from a prop with the role "action". Copy "action" of core/button.',
+                ! in_array($name, $this->manifest->props->required ?? [], true) => 'A button without an action does nothing on a press, so the prop is in "required".',
+                default => null,
+            },
             'value' => $isNumber ? null : 'This attribute takes a prop that is a number.',
             'class' => $schema->type === 'string' && isset($schema->enum) && ! array_any($schema->enum, fn (mixed $one): bool => ! is_string($one) || preg_match(self::NAME, $one) !== 1) ? null : 'A class comes from a prop with an "enum" of names.',
             'address' => $schema->type === 'string' && ($schema->pattern ?? null) === SchemaValidator::ADDRESS ? null : 'The address of a link comes from a prop with the "pattern" of "href" in core/button.',
@@ -444,6 +554,13 @@ final class MarkupFilter
         $this->violations[$message.json_encode($found)] ??= new Violation(BlockLoader::MANIFEST, '/markup', $rule, $message, $found);
 
         return null;
+    }
+
+    private static function languages(): stdClass
+    {
+        static $languages = null;
+
+        return $languages ??= json_decode((string) file_get_contents(dirname(__DIR__, 2).'/schemas/languages.json'), flags: JSON_THROW_ON_ERROR);
     }
 
     /**

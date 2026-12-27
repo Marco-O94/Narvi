@@ -27,6 +27,8 @@ import {
     trail,
     typeOf,
     walk,
+    inSlot,
+    replace,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { AddTab } from '@/components/builder/add-tab';
@@ -1293,6 +1295,33 @@ export function Builder({
                                                             actions.duplicate
                                                         }
                                                         onDelete={removeBlock}
+                                                        onSlot={(slot) =>
+                                                            change(
+                                                                t(
+                                                                    'Change :title',
+                                                                    {
+                                                                        title: titleOf(
+                                                                            block,
+                                                                        ),
+                                                                    },
+                                                                ),
+                                                                (doc) => ({
+                                                                    ...doc,
+                                                                    blocks: replace(
+                                                                        doc.blocks,
+                                                                        inSlot(
+                                                                            locate(
+                                                                                doc.blocks,
+                                                                                block.id,
+                                                                            )
+                                                                                ?.block ??
+                                                                                block,
+                                                                            slot,
+                                                                        ),
+                                                                    ),
+                                                                }),
+                                                            )
+                                                        }
                                                         onChange={(
                                                             props,
                                                             list,

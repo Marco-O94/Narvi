@@ -13,7 +13,7 @@ An agent builds with the first of these that is enough:
 | What it sends | How it gets in | Built |
 | --- | --- | --- |
 | Pages, the theme, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
-| Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | In part: the [actions between blocks](docs/blocks.md#actions-between-blocks) |
+| Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | In part: the [actions between blocks](docs/blocks.md#actions-between-blocks), also from a `<button>` of a markup block |
 | Markup and style of its own, without script | Blocks of kind `markup` through the MCP server, with the scope `admin`, off until an administrator turns it on in the panel. Filtered, kept inside its block, and shown to visitors once an administrator approved exactly that content | Yes |
 | A block with code | `submit_block` of the MCP server, with the scope `admin`, off until an administrator turns it on in the panel, or a package in the panel. Held where no visitor gets it: the source rules check it, and it runs for visitors once an administrator, who saw its source and its preview, approved exactly that content | Yes |
 | Anything else | This repository, behind review and `narvi:verify` | Yes |
@@ -129,7 +129,7 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md) to check and fix one.
 
 - Use a **composite** (a JSON tree of other blocks, no code) whenever existing blocks can express it.
-  Use a **markup** block (HTML, SVG and CSS from closed lists, no script) for a drawing or a layout that they cannot express, and a **primitive** (a React component) only when behaviour is needed.
+  Use a **markup** block (HTML, SVG and CSS from closed lists, no script) for a drawing or a layout that they cannot express, also one with parts that are pressed or places for other blocks, and a **primitive** (a React component) only when behaviour is needed.
 - A block directory holds `block.json`, `fixtures.json` and, for a primitive, `index.tsx`. Nothing else.
 - The type is `<namespace>/<name>` and matches the directory. `core` is for the blocks shipped with Narvi,
   which live in this repository, a site's own blocks use the `site` namespace, and the name of a module is for its blocks.
@@ -193,7 +193,7 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Let code that AI wrote run for visitors before the checks passed and an administrator approved it. No tool of the MCP server approves a block or turns one on.
 - Run code that AI wrote on the server, or in a page of the panel outside a frame that is isolated from it.
 - Give a tool of the MCP server a way to approve a markup block, or to change a setting of `Site::FOR_A_PERSON`.
-- Accept markup or style from an agent that can run script, load from another address, cover the rest of the page or send a form.
+- Accept markup or style from an agent that can run script, load from an address that is not an image of the media library in a prop, cover what is outside its block or send a form.
 - Put a text that people read inside markup or code, where the builder and the translation do not reach it.
 - Let anything but a release signed by the project replace the code of Narvi: no setting, variable, option or tool for another address or key, or to skip the signature.
 - Run an update against this checkout, or make a release key, a tag or a release, unless the owner asks.

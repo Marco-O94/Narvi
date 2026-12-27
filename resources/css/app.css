@@ -292,6 +292,7 @@
         animation-duration: 0.01ms !important;
         animation-delay: 0s !important;
         animation-iteration-count: 1 !important;
+        animation-timeline: auto !important;
         transition-duration: 0.01ms !important;
         transition-delay: 0s !important;
         scroll-behavior: auto !important;
@@ -305,9 +306,21 @@
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
+}
+
+/* A link to a part of a public page goes there without a jump, unless the visitor asked for less movement or stopped it. Not in the builder, which scrolls by itself. */
+@media (prefers-reduced-motion: no-preference) {
+    :root:has([data-site]):not(:has([data-builder]), [data-movement='paused']) {
+        scroll-behavior: smooth;
+    }
+}
+
+:root[data-movement='playing']:has([data-site]) {
+    scroll-behavior: smooth;
 }
 
 /* A markup block, whose style nobody of the project wrote: it stays in its place, and is cut off where that ends. No rule of it reaches this element. */
@@ -320,6 +333,16 @@
     max-width: 100%;
 }
 
+/*
+ * One with "mix-blend-mode" is no layer of its own, or it would mix with nothing under it. It is still cut off, and StyleFilter keeps its
+ * "z-index" under that of a menu that is open over it.
+ */
+[data-markup][data-blends] {
+    display: flow-root;
+    isolation: auto;
+    contain: style;
+}
+
 /* In the builder and in an example, where no block moves by itself. The end of each animation stays. */
 [data-markup='still'] *,
 [data-markup='still'] ::before,
@@ -327,8 +350,22 @@
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+}
+
+/* What follows the scroll has no end to stop at: while it stands still it is where it is without the movement. StyleFilter reads this. */
+[data-markup='still'],
+:root[data-movement='paused'] [data-markup] {
+    --markup-fill: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root:not([data-calm], [data-movement='playing']) [data-markup] {
+        --markup-fill: none;
+    }
 }
 
 /* The blocks that a page puts in a markup block. The style around them stops here, and so does what a text would inherit from it. */

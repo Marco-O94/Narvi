@@ -28,6 +28,9 @@ final readonly class PublicPage
     /** The characters of props, about ten lines of text, after which an image is likely below what a visitor sees first. */
     private const int LEAD_WITHIN = 1000;
 
+    /** In pixels. A narrower image of a markup block is a mark or a decoration beside what is seen first. */
+    private const int LEAD_WIDTH = 480;
+
     public function __construct(
         private BlockRegistry $registry,
         private SiteFrame $frame,
@@ -73,7 +76,7 @@ final readonly class PublicPage
         // An image restored from the history may have been deleted since.
         $image = Media::findBySrc($page->share_image) ?? Media::findBySrc($site->share_image);
         $url = Site::url($page->path).($number > 1 ? "?page=$number" : '');
-        $lead = $component === null ? $this->firstImage(array_slice($blocks['blocks'], 0, 1)) : $lead;
+        $lead = $component === null ? $this->firstImage(array_slice($blocks['blocks'], 0, 1), $images) : $lead;
         // What is under /admin is a preview, and nobody visits it.
         $measurement = $request->is('admin/*') || ! $measured ? null : $this->measurement->forPage();
 
@@ -305,14 +308,17 @@ final readonly class PublicPage
      * before it: loading it at once would then only delay what is seen first.
      *
      * @param  list<stdClass>  $blocks  with composites expanded
+     * @param  array<string, array{width: int, height: int, ...}>  $images  from Media::images()
      */
-    private function firstImage(array $blocks): ?string
+    private function firstImage(array $blocks, array $images): ?string
     {
         $before = 0;
 
         foreach (self::shownFirst($blocks) as $block) {
             $definition = $this->registry->blocks[$block->type] ?? null;
-            $image = self::imageIn($block->props, $definition->props ?? null) ?? self::imageIn($block->data ?? null, $definition->data->schema ?? null);
+            $image = isset($block->drawing)
+                ? self::largestDrawn($block, $images)
+                : self::imageIn($block->props, $definition->props ?? null) ?? self::imageIn($block->data ?? null, $definition->data->schema ?? null);
             $before += mb_strlen((string) json_encode([$block->props, $block->data ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
             if ($image !== null || $before > self::LEAD_WITHIN) {
@@ -339,6 +345,39 @@ final readonly class PublicPage
                 default => $block->children,
             });
         }
+    }
+
+    /**
+     * Of a markup block the largest image that it shows once, because the order says little where parts overlap. One that repeats is a pattern, and one of the
+     * style is not loaded by BlockImage.
+     *
+     * @param  array<string, array{width: int, height: int, ...}>  $images
+     */
+    private static function largestDrawn(stdClass $block, array $images): ?string
+    {
+        $shown = [];
+        $look = function (array $nodes) use (&$look, &$shown): void {
+            foreach ($nodes as $node) {
+                if ($node instanceof stdClass && isset($node->tag)) {
+                    $shown[] = $node->tag === 'img' ? $node->attributes->src : null;
+                    $look($node->children);
+                }
+            }
+        };
+        $look($block->drawing->nodes);
+        $shown = array_filter($shown);
+        $times = array_count_values(array_column($shown, 'prop'));
+        $sizes = [];
+
+        foreach ($shown as $prop) {
+            $src = $block->props->{$prop->prop} ?? $prop->default ?? null;
+
+            if ($times[$prop->prop] === 1 && isset($images[$src]) && $images[$src]['width'] >= self::LEAD_WIDTH) {
+                $sizes[$src] = $images[$src]['width'] * $images[$src]['height'];
+            }
+        }
+
+        return $sizes === [] ? null : (string) array_search(max($sizes), $sizes, true);
     }
 
     private static function imageIn(mixed $value, ?stdClass $schema): ?string

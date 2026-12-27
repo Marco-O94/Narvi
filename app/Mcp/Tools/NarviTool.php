@@ -451,7 +451,8 @@ abstract class NarviTool extends Tool
                 'props' => $schema->object()->required()
                     ->description('The props, valid against the schema get_block gives. Use {} for none.'),
                 'children' => $schema->array()->max(200)->items($schema->object())
-                    ->description('Blocks inside this one, with these same five fields, of the types its "children" accepts. Leave it out for none.'),
+                    ->description('Blocks inside this one, with these same five fields, of the types its "children" accepts. Leave it out for none. In a markup block with several places, "slot" says in which one it goes.'),
+                'slot' => $schema->string()->description('Only inside a markup block that has places with a name: which one the block goes in.'),
             ])->withoutAdditionalProperties());
     }
 

@@ -11,6 +11,8 @@ export type BlockInstance = {
     version: number;
     props: Props;
     children: BlockInstance[];
+    /** The place of the block around it that it goes in, by its name: only a markup block has more than one. */
+    slot?: string;
 };
 
 /** An installed block. */
@@ -125,7 +127,25 @@ export const replace = (
 export const remove = (blocks: BlockInstance[], id: string) =>
     editSiblings(blocks, id, (list, index) => list.toSpliced(index, 1));
 
-/** Put a block at a position of a parent, or of the page. */
+/** A block in one of the places of the block around it. Undefined for the one where a block goes that names none. */
+export function inSlot(
+    block: BlockInstance,
+    slot: string | undefined,
+): BlockInstance {
+    if (block.slot === slot) {
+        return block;
+    }
+
+    const moved = { ...block, slot };
+
+    if (slot === undefined) {
+        delete moved.slot;
+    }
+
+    return moved;
+}
+
+/** Put a block at a position of a parent, or of the page. It goes in the same place of the parent as the block before it. */
 export const insertAt = (
     blocks: BlockInstance[],
     parentId: string | undefined,
@@ -133,13 +153,16 @@ export const insertAt = (
     block: BlockInstance,
 ) =>
     parentId === undefined
-        ? blocks.toSpliced(index, 0, block)
-        : editSiblings(blocks, parentId, (list, at) =>
-              list.with(at, {
+        ? blocks.toSpliced(index, 0, inSlot(block, undefined))
+        : editSiblings(blocks, parentId, (list, at) => {
+              const { children } = list[at];
+              const { slot } = children[index - 1] ?? children[index] ?? {};
+
+              return list.with(at, {
                   ...list[at],
-                  children: list[at].children.toSpliced(index, 0, block),
-              }),
-          );
+                  children: children.toSpliced(index, 0, inSlot(block, slot)),
+              });
+          });
 
 /** The blocks after each move that a block can make. Undefined for one that is not possible. */
 export type Moves = Record<

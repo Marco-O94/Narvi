@@ -280,6 +280,15 @@ const catalogue = [
             style: '',
         },
     }),
+    type('places', {
+        kind: 'markup',
+        children: ['*'],
+        drawing: {
+            nodes: [{ slot: 'menu' }, { slot: true }],
+            style: '',
+            slots: ['menu', ''],
+        },
+    }),
     type('call', {
         kind: 'composite',
         props: {
@@ -540,6 +549,33 @@ test('a markup block is drawn from the catalogue, and its text and the blocks in
     const [drawing] = stored()[0].children;
     expect(drawing.props).toEqual({ title: 'Better' });
     expect(drawing.children[0].props).toEqual({ text: 'two' });
+});
+
+test('a block goes in the place of a markup block that is chosen for it', () => {
+    open([
+        block('p', 'places', {}, [
+            { ...block('a', 'text', { text: 'one' }), slot: 'menu' },
+            block('b', 'text', { text: 'two' }),
+        ]),
+    ]);
+    const place = (id: string) =>
+        on(id).closest('[data-markup-slot]')!.getAttribute('data-markup-slot');
+    expect([place('a'), place('b')]).toEqual(['menu', '']);
+
+    click(on('b'));
+    const field = document.querySelector('[data-path="/slot"]')!;
+    expect(field.textContent).toContain('Place');
+    // The first letter of the choice, as a person types it on the closed list.
+    act(
+        () =>
+            void field
+                .querySelector('[role=combobox]')!
+                .dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'm', bubbles: true }),
+                ),
+    );
+    expect(place('b')).toBe('menu');
+    expect(stored()[0].children[0].children[1].slot).toBe('menu');
 });
 
 test('Enter in a list adds an item, and in an empty one ends it', () => {

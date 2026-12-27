@@ -174,7 +174,8 @@ final class Verifier
         $violations = [];
 
         foreach ($block->fixtures as $index => $fixture) {
-            if ($block->tree === null) {
+            // A markup block has a part for each press.
+            if ($block->tree === null && $block->drawing === null) {
                 array_push($violations, ...Actions::ofProps($fixture->props, $block->props, BlockLoader::FIXTURES, "/$index/props"));
             }
 

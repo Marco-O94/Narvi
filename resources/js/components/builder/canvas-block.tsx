@@ -79,6 +79,8 @@ export const CanvasBlock = memo(function CanvasBlock({
     block: BlockInstance;
     /** From placeOf(). */
     place?: string;
+    /** Read by the markup block around it. */
+    slot?: string;
 }) {
     const { catalogue, elements } = useContext(CanvasContext)!;
     const { id, type } = block;
@@ -176,6 +178,7 @@ function Drawn({
                                       <CanvasBlock
                                           key={child.id}
                                           block={child}
+                                          slot={child.slot}
                                           place={placeOf(
                                               block.children,
                                               index,
@@ -214,7 +217,15 @@ const Answered = ({
     );
 
 /** A block inside a composite. The author selects the composite, and never this. */
-function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
+function DrawnPart({
+    part,
+    stored,
+}: {
+    part: Part;
+    stored: Part;
+    /** Read by the markup block around it. */
+    slot?: string;
+}) {
     const { catalogue } = useContext(CanvasContext)!;
     const type = typeOf(catalogue, part.type);
     const Block = componentOf(type);
@@ -251,6 +262,7 @@ function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
                                             // eslint-disable-next-line react/no-array-index-key
                                             key={index}
                                             part={child}
+                                            slot={child.slot}
                                             stored={stored.children[index]}
                                         />
                                     ))}

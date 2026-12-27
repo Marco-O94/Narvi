@@ -16,7 +16,7 @@ import { useRoot } from '@/components/builder/root';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { t } from '@/lib/t';
+import { msg, t } from '@/lib/t';
 
 export type EditPart = 'content' | 'style';
 
@@ -53,6 +53,7 @@ export function EditTab({
     part,
     onPart,
     onChange,
+    onSlot,
     onSelect,
     onAddInside,
     onMenu,
@@ -68,6 +69,8 @@ export function EditTab({
     onPart: (part: EditPart) => void;
     /** "arranged" is the list of which an item was added, removed or moved. */
     onChange: ComponentProps<typeof ObjectFields>['onChange'];
+    /** Put the block in another place of the one around it. */
+    onSlot: (slot: string | undefined) => void;
     /** Go to a block that is inside it. */
     onSelect: (id: string) => void;
     onAddInside: () => void;
@@ -85,6 +88,7 @@ export function EditTab({
     );
     const of = (wanted: EditPart) =>
         names.filter((name) => partOfProp(type, name) === wanted);
+    const slots = typeOf(catalogue, parent?.type ?? '')?.drawing?.slots ?? [];
     const isHolder = (type?.children.length ?? 0) > 0;
     const parts = (['content', 'style'] as const).filter(
         (wanted) => of(wanted).length > 0 || (wanted === 'content' && isHolder),
@@ -166,6 +170,34 @@ export function EditTab({
             )}
 
             <div data-fields="" className="space-y-5 p-4">
+                {slots.length > 1 && (shown ?? 'content') === 'content' && (
+                    <ObjectFields
+                        schema={{
+                            type: 'object',
+                            required: ['slot'],
+                            properties: {
+                                slot: {
+                                    type: 'string',
+                                    title: msg('Place'),
+                                    description: msg(
+                                        'Where the block goes in the one around it.',
+                                    ),
+                                    enum: slots,
+                                },
+                            },
+                        }}
+                        value={{
+                            slot: slots.includes(block.slot ?? '')
+                                ? (block.slot ?? '')
+                                : slots[0],
+                        }}
+                        path=""
+                        errors={errors}
+                        onChange={({ slot }) =>
+                            onSlot(slot === '' ? undefined : (slot as string))
+                        }
+                    />
+                )}
                 {isHolder && (shown ?? 'content') === 'content' && (
                     <Children
                         blocks={block.children}
@@ -175,7 +207,11 @@ export function EditTab({
                     />
                 )}
                 {Object.entries(errors)
-                    .filter(([path]) => !path.startsWith('/props/'))
+                    .filter(
+                        ([path]) =>
+                            !path.startsWith('/props/') &&
+                            (path !== '/slot' || slots.length < 2),
+                    )
                     .map(([path, message]) => (
                         <InputError key={path} message={message} />
                     ))}
@@ -203,6 +239,7 @@ export function EditTab({
                         value={block.props}
                         path="/props"
                         errors={errors}
+                        hasManyPresses={type.kind === 'markup'}
                         only={(name) =>
                             shown !== undefined && of(shown).includes(name)
                         }
