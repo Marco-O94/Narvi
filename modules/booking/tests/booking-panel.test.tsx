@@ -410,7 +410,7 @@ test('a request is accepted or refused, and nothing else', async () => {
     await show(page({ booking: asked }));
     expect(container.textContent).toContain('Waits for your answer');
     expect(container.textContent).toContain('2 adults, 1 × Under 3');
-    expect(button('Paid at the desk')).toBeUndefined();
+    expect(button('Mark as paid')).toBeUndefined();
 
     button('Accept')!.focus();
     await click(button('Accept'));
@@ -801,9 +801,9 @@ test('the calendar puts who shares a resource under each other', async () => {
 
 test('the header has one button, for what is due', async () => {
     const buttons = () =>
-        ['Refund', 'Paid at the desk', 'Move'].filter((text) => button(text));
+        ['Refund', 'Mark as paid', 'Move'].filter((text) => button(text));
     await show(page({ trial: dinner }));
-    expect(buttons()).toEqual(['Paid at the desk']);
+    expect(buttons()).toEqual(['Mark as paid']);
     await show(page({ booking: { ...booking, left_to_give_back: 100 } }));
     expect(buttons()).toEqual(['Refund']);
     await show(page({ booking: { ...booking, left_to_pay: 0 } }));

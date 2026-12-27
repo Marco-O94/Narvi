@@ -431,7 +431,7 @@ export default function BookingPage({
                                                 onSelect={() => show('paid')}
                                             >
                                                 <HandCoins aria-hidden="true" />
-                                                {t('Paid at the desk')}
+                                                {t('Mark as paid')}
                                             </DropdownMenuItem>
                                         )}
                                         {mayGiveBack && due !== 'refund' && (
@@ -510,7 +510,7 @@ export default function BookingPage({
                                     {due === 'paid' && (
                                         <Button onClick={() => show('paid')}>
                                             <HandCoins aria-hidden="true" />
-                                            {t('Paid at the desk')}
+                                            {t('Mark as paid')}
                                         </Button>
                                     )}
                                 </>

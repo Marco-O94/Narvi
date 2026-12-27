@@ -276,11 +276,11 @@ export function PaidDialog({ booking, ...opened }: Own) {
     return (
         <ConfirmDialog
             {...opened}
-            title={t('Paid at the desk')}
+            title={t('Mark as paid')}
             description={t(
                 'It only records it. An online payment counts by itself, once its provider has it.',
             )}
-            confirmLabel={t('Record payment')}
+            confirmLabel={t('Mark as paid')}
             tone="default"
             data={{ amount: paid, revision: booking.revision }}
             disabled={paid === null || paid > most}

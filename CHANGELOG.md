@@ -76,6 +76,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- The button of an unpaid booking that writes down a payment at the desk, its window and its entry in the menu say Mark as paid, and no longer Paid at the desk, which read like a state.
 - An AI agent can add an image from any public page where it saw the picture: the MCP server and the skills narvi-build-page and narvi-import-page say so. It says where each one came from, and the rights are yours to settle.
 - On the page AI of the panel the tools of each module that is on have a group of their own, with the name of the module, and no longer stand together under Other.
 - The recent changes beside the numbers of the visits say each change of a page once, with how many times it was made that day, such as edit (blocks) ×3.
