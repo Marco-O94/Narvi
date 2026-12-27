@@ -118,6 +118,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- While visitors cannot buy in the shop yet, the structured data of a product says its price and currency and no longer that it is in stock. The files for the sales channels stay as they are.
 - The dialogs that cancel a booking or an order, and the one that undoes a change, close with Back and no longer with Cancel, which in Italian was the same word as the action itself.
 - When a night is taken, a new booking in the panel proposes near days and not near times, and the page where visitors book speaks of a day or a time.
 - The lowest price in the list of the booking offers, and the price before in the list of the prices to confirm, have the decimal sign of the language of the panel.

@@ -28,7 +28,7 @@ class PublicShopTest extends ShopTestCase
         Site::current()->save(['name' => 'Rossi', 'language' => 'en']);
     }
 
-    public function test_each_variant_has_one_price_and_one_availability_on_the_page_and_in_the_structured_data(): void
+    public function test_each_variant_has_one_price_on_the_page_and_in_the_structured_data_and_no_availability_there_while_nobody_can_buy(): void
     {
         $category = Category::query()->create(['name' => 'Coats', 'slug' => 'coats']);
         $coat = self::publicCoat([
@@ -43,12 +43,12 @@ class PublicShopTest extends ShopTestCase
         self::price($coat, ['sale_price' => 8000, 'sale_until' => '2027-04-01T00:00:00Z']);
 
         $expected = [
-            'COAT-S' => ['Out of stock', 'https://schema.org/OutOfStock'],
-            'COAT-M' => ['In stock', 'https://schema.org/InStock'],
-            'COAT-L' => ['Not out yet. Available from June 1, 2027', 'https://schema.org/PreOrder'],
+            'COAT-S' => 'Out of stock',
+            'COAT-M' => 'In stock',
+            'COAT-L' => 'Not out yet. Available from June 1, 2027',
         ];
 
-        foreach ($expected as $sku => [$text, $availability]) {
+        foreach ($expected as $sku => $text) {
             $response = $this->get("/products/wool-coat?sku=$sku")->assertOk()->assertSee('<link rel="canonical" href="https://example.com/products/wool-coat">', false);
             $shown = self::shown($response);
             $group = self::node($response, 'ProductGroup');
@@ -62,8 +62,8 @@ class PublicShopTest extends ShopTestCase
             $this->assertSame([$sku], array_column(array_filter($shown['variants'], fn (array $variant): bool => $variant['isChosen']), 'code'));
 
             // Every variant, from whichever address.
-            $this->assertSame(array_column($expected, 0), array_column($shown['variants'], 'availability'));
-            $this->assertSame(array_column($expected, 1), array_map(fn (array $variant): string => $variant['offers']['availability'], $group['hasVariant']));
+            $this->assertSame(array_values($expected), array_column($shown['variants'], 'availability'));
+            $this->assertSame([], array_filter($group['hasVariant'], fn (array $variant): bool => isset($variant['offers']['availability']) || isset($variant['offers']['availabilityStarts'])));
             $this->assertSame(['80.00'], array_values(array_unique(array_map(fn (array $variant): string => $variant['offers']['price'], $group['hasVariant']))));
             $this->assertSame(array_keys($expected), array_column($group['hasVariant'], 'sku'));
             $this->assertSame(array_map(fn (string $sku): string => "https://example.com/products/wool-coat?sku=$sku", array_keys($expected)), array_map(fn (array $variant): string => $variant['offers']['url'], $group['hasVariant']));
@@ -188,7 +188,7 @@ class PublicShopTest extends ShopTestCase
         $this->assertArrayNotHasKey('href', $shown);
         $this->assertSame(['VAT included', Money::shown(20000, 'EUR', 'en').' per kilogram'], $shown['notes']);
         $product = self::node($response, 'Product');
-        $this->assertSame(['@type' => 'Offer', 'url' => 'https://example.com/products/wool-coat', 'price' => '100.00', 'priceCurrency' => 'EUR', 'availability' => 'https://schema.org/InStock', 'itemCondition' => 'https://schema.org/NewCondition'], $product['offers']);
+        $this->assertSame(['@type' => 'Offer', 'url' => 'https://example.com/products/wool-coat', 'price' => '100.00', 'priceCurrency' => 'EUR', 'itemCondition' => 'https://schema.org/NewCondition'], $product['offers']);
         $this->assertSame(['https://example.com/storage/media/picture1.jpg'], $product['image']);
     }
 

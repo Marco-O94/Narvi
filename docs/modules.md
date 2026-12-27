@@ -1144,7 +1144,7 @@ each change of a public product waits. **The limit counts from the last price th
 - All of them are in the sitemap, as Markdown with `.md` at the end, and in `/llms.txt`. A page of the site can be under `/products/` too, and so can a redirect. A product that is published at the same path hides it.
 - `narvi:starter` adds a draft of `/products` with the list of them all.
 - The page announces a reduction with the price before it, the lowest price of the days before and its last day. A card in a list shows the price of now with the one before it struck through and the word for a reduction. The rest is on the page of the product.
-- The structured data is a `Product`, or a `ProductGroup` with its variants, from the same methods as the page. It has only what the page shows, so the MPN and the reduction are only of the variant that is open. Its `Offer` says the price and the stock, not that somebody can buy.
+- The structured data is a `Product`, or a `ProductGroup` with its variants, from the same methods as the page. It has only what the page shows, so the MPN and the reduction are only of the variant that is open. Its `Offer` always says the price, and the `availability` only while [visitors can buy](#selling).
 - The check of the [search engines module](#the-search-engines-module) finds a link to a product or a category that is not there.
 
 Two blocks show products on any page. The page keeps the question, and the answer is asked on each view:

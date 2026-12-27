@@ -288,6 +288,19 @@ class OrdersPanelTest extends SellingTestCase
         $this->assertModelExists($order);
     }
 
+    public function test_the_structured_data_says_what_is_there_while_visitors_can_buy(): void
+    {
+        $this->coat->write(['variants' => [
+            ['sku' => 'COAT-M', 'options' => ['M'], 'stock' => 3], ['sku' => 'COAT-L', 'options' => ['L']],
+            ['sku' => 'COAT-P', 'options' => ['P'], 'when_sold_out' => 'preorder', 'available_on' => '2099-06-01'],
+        ]], $this->coat->revision, false);
+        self::price($this->coat, ['price' => 10000]);
+        $offers = array_column(StructuredData::of($this->coat, $this->coat->sold()->firstOrFail(), 'en')['hasVariant'], 'offers');
+
+        $this->assertSame(['https://schema.org/InStock', 'https://schema.org/OutOfStock', 'https://schema.org/PreOrder'], array_column($offers, 'availability'));
+        $this->assertSame(['2099-06-01'], array_column($offers, 'availabilityStarts'));
+    }
+
     public function test_everything_that_claims_a_visitor_can_buy_asks_the_one_switch(): void
     {
         $google = new GoogleChannel;
@@ -306,7 +319,9 @@ class OrdersPanelTest extends SellingTestCase
         DB::table('shop_counters')->where('name', Mail::LAST_RUN)->update(['value' => now()->subMinutes(61)->getTimestamp()]);
         $this->assertSame(['scheduler'], Shop::missing());
         $this->assertStringContainsString('cannot buy', implode(' ', $google->notes()));
-        $this->assertArrayNotHasKey('shippingDetails', StructuredData::of($this->coat, $this->coat->sold()->firstOrFail(), 'en')['hasVariant'][0]['offers']);
+        $offer = StructuredData::of($this->coat, $this->coat->sold()->firstOrFail(), 'en')['hasVariant'][0]['offers'];
+        $this->assertSame(['100.00', 'EUR'], [$offer['price'], $offer['priceCurrency']]);
+        $this->assertSame([], array_intersect(['availability', 'shippingDetails', 'hasMerchantReturnPolicy'], array_keys($offer)));
         $this->tool(CheckFeeds::class, ['channel' => 'google'])->assertSee('"can_buy_on_site":false');
         $this->get('/shop/cart')->assertNotFound();
         self::connect(isLive: false);

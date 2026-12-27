@@ -42,10 +42,11 @@ final class StructuredData
         ];
 
         $variants = $product->sold();
-        $conditions = Shop::sells() ? self::conditions($product) : fn (int $amount): array => [];
+        $sells = Shop::sells();
+        $conditions = $sells ? self::conditions($product) : fn (int $amount): array => [];
 
         if ($variants->count() < 2) {
-            return Blocks::filled(['@type' => 'Product', ...$shared, ...self::variant($chosen, $language, true, $conditions)]);
+            return Blocks::filled(['@type' => 'Product', ...$shared, ...self::variant($chosen, $language, true, $sells, $conditions)]);
         }
 
         $main = Media::findBySrc($product->pictures[0]['src'] ?? null)?->shareUrl();
@@ -61,22 +62,23 @@ final class StructuredData
                 'name' => $variant->titleIn($language),
                 // The picture of another variant is on the page of that one.
                 'image' => $variant->is($chosen) ? $images[0] ?? null : ($variant->picture === null ? $main : null),
-                ...self::variant($variant, $language, $variant->is($chosen), $conditions),
+                ...self::variant($variant, $language, $variant->is($chosen), $sells, $conditions),
             ]))->all(),
         ]);
     }
 
     /**
      * @param  bool  $isChosen  the page shows all of it, and not only a line
+     * @param  bool  $sells  only then an offer has an availability: a price is true without a checkout, and "InStock" says that one can buy
      * @param  Closure(int): array<string, mixed>  $conditions  see conditions()
      * @return array<string, mixed>
      */
-    private static function variant(Variant $variant, string $language, bool $isChosen, Closure $conditions): array
+    private static function variant(Variant $variant, string $language, bool $isChosen, bool $sells, Closure $conditions): array
     {
         $details = $variant->detailsIn($language);
         $currency = (string) $variant->currency;
         $offer = $isChosen ? $variant->offer() : null;
-        $availability = $variant->availability();
+        $availability = $sells ? $variant->availability() : null;
 
         return [
             'sku' => $variant->sku,
@@ -89,7 +91,7 @@ final class StructuredData
                 'url' => Site::url((string) $variant->pathIn($language)),
                 'price' => Money::decimal((int) $variant->amount(), $currency),
                 'priceCurrency' => $currency,
-                'availability' => 'https://schema.org/'.self::AVAILABILITY[$availability],
+                'availability' => $availability === null ? null : 'https://schema.org/'.self::AVAILABILITY[$availability],
                 'availabilityStarts' => in_array($availability, ['preorder', 'backorder'], true) ? $variant->available_on : null,
                 'itemCondition' => 'https://schema.org/'.self::CONDITIONS[$variant->product->condition],
                 'priceValidUntil' => ($offer['until'] ?? null)?->copy()->subSecond()->setTimezone(Shop::settings()['timezone'])->toDateString(),

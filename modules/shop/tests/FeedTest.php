@@ -60,10 +60,10 @@ class FeedTest extends ShopTestCase
         $this->assertStringEqualsFile(__DIR__."/feeds/$channel.".Channel::ALL[$channel]::EXTENSION, (string) file_get_contents((string) $feed->file()));
     }
 
-    public function test_the_page_the_structured_data_and_each_file_say_the_same_price_and_stock(): void
+    public function test_the_page_and_each_file_say_the_same_price_and_stock_and_the_structured_data_the_same_price(): void
     {
         self::catalogue();
-        $available = ['in_stock' => 'InStock', 'in stock' => 'InStock', 'out_of_stock' => 'OutOfStock', 'out of stock' => 'OutOfStock', 'pre_order' => 'PreOrder', 'preorder' => 'PreOrder'];
+        $available = ['in_stock' => 'In stock', 'in stock' => 'In stock', 'out_of_stock' => 'Out of stock', 'out of stock' => 'Out of stock', 'pre_order' => 'Not out yet', 'preorder' => 'Not out yet'];
 
         foreach (['google' => ['id', 'link'], 'meta' => ['id', 'link'], 'chatgpt' => ['item_id', 'url'], 'tiktok' => ['sku_id', 'link']] as $channel => [$code, $link]) {
             self::connect($channel);
@@ -82,8 +82,8 @@ class FeedTest extends ShopTestCase
                 $group = array_find($nodes, fn (array $node): bool => in_array($node['@type'], ['Product', 'ProductGroup'], true));
                 $offer = array_find($group['hasVariant'] ?? [$group], fn (array $variant): bool => $variant['sku'] === $row[$code])['offers'];
                 // Meta has no preorder without an agreement.
-                $expected = $channel === 'meta' && $offer['availability'] === 'https://schema.org/PreOrder' ? 'https://schema.org/OutOfStock' : $offer['availability'];
-                $this->assertSame([$amount, $currency, $expected], [$offer['price'], $offer['priceCurrency'], "https://schema.org/{$available[$row['availability']]}"]);
+                $expected = $channel === 'meta' && str_starts_with($shown['availability'], 'Not out yet') ? 'Out of stock' : Str::before($shown['availability'], '.');
+                $this->assertSame([$amount, $currency, $expected], [$offer['price'], $offer['priceCurrency'], $available[$row['availability']]]);
             }
         }
     }
