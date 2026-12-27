@@ -20,7 +20,7 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 **Do not write to the
 database another way: that skips the checks.**
 
-To rebuild a page that exists already, such as an HTML file or a design, start from the `narvi-import-page` skill.
+**To rebuild a page that exists already**, such as an HTML file or a design, follow the `narvi-import-page` skill: there the aim is the same look, and the order below does not hold. This skill is for a page written from nothing.
 
 ## What you never make up
 
@@ -52,7 +52,7 @@ Use `propose: true` also when the setting is off and the user wants to see a cha
 
 ## Decide how to build it
 
-You can make nearly any design with JSON. Follow this order, and stop at the first step that is enough:
+For a page written from nothing, follow this order and stop at the first step that is enough. For one that has to look like a given page, use the `narvi-import-page` skill instead:
 
 1. **Theme.** The colours, the fonts, the corners and the spacing of the whole site. [Set the look](#set-the-look) before you design a page.
 2. **Ready-made blocks.** `core/hero`, `core/feature-grid`, `core/card` and the others of `list_blocks`.
@@ -357,10 +357,10 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
 
 ## Draw something of its own
 
-A markup block is HTML, SVG and CSS from closed lists, without script. Use it last: a person has to approve each one, and visitors see **nothing in its place** until then.
+A markup block is HTML, SVG and CSS from closed lists, without script. On a page written from nothing use it last: a person has to approve each one, and visitors see **nothing in its place** until then.
 
 1. **Look at `agents_send_markup` in `get_site`.** While it is `false` a markup block is refused with the rule `not_allowed`. Do not look for a way around it: build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send markup blocks**.
-2. **Write the block** as the `narvi-create-block` skill says, steps 4 to 6: `kind` `markup`, with `markup` and `style`. Every text that people read, every link and every image is a prop, written `{{name}}`. Colours and fonts come from the variables of the theme.
+2. **Write the block** as the `narvi-create-block` skill says, steps 4 to 6: `kind` `markup`, with `markup` and `style`. Every text that people read, every link and every image is a prop, written `{{name}}`. Colours and fonts come from the variables of the theme, but for a design that brings its own.
 3. **Send it** in `composites` of `save_page`, like a composite, or with `install_block` for the header or the footer. It needs the scope `admin`. Try `dry_run: true` first.
 4. **Tell the user what waits.** `install_block` gives a `review_url`; after `save_page` it is the page of the block under Blocks in the admin panel. An administrator looks at it there and approves or refuses it. No tool can. The warning `approval` stays until then, and nothing else is wrong with the page.
 5. **Make the page work without it.** Say in words what the drawing shows, and keep the page a draft when it makes no sense without. `review` in `list_blocks` says when it is `approved`.

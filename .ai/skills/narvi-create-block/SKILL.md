@@ -23,7 +23,7 @@ it includes the blocks installed at runtime.
 - **markup** for a drawing or a layout that no block has, such as an illustration or parts that overlap: HTML, SVG and CSS from closed lists, with no code and no build. A part of it can be a link, a button that acts on another block, or a `<details>`. Never for other behaviour.
 - **primitive** only when behaviour or a drawing over time is needed. It is code: it needs this repository, a review and a build, or on a running site the approval of an administrator: see [Send one with code](#send-one-with-code-to-a-running-site).
 
-Most designs that no block has are not new markup: build them as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
+A design that has to look like a given page is markup, section by section: see the `narvi-import-page` skill. Most others that no block has are not new markup: build them as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
 a `core/section`. See "Layout blocks" in `docs/blocks.md` for what each one does and what they cannot do, and `tests/fixtures/composites/site/` for a pricing table, an opening beside an image and a row of logos.
 
 **A composite for one site does not need the repository.** Write its `block.json` and `fixtures.json` as steps 4 to 6
@@ -414,7 +414,7 @@ It has `markup` and `style` in `block.json`, and no `index.tsx`:
 - The name of a part for the links to it is `<section id="{{place}}">`, with the `pattern` of `anchor` in `core/box`. A written `id` is for the block alone.
 - Use `header`, `nav`, `main`, `aside` and `footer` for the parts of a page, and `lang="ja"` for words in another language. One `<main>` in a page.
 - `@container (width >= 42rem)` is for a wider page. No `position: fixed`, no `:root`, no rule inside another one, and no `!important` for what moves. `position: sticky` stays in the block.
-- The violations of a block come all in one answer: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block.
+- The violations of a block come all in one answer: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block, and `tests/fixtures/import/` a whole page made of such blocks.
 - What moves stops with the page by itself. "Markup blocks" in `docs/blocks.md` has the lists, the variables and the limits.
 
 ## 7. Verify

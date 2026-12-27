@@ -1,0 +1,13 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "place": "hanami",
+            "image": "/storage/media/hanami.webp",
+            "imageText": "Una coppia fa un picnic sotto i ciliegi in riva al lago",
+            "sign": "花見",
+            "title": "L’arte dell’hanami",
+            "text": "In primavera ci si ritrova sotto i ciliegi. Si stende un telo, si apre il bentō e si guarda il vento portare via i petali."
+        }
+    }
+]

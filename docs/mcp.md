@@ -414,13 +414,16 @@ The rule `language` says that a language is not one of the site, or that the gro
 
 ## A design of its own
 
-The blocks that ship with Narvi are ready-made sections and small parts. When the user wants a look that they do not have, no code is needed. Work in this order:
+The blocks that ship with Narvi are ready-made sections and small parts. When the user wants a look that they do not have, no code is needed. Work in this order for a page written from nothing:
 
 1. **Theme.** `get_theme`, then `save_theme`: colours, fonts, corners, spacing and texture, which every block follows. First, because it changes every page and may already be enough.
 2. **Compose.** Use the ready-made blocks where they fit, and the [layout blocks](blocks.md#layout-blocks) `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section` for the rest.
 3. **Composites with the page.** Give a name to a part that comes back, or whose texts a person will edit later: define it as a composite block and send it in `composites`, in the call that saves the page.
 4. **A markup block**, for a drawing or a layout that none of these can show, where the site allows it. Visitors see it once an administrator approved it: see [below](#a-markup-block).
 5. **A block with code, only for behaviour** or a drawing over time that nothing above has, where the site allows it. It runs once an administrator approved it: see [below](#a-block-with-code). What needs a server, such as a payment, is a module: a developer adds it to the repository.
+
+**A page that exists already**, such as a mockup or an HTML file, has to look the same, so the order turns round: the theme of the page with the colours, the fonts and the paper of the source, then one markup block for each section with the CSS of the source, core blocks where they give the same look, and code only for what is computed or drawn over time.
+The skill [narvi-import-page](../.ai/skills/narvi-import-page/SKILL.md) says how, also how to compare the two. `tests/fixtures/import/` is a whole page made so.
 
 ### A markup block
 

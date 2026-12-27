@@ -1,0 +1,26 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "place": "inizio",
+            "brand": "Haru",
+            "brandHref": "/haru#inizio",
+            "linksName": "Sezioni",
+            "link1": "Hanami",
+            "href1": "/haru#hanami",
+            "link2": "Luoghi",
+            "href2": "/haru#luoghi",
+            "link3": "Rituali",
+            "href3": "/haru#rituali",
+            "link4": "Itinerario",
+            "href4": "/haru#itinerario",
+            "titleStart": "Giappone",
+            "titleEnd": "in fiore",
+            "text": "Un viaggio tra i ciliegi di Tokyo, Kyoto e Nara.",
+            "label": "Scopri il percorso",
+            "href": "/haru#luoghi",
+            "land": "/storage/media/land.webp",
+            "tree": "/storage/media/tree.webp"
+        }
+    }
+]

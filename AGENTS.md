@@ -4,17 +4,19 @@ Narvi is a Fair Source CMS for Laravel (FSL-1.1-MIT, see [LICENSE](LICENSE)), as
 of blocks, and a JSON Schema describes the props of each block. It is early work:
 the "Design" section of [README.md](README.md) says what is built and what is not.
 
-**The principle: nothing that AI wrote runs unchecked.** What an agent sends to a site is data that a fixed engine
+**The principle: nothing that AI wrote runs unchecked, and no look is out of reach.** What an agent sends to a site is data that a fixed engine
 of this repository reads. Code that executes, written by AI, runs for visitors only after the checks of `php artisan narvi:verify`
-passed and a person approved it.
+passed and a person approved it. Within that, an agent can rebuild a design so that a person finds it the same: a rule that stops a look
+and protects nobody is wrong, and is changed here, behind review.
 
-An agent builds with the first of these that is enough:
+A page written from nothing is built with the first of these that is enough. A page that exists already, such as a mockup, is rebuilt with
+those that give the same look, mostly one markup block for each section: see the skill [narvi-import-page](.ai/skills/narvi-import-page/SKILL.md) and its example in `tests/fixtures/import/`.
 
 | What it sends | How it gets in | Built |
 | --- | --- | --- |
-| Pages, the theme, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
-| Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | In part: the [actions between blocks](docs/blocks.md#actions-between-blocks), also from a `<button>` of a markup block |
-| Markup and style of its own, without script | Blocks of kind `markup` through the MCP server, with the scope `admin`, off until an administrator turns it on in the panel. Filtered, kept inside its block, and shown to visitors once an administrator approved exactly that content | Yes |
+| Pages, the theme of the site or of one blank page, with the page colour, the text colour and the paper of a design, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
+| Behaviour: directives from a closed list, such as "close this window, then open that one" | The same, as props of blocks. An engine of the repository runs them | In part: the [actions between blocks](docs/blocks.md#actions-between-blocks), also from a `<button>` of a markup block |
+| Markup and style of its own, without script: any layout, movement and overlap inside the block, images of the media library also in its style, buttons with those directives, named places for other blocks | Blocks of kind `markup` through the MCP server, with the scope `admin`, off until an administrator turns it on in the panel. Filtered, kept inside its block, and shown to visitors once an administrator approved exactly that content | Yes |
 | A block with code | `submit_block` of the MCP server, with the scope `admin`, off until an administrator turns it on in the panel, or a package in the panel. Held where no visitor gets it: the source rules check it, and it runs for visitors once an administrator, who saw its source and its preview, approved exactly that content | Yes |
 | Anything else | This repository, behind review and `narvi:verify` | Yes |
 
@@ -120,6 +122,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/Console/Commands/`                                | The artisan commands                                                                                                                                                          |
 | `resources/js/`                                        | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                                                                                                                   |
 | `tests/Unit`, `tests/Feature`                          | The PHP tests                                                                                                                                                                 |
+| `tests/fixtures/import/` | A whole page with a design of its own, as an agent sends it: the worked example of the skill `narvi-import-page`, and a test. Its pictures are drawn for it |
 
 `resources/js/actions`, `resources/js/routes` and `resources/js/wayfinder` are generated: do not edit them.
 
@@ -129,7 +132,7 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md) to check and fix one.
 
 - Use a **composite** (a JSON tree of other blocks, no code) whenever existing blocks can express it.
-  Use a **markup** block (HTML, SVG and CSS from closed lists, no script) for a drawing or a layout that they cannot express, also one with parts that are pressed or places for other blocks, and a **primitive** (a React component) only when behaviour is needed.
+  Use a **markup** block (HTML, SVG and CSS from closed lists, no script) for a drawing or a layout that they cannot express, also one with parts that are pressed or places for other blocks, and a **primitive** (a React component) only when behaviour is needed. A design that has to look like a given one is markup blocks from the start.
 - A block directory holds `block.json`, `fixtures.json` and, for a primitive, `index.tsx`. Nothing else.
 - The type is `<namespace>/<name>` and matches the directory. `core` is for the blocks shipped with Narvi,
   which live in this repository, a site's own blocks use the `site` namespace, and the name of a module is for its blocks.
@@ -193,7 +196,7 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Let code that AI wrote run for visitors before the checks passed and an administrator approved it. No tool of the MCP server approves a block or turns one on.
 - Run code that AI wrote on the server, or in a page of the panel outside a frame that is isolated from it.
 - Give a tool of the MCP server a way to approve a markup block, or to change a setting of `Site::FOR_A_PERSON`.
-- Accept markup or style from an agent that can run script, load from an address that is not an image of the media library in a prop, cover what is outside its block or send a form.
+- Accept markup or style from an agent that can run script, send a form, load from an address that is written in it, or in its style from one that is not an image of the media library, or cover what is outside its block. What it draws inside its block, and what a button of it does from the closed list, is free.
 - Put a text that people read inside markup or code, where the builder and the translation do not reach it.
 - Let anything but a release signed by the project replace the code of Narvi: no setting, variable, option or tool for another address or key, or to skip the signature.
 - Run an update against this checkout, or make a release key, a tag or a release, unless the owner asks.

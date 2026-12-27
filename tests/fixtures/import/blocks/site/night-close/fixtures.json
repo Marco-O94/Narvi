@@ -1,0 +1,19 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "place": "itinerario",
+            "image": "/storage/media/night.webp",
+            "title": "Da Tokyo a Nara",
+            "label": "Apri l’itinerario",
+            "open": {
+                "do": "open",
+                "target": "itinerary"
+            },
+            "brand": "Haru",
+            "brandHref": "/haru#inizio",
+            "upLabel": "Torna su",
+            "upHref": "/haru#inizio"
+        }
+    }
+]

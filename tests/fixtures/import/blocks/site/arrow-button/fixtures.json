@@ -1,0 +1,18 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "label": "Apri l’itinerario",
+            "press": {
+                "do": "close",
+                "target": "tokyo",
+                "next": [
+                    {
+                        "do": "open",
+                        "target": "itinerary"
+                    }
+                ]
+            }
+        }
+    }
+]

@@ -1,0 +1,410 @@
+{
+    "path": "/haru",
+    "title": "Giappone in fiore",
+    "description": "Un viaggio illustrato tra i ciliegi di Tokyo, Kyoto e Nara. I luoghi dell’hanami, il rito del tè e un itinerario di cinque giorni.",
+    "layout": "blank",
+    "appearance": "light",
+    "theme": {
+        "background": {
+            "light": "#fcf1e2",
+            "dark": null
+        },
+        "text": {
+            "light": "#191412",
+            "dark": null
+        },
+        "texture_image": {
+            "light": "/storage/media/paper.webp",
+            "dark": null
+        },
+        "primary": {
+            "light": "#b12a19",
+            "dark": "#e0604f"
+        },
+        "band": {
+            "light": "#0b1528",
+            "dark": "#0b1528"
+        },
+        "font_heading": "newsreader",
+        "font_body": "instrument-sans"
+    },
+    "blocks": [
+        {
+            "id": "hero",
+            "type": "site/blossom-hero",
+            "version": 1,
+            "props": {
+                "place": "inizio",
+                "brand": "Haru",
+                "brandHref": "/haru#inizio",
+                "linksName": "Sezioni",
+                "link1": "Hanami",
+                "href1": "/haru#hanami",
+                "link2": "Luoghi",
+                "href2": "/haru#luoghi",
+                "link3": "Rituali",
+                "href3": "/haru#rituali",
+                "link4": "Itinerario",
+                "href4": "/haru#itinerario",
+                "titleStart": "Giappone",
+                "titleEnd": "in fiore",
+                "text": "Un viaggio tra i ciliegi di Tokyo, Kyoto e Nara.",
+                "label": "Scopri il percorso",
+                "href": "/haru#luoghi",
+                "land": "/storage/media/land.webp",
+                "tree": "/storage/media/tree.webp"
+            },
+            "children": [
+                {
+                    "id": "petals",
+                    "slot": "air",
+                    "type": "site/drifting-petals",
+                    "version": 1,
+                    "props": {},
+                    "children": []
+                },
+                {
+                    "id": "motion",
+                    "slot": "motion",
+                    "type": "core/motion-toggle",
+                    "version": 1,
+                    "props": {
+                        "look": "icon",
+                        "pauseLabel": "Pausa animazioni",
+                        "playLabel": "Avvia animazioni"
+                    },
+                    "children": []
+                },
+                {
+                    "id": "menu",
+                    "slot": "menu",
+                    "type": "core/nav",
+                    "version": 1,
+                    "props": {
+                        "label": "Menu",
+                        "links": [
+                            {
+                                "label": "Hanami",
+                                "href": "/haru#hanami"
+                            },
+                            {
+                                "label": "Luoghi",
+                                "href": "/haru#luoghi"
+                            },
+                            {
+                                "label": "Rituali",
+                                "href": "/haru#rituali"
+                            },
+                            {
+                                "label": "Itinerario",
+                                "href": "/haru#itinerario"
+                            }
+                        ],
+                        "fold": "phone",
+                        "menuLook": "icon",
+                        "menuLabel": "Menu"
+                    },
+                    "children": []
+                }
+            ]
+        },
+        {
+            "id": "hanami",
+            "type": "site/hanami-split",
+            "version": 1,
+            "props": {
+                "place": "hanami",
+                "image": "/storage/media/hanami.webp",
+                "imageText": "Una coppia fa un picnic sotto i ciliegi in riva al lago",
+                "sign": "花見",
+                "title": "L’arte dell’hanami",
+                "text": "In primavera ci si ritrova sotto i ciliegi. Si stende un telo, si apre il bentō e si guarda il vento portare via i petali."
+            },
+            "children": []
+        },
+        {
+            "id": "gallery",
+            "type": "site/city-gallery",
+            "version": 1,
+            "props": {
+                "place": "luoghi",
+                "title": "Dove vedere i ciliegi",
+                "back": {
+                    "do": "previous",
+                    "target": "cities"
+                },
+                "backLabel": "Città precedente",
+                "on": {
+                    "do": "next",
+                    "target": "cities"
+                },
+                "onLabel": "Città successiva"
+            },
+            "children": [
+                {
+                    "id": "cities",
+                    "type": "site/turning-row",
+                    "version": 1,
+                    "props": {},
+                    "children": [
+                        {
+                            "id": "card-tokyo",
+                            "type": "site/city-card",
+                            "version": 1,
+                            "props": {
+                                "name": "Tokyo",
+                                "image": "/storage/media/tokyo.webp",
+                                "open": {
+                                    "do": "open",
+                                    "target": "tokyo"
+                                }
+                            },
+                            "children": []
+                        },
+                        {
+                            "id": "card-kyoto",
+                            "type": "site/city-card",
+                            "version": 1,
+                            "props": {
+                                "name": "Kyoto",
+                                "image": "/storage/media/kyoto.webp",
+                                "open": {
+                                    "do": "open",
+                                    "target": "kyoto"
+                                }
+                            },
+                            "children": []
+                        },
+                        {
+                            "id": "card-nara",
+                            "type": "site/city-card",
+                            "version": 1,
+                            "props": {
+                                "name": "Nara",
+                                "image": "/storage/media/nara.webp",
+                                "open": {
+                                    "do": "open",
+                                    "target": "nara"
+                                }
+                            },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "tea",
+            "type": "site/tea-split",
+            "version": 1,
+            "props": {
+                "place": "rituali",
+                "title": "Il rito del tè",
+                "text": "Una ciotola di matcha e un dolce di stagione, all’ombra dei rami in fiore.",
+                "image": "/storage/media/tea.webp",
+                "imageText": "Ciotola di matcha, frustino di bambù e dolce a forma di fiore di ciliegio"
+            },
+            "children": []
+        },
+        {
+            "id": "close",
+            "type": "site/night-close",
+            "version": 1,
+            "props": {
+                "place": "itinerario",
+                "image": "/storage/media/night.webp",
+                "title": "Da Tokyo a Nara",
+                "label": "Apri l’itinerario",
+                "open": {
+                    "do": "open",
+                    "target": "itinerary"
+                },
+                "brand": "Haru",
+                "brandHref": "/haru#inizio",
+                "upLabel": "Torna su",
+                "upHref": "/haru#inizio"
+            },
+            "children": []
+        },
+        {
+            "id": "windows",
+            "type": "core/section",
+            "version": 1,
+            "props": {
+                "width": "bleed"
+            },
+            "children": [
+                {
+                    "id": "tokyo",
+                    "type": "core/dialog",
+                    "version": 1,
+                    "props": {
+                        "title": "Tokyo",
+                        "look": "bare",
+                        "backdrop": "brand",
+                        "closeLabel": "Chiudi"
+                    },
+                    "children": [
+                        {
+                            "id": "detail-tokyo",
+                            "type": "site/trip-detail",
+                            "version": 1,
+                            "props": {
+                                "image": "/storage/media/tokyo.webp",
+                                "title": "Tokyo",
+                                "stop1": "Parco di Ueno",
+                                "text1": "Al mattino percorri il viale dei ciliegi. Poi scendi verso lo stagno di Shinobazu per vedere i rami riflessi nell’acqua.",
+                                "stop2": "Fiume Meguro",
+                                "text2": "Nel tardo pomeriggio parti da Naka-Meguro e segui il fiume. Dai ponti puoi vedere le due file di ciliegi che si incontrano sopra il canale."
+                            },
+                            "children": [
+                                {
+                                    "id": "route-tokyo",
+                                    "type": "site/arrow-button",
+                                    "version": 1,
+                                    "props": {
+                                        "label": "Apri l’itinerario",
+                                        "press": {
+                                            "do": "close",
+                                            "target": "tokyo",
+                                            "next": [
+                                                {
+                                                    "do": "open",
+                                                    "target": "itinerary"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "children": []
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "kyoto",
+                    "type": "core/dialog",
+                    "version": 1,
+                    "props": {
+                        "title": "Kyoto",
+                        "look": "bare",
+                        "backdrop": "brand",
+                        "closeLabel": "Chiudi"
+                    },
+                    "children": [
+                        {
+                            "id": "detail-kyoto",
+                            "type": "site/trip-detail",
+                            "version": 1,
+                            "props": {
+                                "image": "/storage/media/kyoto.webp",
+                                "title": "Kyoto",
+                                "stop1": "Sentiero del filosofo",
+                                "text1": "Parti dal lato del Ginkaku-ji e cammina verso sud. Segui i petali lungo il canale fino alle stradine che portano al Nanzen-ji.",
+                                "stop2": "Parco Maruyama",
+                                "text2": "Raggiungi il grande ciliegio piangente al centro del parco. Per una pausa, cerca una sala da tè nelle vie di Gion."
+                            },
+                            "children": [
+                                {
+                                    "id": "route-kyoto",
+                                    "type": "site/arrow-button",
+                                    "version": 1,
+                                    "props": {
+                                        "label": "Apri l’itinerario",
+                                        "press": {
+                                            "do": "close",
+                                            "target": "kyoto",
+                                            "next": [
+                                                {
+                                                    "do": "open",
+                                                    "target": "itinerary"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "children": []
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "nara",
+                    "type": "core/dialog",
+                    "version": 1,
+                    "props": {
+                        "title": "Nara",
+                        "look": "bare",
+                        "backdrop": "brand",
+                        "closeLabel": "Chiudi"
+                    },
+                    "children": [
+                        {
+                            "id": "detail-nara",
+                            "type": "site/trip-detail",
+                            "version": 1,
+                            "props": {
+                                "image": "/storage/media/nara.webp",
+                                "title": "Nara",
+                                "stop1": "Parco di Nara",
+                                "text1": "Dalla stazione di Kintetsu Nara sali verso il parco. Fermati nei prati tra i ciliegi e osserva da lontano i cervi.",
+                                "stop2": "Padiglione Ukimido",
+                                "text2": "Concludi il giro sul ponte di legno che porta al padiglione. Guarda le chiome riflesse nello stagno di Sagiike."
+                            },
+                            "children": [
+                                {
+                                    "id": "route-nara",
+                                    "type": "site/arrow-button",
+                                    "version": 1,
+                                    "props": {
+                                        "label": "Apri l’itinerario",
+                                        "press": {
+                                            "do": "close",
+                                            "target": "nara",
+                                            "next": [
+                                                {
+                                                    "do": "open",
+                                                    "target": "itinerary"
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "children": []
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "itinerary",
+                    "type": "core/dialog",
+                    "version": 1,
+                    "props": {
+                        "title": "Cinque giorni in fiore",
+                        "look": "bare",
+                        "backdrop": "brand",
+                        "closeLabel": "Chiudi"
+                    },
+                    "children": [
+                        {
+                            "id": "detail-itinerary",
+                            "type": "site/trip-detail",
+                            "version": 1,
+                            "props": {
+                                "image": "/storage/media/night.webp",
+                                "title": "Cinque giorni in fiore",
+                                "stop1": "Giorni 1 e 2 · Tokyo",
+                                "text1": "Dedica la prima mattina al parco di Ueno. Il giorno dopo passeggia lungo il Meguro fino al tramonto.",
+                                "stop2": "Giorni 3 e 4 · Kyoto",
+                                "text2": "Prendi lo Shinkansen per Kyoto. Visita Gion e il parco Maruyama, poi riserva la mattina successiva al Sentiero del filosofo.",
+                                "stop3": "Giorno 5 · Nara",
+                                "text3": "Da Kyoto raggiungi Nara in treno. Attraversa il parco a piedi e termina il viaggio al padiglione Ukimido sullo stagno di Sagiike."
+                            },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

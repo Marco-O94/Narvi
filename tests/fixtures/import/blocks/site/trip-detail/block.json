@@ -1,0 +1,74 @@
+{
+    "contract": 1,
+    "type": "site/trip-detail",
+    "version": 1,
+    "kind": "markup",
+    "title": "Trip detail",
+    "description": "All that a window shows of a trip: a picture that reaches its edges, a large title and two or three stops. For a core/dialog with the look \"bare\", which has the same title for screen readers.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["image", "title", "stop1", "text1", "stop2", "text2"],
+        "properties": {
+            "image": {
+                "type": "string",
+                "role": "none",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "The picture at the top."
+            },
+            "title": {
+                "type": "string",
+                "role": "none",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "The title, the same as that of the window."
+            },
+            "stop1": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "Name of stop 1."
+            },
+            "text1": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "What to do at stop 1."
+            },
+            "stop2": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "Name of stop 2."
+            },
+            "text2": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "What to do at stop 2."
+            },
+            "stop3": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "Name of stop 3."
+            },
+            "text3": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "What to do at stop 3."
+            }
+        }
+    },
+    "children": ["site/arrow-button"],
+    "markup": "<div class=\"detail\"><img src=\"{{image}}\" alt=\"\" /><div class=\"copy\"><div class=\"title\" aria-hidden=\"true\">{{title}}</div><h3>{{stop1}}</h3><p>{{text1}}</p><h3>{{stop2}}</h3><p>{{text2}}</p><h3>{{stop3}}</h3><p>{{text3}}</p><slot></slot></div></div>",
+    "style": ".detail { color: #191412; font: 500 18px/1.52 var(--font-sans); -webkit-font-smoothing: auto }\nimg { display: block; width: 100%; height: clamp(140px, 26vh, 270px); object-fit: cover; object-position: center 42% }\n.copy { padding: 34px clamp(22px, 4vw, 48px) 40px }\n.title, h3 { margin: 0; font-family: var(--heading-font); font-weight: 400; text-wrap: balance }\n.title { font-size: clamp(40px, 6vw, 64px); line-height: 1; letter-spacing: -.053em }\nh3 { margin: 1em 0 .35em; color: #952415; font-size: 29px; line-height: 1.1; letter-spacing: -.03em }\np { margin: 0; text-wrap: pretty }\nh3:empty, p:empty { display: none }\n"
+}

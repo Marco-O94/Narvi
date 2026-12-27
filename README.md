@@ -86,7 +86,7 @@ steps, backups, server-side rendering and troubleshooting, and [docs/updates.md]
 [AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Seven skills cover the work:
 
 - [narvi-build-page](.ai/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
-- [narvi-import-page](.ai/skills/narvi-import-page/SKILL.md): rebuild a page that exists already, such as an HTML file, and say what is the same and what is not.
+- [narvi-import-page](.ai/skills/narvi-import-page/SKILL.md): rebuild a page that exists already, such as an HTML file, so that it looks the same, and list what is still different.
 - [narvi-fill-catalogue](.ai/skills/narvi-fill-catalogue/SKILL.md): describe the products of the shop module and get them ready for the sales channels.
 - [narvi-run-shop](.ai/skills/narvi-run-shop/SKILL.md): read the orders of the shop module, mark them as sent, and say what is missing before visitors can buy.
 - [narvi-run-bookings](.ai/skills/narvi-run-bookings/SKILL.md): read the bookings of the bookings module, say what is free, and write the texts of what can be booked.
@@ -115,9 +115,9 @@ Not built yet: OAuth for the MCP server, caching public pages in a proxy or CDN.
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.
 - **Primitive blocks** are React components with a schema and fixtures. They come with the code, behind a review. One that an agent sends to a running site is held: it runs for visitors only once the checks passed and an administrator approved its source.
 - **Composite blocks** are JSON compositions of primitives, created at runtime without a build.
-- **Markup blocks** are HTML, SVG and CSS from closed lists, without script. One that came in at runtime waits until an administrator approves it.
-- **The theme** is data too: a few choices from lists and four colours, checked for contrast. Every block follows it.
-- **AI access** goes through an MCP server; write tools support a dry run. A new design is data: a theme, and composite blocks sent with the page that uses them.
+- **Markup blocks** are HTML, SVG and CSS from closed lists, without script: the way to a design of its own, with buttons that act on other blocks and places for them. One that came in at runtime waits until an administrator approves it.
+- **The theme** is data too: a few choices from lists, the colours, also those of the page and its text, and an image that repeats behind it, checked for contrast. Every block follows it, and a page without the header and the footer can have one of its own.
+- **AI access** goes through an MCP server; write tools support a dry run. A new design is data: a theme, and composite and markup blocks sent with the page that uses them.
 - **Updates** come only from archives that the project signed. The panel asks for one, and the command line installs it.
 - **`php artisan narvi:verify`** is the single gate for blocks. A block installed at runtime passes the same checks,
   without the ones that run code.
