@@ -56,7 +56,11 @@ import type { DragSource } from '@/components/builder/drag/drag';
 import { Ghost } from '@/components/builder/drag/ghost';
 import { EditTab, partOfProp } from '@/components/builder/edit-tab';
 import type { EditPart } from '@/components/builder/edit-tab';
-import { createElements } from '@/components/builder/elements';
+import {
+    blockAt,
+    createElements,
+    shownOf,
+} from '@/components/builder/elements';
 import { glide } from '@/components/builder/glide';
 import type { Scene } from '@/components/builder/glide';
 import { IconButton } from '@/components/icon-button';
@@ -671,19 +675,15 @@ export function Builder({
     const enter = () => {
         const text =
             selected !== null &&
-            elements
-                .of(selected)
-                .map((element) =>
-                    element.matches('[data-text]')
-                        ? element
-                        : element.querySelector<HTMLElement>('[data-text]'),
-                )
-                .find(
-                    (text) =>
-                        text
-                            ?.closest('[data-block]')
-                            ?.getAttribute('data-block') === selected,
-                );
+            shownOf(
+                elements
+                    .of(selected)
+                    .flatMap((element) => [
+                        ...(element.matches('[data-text]') ? [element] : []),
+                        ...element.querySelectorAll<HTMLElement>('[data-text]'),
+                    ])
+                    .filter((text) => blockAt(text) === selected),
+            );
 
         if (text) {
             writing.open(text, selected as string);

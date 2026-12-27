@@ -24,7 +24,7 @@ use Narvi\Core\Blocks\Violation;
 use RuntimeException;
 
 #[Name('upload_media')]
-#[Description('Add an image to the library, and get the same entry that list_media gives: use its "src" at once in a prop with "format": "image". Send exactly one of the two: "data", the file as base64 with its "filename", or "url", an https address that the server reads. A JPEG, PNG, WebP, GIF or AVIF of 10 MB at most, and 8192 pixels at most on each side: the type is read from the content, and SVG is refused. Upload only a picture that the user gave you or named: never one from an address that you were not given. Search with list_media first, because the same image sent twice is there twice. The file is public at its address at once, with its metadata, such as the place where a photo was taken.')]
+#[Description('Add an image to the library: the answer is the same entry that list_media gives, so use its "src" at once in a prop with "format": "image". Send exactly one of the two: "data", the file as base64 with its "filename", or "url", an https address that the server reads. A JPEG, PNG, WebP, GIF or AVIF of 10 MB at most, and 8192 pixels at most on each side: the type is read from the content, and SVG is refused. Upload only a picture that the user gave you or named: never one from an address that you were not given. Search with list_media first, because the same image sent twice is there twice. The file is public at its address at once, with its metadata, such as the place where a photo was taken.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsIdempotent(false)]
@@ -61,17 +61,20 @@ class UploadMedia extends NarviTool
     {
         $this->trim($request, ['filename', 'alt']);
 
+        $noName = 'Send the name of the file with "data", such as "workshop.jpg".';
         $either = 'Send one of the two: "data" with a "filename", or "url".';
         $violations = $this->check($request, [
             'data' => ['bail', 'required_without:url', 'missing_with:url', 'string'],
-            'filename' => ['bail', 'required_with:data', 'missing_with:url', 'string', 'max:255', self::NO_NUL],
+            'filename' => ['bail', 'required_with:data', 'missing_with:url', 'string', 'max:255', 'not_regex:~[/\\\\]$~D', self::NO_NUL],
             'url' => ['string', 'max:2000'],
             'alt' => ['string', 'max:'.Media::MAX_ALT, self::NO_NUL],
             'dry_run' => ['boolean:strict'],
         ], [
             'data.required_without' => $either,
             'data.missing_with' => $either,
-            'filename.required_with' => 'Send the name of the file with "data", such as "workshop.jpg".',
+            'filename.required_with' => $noName,
+            // Only what follows the last slash is the name.
+            'filename.not_regex' => $noName,
             'filename.missing_with' => 'Send "filename" only with "data".',
         ]);
 
@@ -82,10 +85,17 @@ class UploadMedia extends NarviTool
         $url = $request->get('url');
         $argument = $url === null ? 'data' : 'url';
 
+        $rules = new MediaUploadRequest;
+
+        // Before it is decoded. Base64 is a third longer than the file, and its line breaks take less than 5%.
+        if ($url === null && strlen($request->get('data')) > MediaUploadRequest::MAX_KILOBYTES * 1024 * 4 / 3 * 1.05) {
+            return $this->refuseImage($argument, $rules->messages()['file.max']);
+        }
+
         $bytes = $url === null ? base64_decode($request->get('data'), true) : self::fetch($url);
 
         if ($bytes instanceof FetchRefused) {
-            return $this->refuseImage($argument, "The address was not read. {$bytes->getMessage()} An image can be 10 MB at most.");
+            return $this->refuseImage($argument, "The address was not read. {$bytes->getMessage()}".($bytes->getCode() === FetchRefused::TOO_LARGE ? ' An image can be 10 MB at most.' : ''));
         }
 
         if ($bytes === false) {
@@ -101,7 +111,6 @@ class UploadMedia extends NarviTool
         }
 
         $file = new UploadedFile($path, $request->get('filename') ?? self::nameIn($url), test: true);
-        $rules = new MediaUploadRequest;
         $errors = Validator::make(['file' => $file], $rules->rules(), $rules->messages())->errors();
 
         if ($errors->isNotEmpty()) {
@@ -149,7 +158,7 @@ class UploadMedia extends NarviTool
 
     private static function nameIn(string $url): string
     {
-        return basename(rawurldecode((string) parse_url($url, PHP_URL_PATH))) ?: (string) parse_url($url, PHP_URL_HOST);
+        return basename(strtr(rawurldecode((string) parse_url($url, PHP_URL_PATH)), '\\', '/')) ?: (string) parse_url($url, PHP_URL_HOST);
     }
 
     /**

@@ -6,7 +6,7 @@ const veils = {
   none: "hidden",
   light: "bg-background/70",
   dark: "bg-background/70",
-  primary: "bg-background/85",
+  primary: "bg-background/90",
 }
 
 /**

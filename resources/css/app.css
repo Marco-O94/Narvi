@@ -219,7 +219,7 @@
 /*
  * What lies between a photo and the text on it, in core/section and core/box. The same in the light and in the dark theme, because the
  * photo is the same: every colour of the text can be read on 70% of --background over a white and over a black photo. The brand colour
- * as text could not, so it is that of the text. "primary" is the band, at 85%.
+ * as text could not, so it is that of the text. "primary" is the band, at 90%.
  */
 @layer utilities {
     .veil-light,

@@ -98,7 +98,7 @@ In the panel, **AI** (`/admin/ai`) shows how to connect an agent to the site and
 
 Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, twenty-two core blocks from [layout blocks](docs/blocks.md#layout-blocks) to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
 [stored pages](docs/pages.md), the public site that shows them, the visual builder of the admin panel,
-the [site settings, header and footer](docs/site.md), a [theme](docs/site.md#theme) for the colours, fonts, corners and spacing of every block,
+the [site settings, header and footer](docs/site.md), a [theme](docs/site.md#theme) for the colours, fonts, corners, spacing and texture of every block,
 a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), each page [as Markdown](docs/site.md#pages-as-markdown) with an `llms.txt`, [redirects](docs/pages.md#redirects) from the old path of a page or written by hand, a [trash](docs/pages.md#the-trash) for deleted pages,
 [error pages](docs/install.md#error-pages) for visitors and for the panel,
 a [history](docs/pages.md#revisions-and-history) of both with restore, and writes that never overwrite a change made in the meantime,

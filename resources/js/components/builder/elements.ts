@@ -36,6 +36,10 @@ export const blockAt = (target: EventTarget | null) =>
         ? target.closest<HTMLElement>('[data-block]')?.dataset.block
         : undefined;
 
+/** The one that is shown: a block can hold a text once more, for a page of another width. The first when none is, as without a layout. */
+export const shownOf = (texts: HTMLElement[]): HTMLElement | undefined =>
+    texts.find((text) => text.getClientRects().length > 0) ?? texts[0];
+
 /** Left and top in a window, or in the stage of the canvas. */
 export type Box = { left: number; top: number; width: number; height: number };
 

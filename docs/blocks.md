@@ -330,12 +330,12 @@ What they cannot do yet:
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `dark`, the default | 70% of black, with white text                                                                                         |
 | `light`             | 70% of white, with dark text                                                                                          |
-| `primary`           | 85% of the band colour of the [theme](site.md#theme), with its text                                                   |
+| `primary`           | 90% of the band colour of the [theme](site.md#theme), with its text                                                   |
 | `none`              | No veil, and the text colour of `background`. Nothing says that a text can be read: put it in a box with a background |
 
 - A veil takes the place of `background`, and changes the colours of everything inside it, as `band` does: cards, buttons and fields too. They are the classes `veil-*` of `resources/css/app.css`. `light` and `dark` are the same in both themes of the
   site, and every text on them has a contrast of 4.5:1 over a white and over a black photo. The brand colour as text would not, so `highlight` is there the colour of the text.
-- With `primary` that also holds for the default band. A band of a middle shade, near the limit that the theme allows, can fall to about 4:1 over a white photo.
+- With `primary` that also holds for the default band. A band of a middle shade, near the limit that the theme allows, can fall to about 3.5:1 for its small muted texts over a white photo.
 - The photo is a decoration: it has no alternative text, screen readers skip it, and it is not in the Markdown of the page. One that says something is a `core/image`.
 - It is loaded as every image: lazily, with its smaller copies, and at once when it is [at the top of the page](media.md#smaller-copies).
 - `minHeight` gives the block a part of the height of the window, and `contentPosition` says where its content stands in it.
@@ -356,7 +356,7 @@ What they cannot do yet:
 
 - What is hidden, in a closed tab, a closed window or a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
 - The builder draws a `core/dialog` open, under its button, so that its blocks are edited like any other. In its preview the button opens the window.
-- The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page.
+- The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page. In the preview of the builder that is the window of the panel, also when the page is as wide as a phone.
 - The menu of a `core/nav` that folds is a `<details>`, as that of the [change of language](#the-change-of-language): it opens without JavaScript, and says whether it is open. Escape closes it, and so does a press on one of its links, which can lead to a part of the same page.
   The links are in the HTML twice, and the width of the page around the block shows one of the two. In the builder choose the phone to see the button.
 - `hover` of a `core/image` makes it a little larger under the pointer. It is a decoration: nothing is said only there, and it is off for visitors who asked for less movement.

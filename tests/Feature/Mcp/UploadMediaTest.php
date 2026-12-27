@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Laravel\Mcp\Server\Transport\StdioTransport;
 use Monolog\Handler\ProcessHandler;
+use Monolog\Handler\TestHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -45,6 +46,10 @@ class UploadMediaTest extends TestCase
         // The copies are made once the answer is sent, as after an upload in the panel.
         $this->assertNotNull($media->share);
         Storage::disk('public')->assertExists($media->share['path']);
+
+        $handler = Log::channel('mcp')->getLogger()->getHandlers()[0];
+        $this->assertInstanceOf(TestHandler::class, $handler);
+        $this->assertSame(['id' => $media->id], $handler->getRecords()[0]->context['target']);
 
         $this->assertSame($media->src(), $answer['media']['src']);
         NarviServer::tool(ListMedia::class)->assertStructuredContentPath('media.0', [...$answer['media'], 'url' => $media->shareUrl()]);
@@ -104,11 +109,13 @@ class UploadMediaTest extends TestCase
             'neither' => [[], '/data', 'Send one of the two'],
             'both' => [['data' => $image, 'url' => 'https://example.com/a.png'], '/data', 'Send one of the two'],
             'no filename' => [['data' => $image], '/filename', 'Send the name of the file'],
+            'a filename that is only a directory' => [['data' => $image, 'filename' => 'photos/'], '/filename', 'Send the name of the file'],
             'not base64' => [['data' => "data:image/png;base64,$image", 'filename' => 'a.png'], '/data', 'not base64'],
             'text with the name of an image' => [['data' => base64_encode('Hello'), 'filename' => 'a.png'], '/data', 'must be a JPEG'],
             'markup in an image' => [['data' => base64_encode(self::image().'<script>'), 'filename' => 'a.png'], '/data', 'HTML or code'],
             'too large' => [['data' => base64_encode(str_pad(self::image(), MediaUploadRequest::MAX_KILOBYTES * 1024 + 1, "\0")), 'filename' => 'a.png'], '/data', '10 MB at most'],
-            'too large at an address' => [['url' => 'https://example.com/large.png'], '/url', '10 MB at most'],
+            'too large to be decoded' => [['data' => str_repeat('!', MediaUploadRequest::MAX_KILOBYTES * 1024 * 3 / 2), 'filename' => 'a.png'], '/data', '10 MB at most'],
+            'too large at an address' => [['url' => 'https://example.com/large.png'], '/url', 'It is larger than what is read. An image can be 10 MB at most.'],
             'a page at an address' => [['url' => 'https://example.com/page'], '/url', 'must be a JPEG'],
             'an address that does not answer' => [['url' => 'https://example.com/gone.png'], '/url', 'error 404'],
             'an address inside the network' => [['url' => 'https://inside.example.com/a.png'], '/url', 'not on the public internet'],

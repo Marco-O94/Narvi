@@ -36,7 +36,7 @@
                     "primary"
                 ],
                 "default": "dark",
-                "description": "A veil between the photo and the content, which also sets the text colour. Only with \"backgroundImage\", where it replaces \"background\". \"dark\" has light text and \"light\" dark text, in both themes of the site, and both can be read on any photo. \"primary\" is the brand surface. \"none\" shows the photo as it is, with the text colour of \"background\": only for a box without text on the photo, or whose text is in a core/box with a background."
+                "description": "A veil between the photo and the content, which also sets the text colour. Only with \"backgroundImage\", where it replaces \"background\". \"dark\" has light text and \"light\" dark text, in both themes of the site, and both can be read on any photo. \"primary\" is the brand surface, which a middle shade makes harder to read. \"none\" shows the photo as it is, with the text colour of \"background\": only for a box without text on the photo, or whose text is in a core/box with a background."
             },
             "minHeight": {
                 "title": "Minimum height",

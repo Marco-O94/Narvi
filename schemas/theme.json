@@ -2,7 +2,7 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "narvi://schemas/theme.json",
     "title": "Narvi site theme",
-    "description": "The look of the public site, always stored complete. Whether its colours can be read is checked apart, by App\\Theme.",
+    "description": "The look of the public site, always complete. The database leaves out a \"texture\" of \"none\". Whether its colours can be read is checked apart, by App\\Theme.",
     "type": "object",
     "additionalProperties": false,
     "required": [

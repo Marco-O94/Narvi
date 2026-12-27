@@ -93,6 +93,10 @@ on one line and without markup, because a site shows them as plain text. The top
 - Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
 - After a save that was refused, Checks counts only what there is to fix, and says each thing once.
 
+### Upgrade notes
+
+- The version before does not know the texture Paper and the nine new fonts. If you go back to it by hand while the theme uses one of them, the site shows the default theme. Before you go back, choose None and a font from before in the theme.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

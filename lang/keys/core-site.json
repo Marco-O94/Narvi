@@ -338,6 +338,7 @@
         "Remove for good a block that was added to the site",
         "List the images uploaded to the site, newest first unless \"sort\" says otherwise",
         "Write the default alternative text of an image of the library",
+        "Add an image to the library",
         "Check the blocks of a page without saving anything",
         "List the pages of the site by path, drafts included",
         "Read one page, by id or by path",

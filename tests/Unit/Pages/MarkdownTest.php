@@ -64,7 +64,7 @@ class MarkdownTest extends TestCase
             ['type' => 'core/dialog', 'props' => ['label' => 'Delivery', 'title' => 'Delivery times'], 'children' => [['type' => 'core/text', 'props' => ['text' => 'Six weeks.'], 'children' => []]]],
         ]]);
 
-        $this->assertSame("# Page\n\n### Delivery times\n\nSix weeks.\n", (new Markdown($registry))->of('Page', [$section]));
+        $this->assertSame("# Page\n\n## Delivery times\n\nSix weeks.\n", (new Markdown($registry))->of('Page', [$section]));
     }
 
     #[DataProvider('texts')]

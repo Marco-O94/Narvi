@@ -5,6 +5,7 @@ import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
 import { useSiteTheme } from '@/components/blocks/site-theme';
 import { ButtonIconContext } from '@/components/ui/button';
+import { DialogThemeContext } from '@/components/ui/dialog';
 import { t } from '@/lib/t';
 import { cn } from '@/lib/utils';
 
@@ -106,18 +107,20 @@ export function BlockStage({
                     )}
                 >
                     <StageBoundary tree={tree}>
-                        <ButtonIconContext value={null}>
-                            {tree.map((node, index) => (
-                                // The expanded tree carries no ids.
-                                // eslint-disable-next-line react/no-array-index-key
-                                <div key={index}>
-                                    <RenderBlock
-                                        node={node}
-                                        components={components}
-                                    />
-                                </div>
-                            ))}
-                        </ButtonIconContext>
+                        <DialogThemeContext value={theme}>
+                            <ButtonIconContext value={null}>
+                                {tree.map((node, index) => (
+                                    // The expanded tree carries no ids.
+                                    // eslint-disable-next-line react/no-array-index-key
+                                    <div key={index}>
+                                        <RenderBlock
+                                            node={node}
+                                            components={components}
+                                        />
+                                    </div>
+                                ))}
+                            </ButtonIconContext>
+                        </DialogThemeContext>
                     </StageBoundary>
                 </div>
             </div>

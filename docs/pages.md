@@ -265,7 +265,7 @@ token), when, and a summary such as `blocks changed` or `published`. The summary
 "Local agent", and `is_local` tells them from a person whose account was deleted. Saving
 without changing anything adds nothing, also when the keys of the blocks come in another order. The last 50 states of each page are kept.
 
-**Restoring** brings back a whole state: path, titles, description, share image, layout, language, group, blocks, and whether the page is public and hidden from search engines. So it can
+**Restoring** brings back a whole state: path, titles, description, share image, layout, appearance, language, group, blocks, and whether the page is public and hidden from search engines. So it can
 publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. An old state that was public goes through the checks of
 [publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken. A state from before the site had languages says nothing of them, so the page keeps its language and its group.
 An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.
@@ -317,7 +317,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Ready-made blocks** (composites) are one block: their texts are written in place, and nothing goes inside them.
   **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
 - **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
-- **Page** in the panel holds the title, the path, the layout, the share image and what search engines get, in groups: the first, **General**, is open. A [module](modules.md#pagetabmodule-component-props-last) can add a part of its own, which it saves apart from the page.
+- **Page** in the panel holds the title, the path, the layout, the colours, the share image and what search engines get, in groups: the first, **General**, is open. A [module](modules.md#pagetabmodule-component-props-last) can add a part of its own, which it saves apart from the page.
 - **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake, such as a section or a column with nothing in it. It follows what is on screen, saved or not. A click goes to the field.
   It says what to do, such as "Write the text of the button", where the tools of the MCP server name the rule. The error of a field that changes goes away at once, and comes back if the new value is wrong too.
 - **Undo** goes back up to 30 changes, one by one or from the list beside it, until you leave the page. **History** lists the saved ones, 20 at a time, each with who made it and a button that restores the state before it. It can show only those of some days, in the time zone of the browser, or of one person, one token or the local agent.

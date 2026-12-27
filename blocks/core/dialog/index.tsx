@@ -60,12 +60,21 @@ export default function DialogBlock({
                 <DialogContent
                     aria-describedby={undefined}
                     closeLabel={closeLabel}
-                    className={own(widths, width)}
+                    onLink={() => setOpen(false)}
+                    className={`flex flex-col ${own(widths, width)}`}
                 >
                     <DialogTitle className={titleStyle}>
                         <BlockText at="title" value={title} />
                     </DialogTitle>
-                    {content}
+                    {/* It scrolls alone, so that the button that closes the window stays. With the focus, for who scrolls with the keys. */}
+                    <div
+                        role="group"
+                        aria-label={title}
+                        tabIndex={0}
+                        className="-mx-6 -mb-6 min-h-0 overflow-y-auto px-6 pt-1 pb-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
+                    >
+                        {content}
+                    </div>
                 </DialogContent>
             </Dialog>
             {/* What a closed window holds stays in the page, for search engines. The builder shows it here, to be edited. */}

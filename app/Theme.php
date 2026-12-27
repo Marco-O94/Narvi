@@ -195,6 +195,14 @@ final class Theme
     }
 
     /**
+     * The theme as the database holds it. The version before the textures refuses a theme that names one, so "none" is left out.
+     */
+    public static function toStore(stdClass $theme): stdClass
+    {
+        return (object) array_filter((array) $theme, fn (mixed $value, string $name): bool => $name !== 'texture' || $value !== self::defaults()->texture, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
      * Report something that is wrong on every page view once an hour: at the rate of the visits it would fill the disk.
      *
      * @param  Closure(): void  $report

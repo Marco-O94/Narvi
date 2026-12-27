@@ -20,13 +20,16 @@ final class PageWarnings
 
     private const array SPANS = ['two' => 2, 'three' => 3];
 
+    /** How many characters a vertical text may have before it is likely too long. */
+    private const int VERTICAL = 20;
+
     /** The blocks that show nothing of their own. */
     private const array HOLDERS = ['core/section', 'core/grid', 'core/columns', 'core/stack', 'core/box', 'core/dialog'];
 
     /** @var list<Violation> */
     private array $warnings = [];
 
-    /** @var array<string, true> */
+    /** @var array<string, bool> whether a link reaches the first box with the anchor */
     private array $anchors = [];
 
     /** @var list<array{string, string}> the address of each link and where it is */
@@ -111,8 +114,9 @@ final class PageWarnings
     /**
      * @param  bool  $isInside  the block is a part of an expanded composite, which has the path
      * @param  bool  $isColumn  the block is a column of what holds it
+     * @param  bool  $inDialog  the block is in a window that is closed until a visitor opens it
      */
-    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false): void
+    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, bool $inDialog = false): void
     {
         // One that is not there, or is of a module that is off, shows nothing.
         if (! isset($this->registry->blocks[$node->type])) {
@@ -120,7 +124,7 @@ final class PageWarnings
         }
 
         if ($this->registry->blocks[$node->type]->tree !== null) {
-            $this->visit($this->registry->expand($node), $path, true);
+            $this->visit($this->registry->expand($node), $path, true, inDialog: $inDialog);
 
             return;
         }
@@ -131,6 +135,7 @@ final class PageWarnings
 
         [$level, $place] = match ($node->type) {
             'core/heading', 'core/styled-text' => [$props->level ?? null, '/props/level'],
+            'core/dialog' => [2, '/props/title'],
             'core/card' => [isset($props->title) ? 3 : null, '/props/title'],
             // By its name, for the blocks of the modules and of the site: a prop "level" is that of the title they write.
             default => [$props->level ?? $this->registry->blocks[$node->type]->props->properties->level->default ?? null, '/props/level'],
@@ -149,7 +154,11 @@ final class PageWarnings
                 $this->warn($at('/props/anchor'), 'anchor', __('Another box of the page has this anchor, and a link goes to the first one.'), $props->anchor);
             }
 
-            $this->anchors[$props->anchor] = true;
+            $this->anchors[$props->anchor] ??= ! $inDialog;
+        }
+
+        if ($node->type === 'core/styled-text' && ($props->direction ?? null) === 'vertical' && mb_strlen($props->text) > self::VERTICAL) {
+            $this->warn($at('/props/direction'), 'direction', __('This text is long for one that runs from top to bottom: it goes on in more lines beside the first, and can make the page wider than the screen. Keep it within :count characters, or let it run from left to right.', ['count' => self::VERTICAL]), $props->direction);
         }
 
         if ($node->type === 'core/tabs' && count($node->children) !== count($props->labels)) {
@@ -181,7 +190,7 @@ final class PageWarnings
                 $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $at("/children/$index"), $isInside);
             }
 
-            $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true));
+            $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true), $inDialog || $node->type === 'core/dialog');
         }
     }
 
@@ -241,7 +250,7 @@ final class PageWarnings
 
         [, $target, $anchor] = $parts;
 
-        if (isset($this->anchors[$anchor]) && ($page === null || $target === $page)) {
+        if (($this->anchors[$anchor] ?? false) && ($page === null || $target === $page)) {
             return;
         }
 
@@ -256,12 +265,12 @@ final class PageWarnings
             $other = new self($this->registry);
             array_map(fn (stdClass $block) => $other->visit($block, ''), $blocks);
 
-            if (isset($other->anchors[$anchor])) {
+            if ($other->anchors[$anchor] ?? false) {
                 return;
             }
         }
 
-        $this->warn($path, 'anchor', __('No block of the page ":page" has the anchor ":anchor", so the link opens the page at its top. Put what it leads to in a core/box with "anchor": ":anchor".', ['page' => $target, 'anchor' => $anchor]), $link);
+        $this->warn($path, 'anchor', __('No block of the page ":page" has the anchor ":anchor", so the link opens the page at its top. Put what it leads to in a core/box with "anchor": ":anchor", and not inside a core/dialog, which no link opens.', ['page' => $target, 'anchor' => $anchor]), $link);
     }
 
     private function warn(string $path, string $rule, string $message, mixed $found): void

@@ -192,7 +192,7 @@ final readonly class PublicFetch
 
     private static function tooLarge(): FetchRefused
     {
-        return new FetchRefused(__('It is larger than what is read.'));
+        return new FetchRefused(__('It is larger than what is read.'), FetchRefused::TOO_LARGE);
     }
 
     private static function tooSlow(): FetchRefused

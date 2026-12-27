@@ -559,7 +559,11 @@ final readonly class Site
             Setting::query()->insertOrIgnore(['key' => 'site.revision', 'value' => '0']);
             RevisionConflict::check('site', $this->revision, Setting::query()->lockForUpdate()->findOrFail('site.revision')->value);
 
-            $state = array_diff_key(get_object_vars($this), ['revision' => null]);
+            $state = [...array_diff_key(get_object_vars($this), ['revision' => null]), 'theme' => Theme::toStore($this->theme)];
+
+            if (isset($values['theme'])) {
+                $values['theme'] = Theme::toStore($values['theme']);
+            }
 
             foreach ($values as $name => $value) {
                 // The column takes no null, and an empty description means none.
