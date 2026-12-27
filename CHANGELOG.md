@@ -114,6 +114,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- When a night is taken, a new booking in the panel proposes near days and not near times, and the page where visitors book speaks of a day or a time.
 - The lowest price in the list of the booking offers, and the price before in the list of the prices to confirm, have the decimal sign of the language of the panel.
 - The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
 - Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.

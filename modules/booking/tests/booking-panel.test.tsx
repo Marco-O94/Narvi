@@ -321,6 +321,34 @@ test('a booking by hand takes a start of the answer', async () => {
     );
 });
 
+test('a night that is taken proposes days, and a time proposes times', async () => {
+    const near = [{ date: '2027-06-18', time: '15:00' }];
+    const taken = start('15:00', { refusal: 'full', says: 'It is taken.' });
+    const ask = (unit: 'night' | 'slot') => (
+        <NewBooking
+            key={unit}
+            offers={[{ ...dinner, unit }]}
+            preset={{
+                offer: null,
+                resource: null,
+                date: '2027-06-19',
+                time: null,
+            }}
+            languages={['en']}
+            canAskToPay
+            needsTimeZone={false}
+            formKey="key"
+        />
+    );
+    answers({ starts: [taken], near });
+    await show(ask('night'));
+    expect(container.textContent).toContain('Free on days near it:');
+
+    answers({ starts: [taken], near });
+    await show(ask('slot'));
+    expect(container.textContent).toContain('Free near it:');
+});
+
 test('children are counted apart from the adults, and sent by their kind', async () => {
     answers({ starts: [start('19:00')] });
     await show(
