@@ -2,6 +2,7 @@ import { Moon, Sun } from 'lucide-react';
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { SiteTokens } from '@/components/blocks/site-theme';
+import { wordOf } from '@/components/blocks/schema';
 import { ImageInput } from '@/components/blocks/image-input';
 import { FieldRow } from '@/components/field-row';
 import { Button } from '@/components/ui/button';
@@ -47,6 +48,35 @@ export const ownColours = [
         hint: msg('Leave it empty for that of “Backgrounds and texts”.'),
         token: '--foreground',
     },
+] as const;
+
+export const colours = [
+    {
+        name: 'primary',
+        label: msg('Main colour'),
+        hint: msg('Buttons and links.'),
+    },
+    {
+        name: 'band',
+        label: msg('Band colour'),
+        hint: msg(
+            'Background of highlighted sections and cards. Choose a dark or very light colour, or text cannot be read.',
+        ),
+    },
+] as const;
+
+/** The names of the lists in App\Theme::options(). */
+export const choices = [
+    {
+        name: 'neutral',
+        options: 'neutral',
+        label: msg('Backgrounds and texts'),
+    },
+    { name: 'font_heading', options: 'font', label: msg('Font of titles') },
+    { name: 'font_body', options: 'font', label: msg('Font of texts') },
+    { name: 'radius', options: 'radius', label: msg('Corners') },
+    { name: 'density', options: 'density', label: msg('Space') },
+    { name: 'texture', options: 'texture', label: msg('Texture') },
 ] as const;
 
 const none: Own = { light: null, dark: null };
@@ -164,7 +194,7 @@ export type PageTheme = Partial<
 > &
     Record<string, unknown>;
 
-/** What a page with a design of its own has in place of the theme of the site. An agent can have set more of it, which stays. */
+/** What a page with a design of its own has in place of the theme of the site. An agent can have set more of it: that is listed, to be taken away. */
 export function PageThemeFields({
     value,
     tokens,
@@ -177,15 +207,21 @@ export function PageThemeFields({
     errors: Record<string, string>;
     onChange: (value: PageTheme | null) => void;
 }) {
-    const change = (name: string, own: Own) => {
+    const change = (name: string, own?: Own) => {
         const { [name]: _, ...rest } = value ?? {};
         const next =
-            own.light === null && own.dark === null
+            !own || (own.light === null && own.dark === null)
                 ? rest
                 : { ...rest, [name]: own };
 
         onChange(Object.keys(next).length > 0 ? next : null);
     };
+    // A button that goes away would take the focus with it.
+    const focusFirst = () =>
+        document.getElementById(`theme-${ownColours[0].name}-light`)?.focus();
+    const others = [...colours, ...choices].filter(
+        ({ name }) => value?.[name] !== undefined,
+    );
 
     return (
         <>
@@ -209,11 +245,55 @@ export function PageThemeFields({
                 errors={errors}
                 onChange={(own) => change('texture_image', own)}
             />
+            {others.length > 0 && (
+                <div className="min-w-0">
+                    <h3 className="text-sm/5 font-medium">
+                        {t('Also of this page alone')}
+                    </h3>
+                    <p className="mt-1 text-xs/5 text-pretty text-muted-foreground">
+                        {t(
+                            'An agent set these for the design. Take one away and the page has that of the site.',
+                        )}
+                    </p>
+                    <ul className="mt-2 divide-y">
+                        {others.map(({ name, label }) => (
+                            <li
+                                key={name}
+                                className="flex items-center gap-3 py-1.5 text-sm/5"
+                            >
+                                <div className="min-w-0 flex-1 wrap-anywhere">
+                                    {t(label)}
+                                    <span className="block text-xs/5 text-muted-foreground">
+                                        {written(value![name])}
+                                    </span>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label={t('Take away: :name', {
+                                        name: t(label),
+                                    })}
+                                    onClick={() => {
+                                        change(name);
+                                        focusFirst();
+                                    }}
+                                >
+                                    {t('Take away')}
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
             {value && (
                 <Button
                     type="button"
                     variant="outline"
-                    onClick={() => onChange(null)}
+                    onClick={() => {
+                        onChange(null);
+                        focusFirst();
+                    }}
                 >
                     {t('Use the theme of the site')}
                 </Button>
@@ -221,6 +301,17 @@ export function PageThemeFields({
         </>
     );
 }
+
+/** A choice of a theme as it is stored: a colour for each mode, or a name such as "source-serif-4". */
+const written = (choice: unknown) => {
+    if (typeof choice !== 'object') {
+        return wordOf(choice, [choice]);
+    }
+
+    const { light, dark } = choice as Own;
+
+    return [...new Set([light, dark])].join(' / ');
+};
 
 export const colourOf = (
     tokens: SiteTokens | undefined,

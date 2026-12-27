@@ -193,7 +193,7 @@ const targets = /^_(blank|self|parent|top)$/;
 /** Handlers of the interface components that receive a value and not an event. */
 const valueHandlers = /^on(Open|Value|Checked|Pressed)Change$/;
 const eventMembers =
-    /^(preventDefault|stopPropagation|key|shiftKey|ctrlKey|altKey|metaKey|(currentTarget|target)\.(value|checked|open))$/;
+    /^(preventDefault|stopPropagation|key|shiftKey|ctrlKey|altKey|metaKey|client[XY]|pointerType|(currentTarget|target)\.(value|checked|open))$/;
 
 /** The components of the interface that run actions by themselves. A test compares them with their files. */
 export const targetComponents = ['carousel', 'details-menu', 'tabs'];
@@ -751,7 +751,7 @@ export function checkSource(source, block) {
                     at,
                     value,
                     eventMembers,
-                    'A handler is a function written in this file that takes from the event only preventDefault, stopPropagation, the key, or the value, checked and open of its target: onChange={(event) => setText(event.currentTarget.value)}.',
+                    'A handler is a function written in this file that takes from the event only preventDefault, stopPropagation, the key, clientX, clientY and pointerType, or the value, checked and open of its target: onChange={(event) => setText(event.currentTarget.value)}.',
                 );
             } else if (
                 addresses.test(name) &&
@@ -950,6 +950,16 @@ export function checkSource(source, block) {
                 'member',
                 'Call own directly, on a constant object written in this file: own(sizes, size).',
             );
+        } else if (
+            ts.isImportSpecifier(source) &&
+            (source.propertyName ?? source.name).text === 'useTarget' &&
+            !isTargetCall(node.parent, node)
+        ) {
+            refuse(
+                node.parent,
+                'action',
+                'useTarget takes one function, which gets what a press asks for as a word, one of "actions" in block.json, and then the number of "show": useTarget((what) => setFirst(what === \'next\' ? first + 1 : first - 1)). What opens also says so: useTarget((what) => setOpen(what === \'open\'), { isOpen: open }).',
+            );
         }
     }
 
@@ -1134,6 +1144,24 @@ export function checkSource(source, block) {
             (ts.isIdentifier(node) &&
                 node.text === 'undefined' &&
                 !declaration(node))
+        );
+    }
+
+    /** Anything else would fail in the browser at the first press, and no check before it would say so. */
+    function isTargetCall(call, name) {
+        return (
+            ts.isCallExpression(call) &&
+            call.expression === name &&
+            [1, 2].includes(call.arguments.length) &&
+            values(call.arguments[0]).every(ts.isFunctionLike) &&
+            (call.arguments.length === 1 ||
+                values(call.arguments[1]).every(
+                    (state) =>
+                        isClosed(state) &&
+                        state.properties.every(({ name }) =>
+                            /^(isOpen|controls)$/.test(nameOf(name)),
+                        ),
+                ))
         );
     }
 

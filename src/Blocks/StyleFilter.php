@@ -35,7 +35,9 @@ final class StyleFilter
     /** What is left out on purpose, and why. For any other nobody asked yet. */
     private const array REFUSED = [
         '~^(?:direction|unicode-bidi)$~' => 'The direction of the text is that of the page, and this one would also turn the blocks in a slot. Align with "text-align" and "justify-content".',
-        '~^(?:view-transition-|anchor-|position-|timeline-|scroll-timeline|view-timeline)~' => 'It gives or takes a name that holds in the whole page, where another block can have the same.',
+        '~^(?:timeline-|scroll-timeline|view-timeline)~' => 'It gives a name that holds in the whole page, where another block can have the same. Without a name: "animation-timeline: scroll(root)" follows the page, and "view()" the element itself.',
+        '~^(?:anchor-|position-)~' => 'It gives or takes a name that holds in the whole page, where another block can have the same. Place the element with "position: absolute" in one with "position: relative".',
+        '~^view-transition-~' => 'It gives a name that holds in the whole page, where another block can have the same.',
         '~^zoom$~' => 'It would also enlarge the blocks in a slot. Use "scale", or other sizes.',
         '~^field-sizing$~' => 'A markup block has no fields.',
         '~^(?:behavior|-moz-binding)$~' => 'It runs code.',
@@ -200,7 +202,8 @@ final class StyleFilter
      */
     public static function isWordless(string $text): bool
     {
-        return preg_match('~[{}]|[^\s\p{Z}\p{Nd}\p{P}\p{Sm}\p{Sc}]~u', $text) === 0;
+        // Of the other symbols not the letters in a circle or a square, which could write a word.
+        return preg_match('~[{}]|[^\s\p{Z}\p{Nd}\p{No}\p{P}\p{Sm}\p{Sc}\p{So}\x{FE0E}\x{FE0F}]|[\x{249C}-\x{24E9}\x{3200}-\x{33FF}\x{1F100}-\x{1F2FF}]~u', $text) === 0;
     }
 
     /**
@@ -518,8 +521,13 @@ final class StyleFilter
             self::refuse('The position is "static", "relative", "absolute" or "sticky": a block does not leave its place.', trim($css));
         }
 
-        if ($name === 'touch-action' && preg_match('~^(?:auto|manipulation|(?:(?:pan-[a-z]+|pinch-zoom)\s*)+)$~Di', trim($css)) !== 1) {
-            self::refuse('Here "touch-action" lets a finger move the page in one direction at least, such as "pan-y pinch-zoom", or nobody could get past the block.', trim($css));
+        if ($name === 'touch-action' && preg_match('~^(?:auto|manipulation|(?=.*\bpan-y\b|.*\bpan-up\b.*\bpan-down\b|.*\bpan-down\b.*\bpan-up\b)[a-z\s-]+)$~Di', trim($css)) !== 1) {
+            self::refuse('Here "touch-action" lets a finger move the page up and down, such as "pan-y pinch-zoom", or nobody could get past the block.', trim($css));
+        }
+
+        // Of the short form the second value is the one from top to bottom, or the only one.
+        if (str_starts_with($name, 'overscroll-behavior') && $name !== 'overscroll-behavior-x' && preg_match('~^(?:[a-z]+\s+)?auto$~Di', trim($css)) !== 1) {
+            self::refuse('Here the page goes on when a part with a scroll bar of its own is at its end, or the wheel could not get past the block. For a row use "overscroll-behavior-x".', trim($css));
         }
 
         return $css;
@@ -722,7 +730,7 @@ final class StyleFilter
             }
 
             if ($token === null || in_array($text, ['{', '}', ';'], true)) {
-                self::refuse('The brackets of the style do not match here, or a rule is inside another one.', $text ?? self::text(array_slice($tokens, 0, 12)));
+                self::refuse('The brackets of the style do not match here, or a rule is inside another one. Write each rule on its own: ".a:hover { ... }", and not "&:hover { ... }" inside ".a { ... }".', trim(trim(self::text(array_slice($tokens, 0, 12))).' '.$text));
             }
 
             if ($kind === 'function' || $text === '(' || $text === '[') {

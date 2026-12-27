@@ -104,6 +104,8 @@ export function useSave({
                 ? { [part.name]: doc.blocks, revision }
                 : {
                       ...doc,
+                      // Next to the header of the site there is no other look. Here it stays, for who goes back to the blank page.
+                      theme: doc.layout === 'blank' ? doc.theme : null,
                       // The one that is there may have moved since.
                       translation_of:
                           doc.translation_of ===

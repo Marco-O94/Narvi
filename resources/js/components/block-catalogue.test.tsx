@@ -120,6 +120,7 @@ const heading = {
     children: ['*'],
     data: null,
     tree: null,
+    slots: [],
     written: null,
     fallback: null,
     code: null,

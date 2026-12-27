@@ -43,6 +43,9 @@ final class PageWarnings
     /** @var list<array{string, string}> the address of each image and where it is */
     private array $images = [];
 
+    /** @var list<array{string, string}> the address of each image of another site that a markup block should show, and where it is */
+    private array $outside = [];
+
     /** @var list<string> where an alternative text is empty */
     private array $emptyAlts = [];
 
@@ -79,11 +82,20 @@ final class PageWarnings
             $found->visit($block, "/$index");
         }
 
+        // A window that a block opens, or a part that it names, is there once the block is approved: held() says that it waits.
+        $all = new self($registry->revealed());
+
+        foreach ($blocks as $index => $block) {
+            $all->visit($block, "/$index");
+        }
+
+        $found->anchors += $all->anchors;
+
         foreach ($found->links as [$link, $path]) {
             $found->follow($link, $path, $page);
         }
 
-        $opened = array_map(fn (array $action): string => $action[0]->target, array_filter($found->actions, fn (array $action): bool => in_array($action[0]->do, ['open', 'toggle'], true)));
+        $opened = array_map(fn (array $action): string => $action[0]->target, array_filter([...$found->actions, ...$all->actions], fn (array $action): bool => in_array($action[0]->do, ['open', 'toggle'], true)));
 
         foreach ($found->windows as [$id, $path]) {
             if ($id === null || ! in_array($id, $opened, true)) {
@@ -116,6 +128,10 @@ final class PageWarnings
             if (in_array($src, $missing, true)) {
                 $found->warn($path, 'image', __('The media library has no image with this address, so visitors see an empty frame. Choose one of the library, or upload it there again.'), $src);
             }
+        }
+
+        foreach ($all->outside as [$src, $path]) {
+            $found->warn($path, 'image', __('A markup block shows only images of this site, so visitors do not see this one. Add it to the media library, and use the address that it gets.'), $src);
         }
 
         return $found->warnings;
@@ -175,7 +191,7 @@ final class PageWarnings
             default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see nothing in its place, nor the blocks inside it.', $type),
         };
 
-        return $block->isSent() ? $why.' '.__('It has no "fallback": send it again with one in block.json, a tree of other blocks that says the same, so that visitors and search engines find that in its place.') : $why;
+        return $block->isSent() ? $why.' '.__('It has no "fallback", which is right for a decoration. When it says something, send it again with one in block.json, a tree of other blocks that says the same, so that visitors and search engines find that in its place.') : $why;
     }
 
     /**
@@ -330,7 +346,12 @@ final class PageWarnings
             }, []);
         }
 
+        $before = count($this->images);
         $this->readTexts($props, $this->registry->blocks[$node->type]->props, $at('/props'), $isInside);
+
+        if ($block->drawing !== null) {
+            array_push($this->outside, ...array_filter(array_slice($this->images, $before), fn (array $image): bool => ! str_starts_with($image[0], '/')));
+        }
 
         foreach ($node->children as $index => $child) {
             if ($node->type === 'core/grid') {
@@ -430,7 +451,7 @@ final class PageWarnings
                 return;
             }
 
-            $other = new self($this->registry);
+            $other = new self($this->registry->revealed());
             array_map(fn (stdClass $block) => $other->visit($block, ''), $blocks);
 
             if ($other->anchors[$anchor] ?? false) {

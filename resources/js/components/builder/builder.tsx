@@ -651,8 +651,15 @@ export function Builder({
                 }
 
                 const { id } = source;
-                const { blocks } = latest.current;
-                const moved = moveTo(blocks, id, spot, catalogue, root);
+                const { blocks, layout } = latest.current;
+                const moved = moveTo(
+                    blocks,
+                    id,
+                    spot,
+                    catalogue,
+                    root,
+                    layout === 'blank',
+                );
                 change(
                     t('Move :title', { title: type?.title ?? source.type }),
                     (doc) => ({ ...doc, blocks: moved }),

@@ -64,6 +64,19 @@ class MediaVariantsTest extends TestCase
         $this->assertSame('/storage/media/large-1000.webp', $shown[$png->src()]['variants'][2]['src']);
     }
 
+    public function test_the_copy_as_wide_as_the_image_loses_less(): void
+    {
+        $image = imagecreatetruecolor(1000, 100);
+        array_map(fn (int $x): bool => imageline($image, $x, 0, 999 - $x, 99, $x * 7919 % 0xFFFFFF), range(0, 999));
+        ob_start();
+        imagepng($image);
+        $media = $this->upload((string) ob_get_clean());
+        ob_start();
+        imagewebp($image, quality: 80);
+
+        $this->assertGreaterThan(1.2 * strlen((string) ob_get_clean()), collect($media->variants ?? [])->firstWhere('width', 1000)['bytes'] ?? 0);
+    }
+
     public function test_the_command_adds_the_largest_copy_to_an_image_from_before_it(): void
     {
         $media = $this->upload(self::image(3000, 100));

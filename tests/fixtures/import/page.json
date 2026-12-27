@@ -1,6 +1,7 @@
 {
     "path": "/haru",
     "title": "Giappone in fiore",
+    "seo_title": "Giappone in fiore · Haru",
     "description": "Un viaggio illustrato tra i ciliegi di Tokyo, Kyoto e Nara. I luoghi dell’hanami, il rito del tè e un itinerario di cinque giorni.",
     "layout": "blank",
     "appearance": "light",
@@ -34,10 +35,11 @@
             "type": "site/blossom-hero",
             "version": 1,
             "props": {
-                "place": "inizio",
+                "anchor": "inizio",
                 "brand": "Haru",
                 "brandHref": "/haru#inizio",
                 "linksName": "Sezioni",
+                "menuName": "Menu",
                 "link1": "Hanami",
                 "href1": "/haru#hanami",
                 "link2": "Luoghi",
@@ -74,37 +76,6 @@
                         "playLabel": "Avvia animazioni"
                     },
                     "children": []
-                },
-                {
-                    "id": "menu",
-                    "slot": "menu",
-                    "type": "core/nav",
-                    "version": 1,
-                    "props": {
-                        "label": "Menu",
-                        "links": [
-                            {
-                                "label": "Hanami",
-                                "href": "/haru#hanami"
-                            },
-                            {
-                                "label": "Luoghi",
-                                "href": "/haru#luoghi"
-                            },
-                            {
-                                "label": "Rituali",
-                                "href": "/haru#rituali"
-                            },
-                            {
-                                "label": "Itinerario",
-                                "href": "/haru#itinerario"
-                            }
-                        ],
-                        "fold": "phone",
-                        "menuLook": "icon",
-                        "menuLabel": "Menu"
-                    },
-                    "children": []
                 }
             ]
         },
@@ -113,7 +84,7 @@
             "type": "site/hanami-split",
             "version": 1,
             "props": {
-                "place": "hanami",
+                "anchor": "hanami",
                 "image": "/storage/media/hanami.webp",
                 "imageText": "Una coppia fa un picnic sotto i ciliegi in riva al lago",
                 "sign": "花見",
@@ -127,7 +98,7 @@
             "type": "site/city-gallery",
             "version": 1,
             "props": {
-                "place": "luoghi",
+                "anchor": "luoghi",
                 "title": "Dove vedere i ciliegi",
                 "back": {
                     "do": "previous",
@@ -198,7 +169,7 @@
             "type": "site/tea-split",
             "version": 1,
             "props": {
-                "place": "rituali",
+                "anchor": "rituali",
                 "title": "Il rito del tè",
                 "text": "Una ciotola di matcha e un dolce di stagione, all’ombra dei rami in fiore.",
                 "image": "/storage/media/tea.webp",
@@ -211,7 +182,7 @@
             "type": "site/night-close",
             "version": 1,
             "props": {
-                "place": "itinerario",
+                "anchor": "itinerario",
                 "image": "/storage/media/night.webp",
                 "title": "Da Tokyo a Nara",
                 "label": "Apri l’itinerario",

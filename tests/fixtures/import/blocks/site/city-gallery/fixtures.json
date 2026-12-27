@@ -2,7 +2,7 @@
     {
         "name": "default",
         "props": {
-            "place": "luoghi",
+            "anchor": "luoghi",
             "title": "Dove vedere i ciliegi",
             "back": {
                 "do": "previous",

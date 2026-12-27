@@ -8,7 +8,8 @@ import { useOpener, useTarget } from '@/blocks/actions';
  * can open it too, where the page shows it, and the focus goes to its own button. That button may get the focus again and leave it open.
  */
 export function DetailsMenu(props: ComponentProps<'details'>) {
-    const id = useId();
+    const own = useId();
+    const { id = own } = props;
     const menu = useRef<HTMLDetailsElement>(null);
     const [isOpen, setOpen] = useState(false);
     const takeOpener = useOpener();

@@ -520,3 +520,23 @@ test('the place of a change in the props is known only when it is one', () => {
         expect(changedPath(props, { ...props, items })).toBeUndefined();
     }
 });
+
+test('on a blank page a drawing that goes to the page keeps its edges', () => {
+    const types = [...catalogue, type('drawing', { kind: 'markup' })];
+    const bleed = block(
+        's',
+        'section',
+        [block('a', 'drawing'), block('b', 'drawing')],
+        { width: 'bleed' },
+    );
+    const spot = { parentId: undefined, index: 1 };
+
+    expect(moveTo([bleed], 'b', spot, types, 'page', true)[1]).toMatchObject({
+        props: { width: 'bleed' },
+        children: [{ id: 'b' }],
+    });
+    expect(moveTo([bleed], 'b', spot, types)[1].props).toEqual({});
+    expect(
+        movesOf([bleed], 'b', types, 'page', true).out!.at(-1)!.props,
+    ).toEqual({ width: 'bleed' });
+});

@@ -8,15 +8,20 @@ use App\Mcp\Tools\PublishPage;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SubmitBlock;
 use App\Mcp\Tools\UploadMedia;
+use App\MediaUses;
 use App\Models\BlockReview;
 use App\Models\Media;
 use App\Models\Page;
+use App\Models\User;
+use App\PageWarnings;
 use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Verifier;
+use Narvi\Core\Pages\PageValidator;
 use stdClass;
 use Tests\InstallsBlocks;
 use Tests\TestCase;
@@ -42,6 +47,77 @@ class ImportPageTest extends TestCase
 
     public function test_an_agent_saves_it_and_visitors_get_it_after_the_approvals(): void
     {
+        $saved = $this->send();
+        $this->assertSame('blank', $saved->layout);
+        $this->assertSame('#fcf1e2', $saved->theme->background->light);
+        // The parts of the design go from edge to edge.
+        $this->assertSame('bleed', $saved->blocks[0]->props->width);
+        $this->assertCount(5, $saved->blocks[0]->children);
+
+        NarviServer::tool(PublishPage::class, ['id' => $saved->id, 'revision' => $saved->revision, 'published' => true])->assertOk();
+        $this->assertSame(['waiting' => 10], BlockReview::query()->pluck('state')->countBy()->all());
+
+        $this->approve();
+        $this->withoutVite()->get('/haru')->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('blocks.0.children.0.type', 'site/blossom-hero')
+            ->where('blocks.0.children.2.props.title', 'Dove vedere i ciliegi')
+            ->where('blocks.1.children.0.children.0.children.0.props.press.next.0.target', 'itinerary'));
+    }
+
+    public function test_an_agent_is_not_told_that_nothing_opens_its_windows_while_the_buttons_wait(): void
+    {
+        $page = $this->send();
+        $registry = $this->app->make(BlockRegistry::class);
+        $rules = fn (array $blocks, BlockRegistry $registry): array => array_values(array_unique(array_column(PageWarnings::for($blocks, $registry, '/haru'), 'rule')));
+
+        $this->assertSame(['approval'], $rules($page->blocks, $registry));
+
+        // Without the block that opens it a window has none, and an image of another site is not shown.
+        [$sections, $windows] = $page->blocks;
+        [$hero, $hanami, , $tea, $close] = $sections->children;
+        $close->props->image = 'https://example.com/night.webp';
+        $sections->children = [$hero, $hanami, $tea, $close];
+        $this->assertSame(['action', 'approval', 'image'], $rules([$sections, $windows], $registry));
+    }
+
+    public function test_an_administrator_looks_at_each_block_as_it_will_be_on_the_page(): void
+    {
+        $this->send();
+        $this->actingAs(User::factory()->admin()->create());
+        $example = fn (string $name): TestResponse => $this->withoutVite()->get(route('admin.blocks.example', ['site', $name]))->assertOk();
+
+        // What its button opens is on the page and not in the example.
+        $example('arrow-button')->assertViewHas('theme', fn (string $css): bool => str_contains($css, '#fcf1e2'))
+            ->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.props.width', 'bleed')->where('blocks.0.children.0.type', 'site/arrow-button'));
+        $example('city-card')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.children.0.props.name', 'Tokyo'));
+
+        $this->get(route('admin.blocks.show', ['site', 'blossom-hero']))->assertInertia(fn (Assert $inertia) => $inertia->where('block.slots', ['motion', 'air']));
+        $this->get(route('admin.blocks.show', ['site', 'turning-row']))->assertInertia(fn (Assert $inertia) => $inertia->where('block.code.theme', fn (string $css): bool => str_contains($css, '#fcf1e2')));
+    }
+
+    public function test_what_it_has_of_its_own_stays_with_it(): void
+    {
+        $page = $this->send();
+        Site::current()->save(['languages' => (object) ['en' => (object) []]]);
+        $paper = Media::findBySrc($page->theme->texture_image->light);
+        $this->assertNotNull($paper);
+        $this->assertNotContains($paper->id, $this->app->make(MediaUses::class)->unused());
+        $this->assertNotSame([], $this->app->make(MediaUses::class)->of($paper));
+
+        $copy = $page->translation('en');
+        $this->assertEquals($page->theme, $copy->theme);
+        $this->assertSame('air', $copy->blocks[0]->children[0]->children[0]->slot);
+
+        // Its colours are checked again before visitors get it.
+        $page->theme = (object) [...(array) $page->theme, 'text' => (object) ['light' => '#fcf1e2', 'dark' => null]];
+        $this->assertContains('theme', array_column($page->publicationViolations($this->app->make(PageValidator::class)), 'file'));
+    }
+
+    /**
+     * The whole page as the skill sends it.
+     */
+    private function send(): Page
+    {
         Storage::fake('public');
         Site::current()->save(['agents_send_markup' => true, 'agents_send_code' => true]);
         $written = (string) file_get_contents(self::path('page.json'));
@@ -63,23 +139,17 @@ class ImportPageTest extends TestCase
         $page['composites'] = array_values(array_map(fn (array $block): stdClass => (object) $block, array_filter($blocks, fn (array $block): bool => ! isset($block['code']))));
 
         NarviServer::tool(SavePage::class, $page)->assertOk()->assertStructuredContentPaths(['violations' => [], 'publishable' => true]);
-        $saved = Page::query()->sole();
-        $this->assertSame('blank', $saved->layout);
-        $this->assertSame('#fcf1e2', $saved->theme->background->light);
-        // The parts of the design go from edge to edge.
-        $this->assertSame('bleed', $saved->blocks[0]->props->width);
-        $this->assertCount(5, $saved->blocks[0]->children);
 
-        NarviServer::tool(PublishPage::class, ['id' => $saved->id, 'revision' => $saved->revision, 'published' => true])->assertOk();
-        $this->assertSame(['waiting' => 10], BlockReview::query()->pluck('state')->countBy()->all());
+        return Page::query()->sole();
+    }
 
-        // As after an administrator approved each of them.
-        $built = array_map(fn (): string => '/storage/blocks/built.js', $blocks);
+    /**
+     * As after an administrator approved each of them.
+     */
+    private function approve(): void
+    {
+        $built = array_map(fn (): string => '/storage/blocks/built.js', self::blocks());
         $this->app->instance(BlockRegistry::class, $this->app->make(BlockRegistry::class)->reviewed(fn (): string => 'approved', $built));
-        $this->withoutVite()->get('/haru')->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
-            ->where('blocks.0.children.0.type', 'site/blossom-hero')
-            ->where('blocks.0.children.2.props.title', 'Dove vedere i ciliegi')
-            ->where('blocks.1.children.0.children.0.children.0.props.press.next.0.target', 'itinerary'));
     }
 
     /**

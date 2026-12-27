@@ -35,6 +35,17 @@ final readonly class PageValidator
     }
 
     /**
+     * The same for the example of one block, whose actions are for blocks that only a page has.
+     *
+     * @param  mixed  $blocks  as in check()
+     * @return list<Violation> as in check()
+     */
+    public function checkExample(mixed $blocks): array
+    {
+        return $this->violations($blocks);
+    }
+
+    /**
      * Check what the database and the editor need to open the blocks of a draft again: their shape, their ids and the limits
      * on size. What is missing or wrong in their props is for check(), before visitors see them.
      *

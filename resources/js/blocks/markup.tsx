@@ -14,6 +14,7 @@ import { ActionButton } from '@/blocks/actions';
 import type { Action } from '@/blocks/actions';
 import { useMovement } from '@/blocks/movement';
 import type { BlockNode } from '@/blocks/render';
+import { DetailsMenu } from '@/components/ui/details-menu';
 import { BlockImage, BlockImagesContext } from '@/lib/block-image';
 import type { BlockImages } from '@/lib/block-image';
 import { BlockText } from '@/lib/block-text';
@@ -105,6 +106,10 @@ const withIds = (text: string, id: string) =>
 /** The address of an image of the media library, and of no other: a style and a drawing load it by themselves, without what BlockImage does. */
 const inLibrary = (value: unknown): value is string =>
     typeof value === 'string' && /^\/storage\/media\/[\w.-]+$/.test(value);
+
+/** An address of this site. Who saves the page can change it without an approval, and no visitor may then ask another site. */
+const isHere = (value: unknown): value is string =>
+    typeof value === 'string' && /^\/(?![/\\])/.test(value);
 
 /** The largest copy of an image, when the original is larger than any page needs. */
 const copyOf = (src: string, images: BlockImages) => {
@@ -241,11 +246,8 @@ function drawOne(node: Node, use: Use, inSvg: boolean): ReactNode {
 
     if (tag === 'img') {
         const { src } = node.attributes;
-        const address = safeUrl(
-            typeof src === 'object'
-                ? (valueOf(src, use) as string | undefined)
-                : undefined,
-        );
+        const value = typeof src === 'object' && valueOf(src, use);
+        const address = isHere(value) && safeUrl(value);
 
         return (
             address && (
@@ -278,6 +280,11 @@ function drawOne(node: Node, use: Use, inSvg: boolean): ReactNode {
                 {draw(children, use)}
             </ActionButton>
         );
+    }
+
+    // A menu, and not a part of a text that stays open while the rest is read.
+    if (tag === 'details' && hasTag(children, 'nav')) {
+        return <DetailsMenu {...given}>{draw(children, use)}</DetailsMenu>;
     }
 
     if (tag === 'details' && 'open' in given) {
@@ -316,7 +323,7 @@ function drawOne(node: Node, use: Use, inSvg: boolean): ReactNode {
 
 /**
  * An image that fills a frame of any shape. The browser chooses a copy by the width of the frame, and one that "object-fit: cover" crops at its
- * sides is drawn wider than that.
+ * sides is drawn wider than that. One that is stretched to a taller frame needs the pixels of its height too.
  */
 function SharpImage({
     src,
@@ -335,10 +342,11 @@ function SharpImage({
         }
 
         const observer = new ResizeObserver(([{ target, contentRect }]) => {
-            const wide =
-                getComputedStyle(target).objectFit === 'cover'
-                    ? Math.ceil((contentRect.height * width) / height)
-                    : 0;
+            const wide = /^(cover|fill)?$/.test(
+                getComputedStyle(target).objectFit,
+            )
+                ? Math.ceil((contentRect.height * width) / height)
+                : 0;
 
             // Never back to a smaller copy: the larger one is here already.
             if (wide > contentRect.width + 1) {
@@ -431,15 +439,15 @@ function useBar(host: { current: HTMLElement | null }, isOn: boolean) {
 export const holdsMain = (blocks: BlockNode[]): boolean =>
     blocks.some(
         ({ drawing, children }) =>
-            (drawing && hasMain(drawing.nodes)) || holdsMain(children),
+            (drawing && hasTag(drawing.nodes, 'main')) || holdsMain(children),
     );
 
-const hasMain = (nodes: Node[]): boolean =>
+const hasTag = (nodes: Node[], tag: string): boolean =>
     nodes.some(
         (node) =>
             typeof node === 'object' &&
             'tag' in node &&
-            (node.tag === 'main' || hasMain(node.children)),
+            (node.tag === tag || hasTag(node.children, tag)),
     );
 
 /**

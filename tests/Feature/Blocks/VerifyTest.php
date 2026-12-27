@@ -255,6 +255,24 @@ class VerifyTest extends TestCase
         ], $this->summary($this->verify()));
     }
 
+    public function test_what_a_target_does_is_one_function(): void
+    {
+        $component = fn (string $call): string => "import { useState } from 'react';\nimport { useTarget } from '@/blocks/actions';\nexport default function Target() { const [open, setOpen] = useState(false); const act = (what: string) => setOpen(what === 'open'); {$call}; return <p>{open ? 'a' : 'b'}</p>; }";
+
+        foreach (['useTarget(act)', "useTarget((what) => setOpen(what === 'open'), { isOpen: open })"] as $index => $call) {
+            $this->block("core/right-$index", ['actions' => ['open']], $component($call));
+        }
+
+        $this->assertSame([], $this->summary($this->verify()));
+        $wrong = ['useTarget()', "useTarget('open')", 'useTarget({ open: act })', "useTarget('open', act)", 'useTarget(act, open)', 'const target = useTarget; target(act)'];
+
+        foreach ($wrong as $index => $call) {
+            $this->block("core/wrong-$index", ['actions' => ['open']], $component($call));
+        }
+
+        $this->assertCount(count($wrong), array_filter($this->summary($this->verify()), fn (string $line): bool => str_ends_with($line, '[action]')));
+    }
+
     public function test_a_block_shows_an_image_only_with_the_helper(): void
     {
         $component = fn (string $image): string => <<<TSX

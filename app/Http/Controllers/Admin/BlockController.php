@@ -86,6 +86,7 @@ class BlockController extends Controller
                 'data' => $block->data->source ?? null,
                 'tree' => $block->tree,
                 'fallback' => $block->isSent() ? $block->fallback : null,
+                'slots' => $block->drawing->slots ?? [],
                 'written' => $block->written,
                 'review' => $this->review($block),
                 'code' => $block->isSent() && $request->user()?->can('administer') === true ? $this->code($block, $registry) : null,
@@ -156,10 +157,11 @@ class BlockController extends Controller
         app()->instance(BlockRegistry::class, $revealed);
 
         try {
-            [$blocks] = (new PageValidator($revealed))->inSections([self::withIds(self::instance($block, $fixture))]);
+            // From edge to edge and with the look of its page, as visitors will have it.
+            [$blocks] = (new PageValidator($revealed))->inSections([self::withIds(self::instance($block, $fixture))], isBlank: true);
 
             $nonce = Vite::useCspNonce();
-            $response = app(PublicPage::class)->show($request, new Page(['path' => '/', 'title' => $block->title, 'layout' => 'blank', 'noindex' => true, 'blocks' => $blocks]));
+            $response = app(PublicPage::class)->show($request, new Page(['path' => '/', 'title' => $block->title, 'layout' => 'blank', 'theme' => $this->pageOf($block->type)?->theme, 'noindex' => true, 'blocks' => $blocks]), isExample: true);
             $response->headers->set('Content-Security-Policy', "script-src 'nonce-$nonce' 'strict-dynamic'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
 
             return $response;
@@ -306,6 +308,17 @@ class BlockController extends Controller
     }
 
     /**
+     * The one page with a look of its own that a block was drawn for. Null when it has the look of the site, or more pages use it.
+     */
+    private function pageOf(string $type): ?Page
+    {
+        $paths = array_map(fn (string $owner): string => Str::after($owner, 'page '), array_column(app(Installer::class)->usages($type), 'file'));
+        $pages = Page::query()->whereIn('path', $paths)->get();
+
+        return $pages->count() === 1 && $pages[0]->layout === 'blank' ? $pages[0] : null;
+    }
+
+    /**
      * The blocks of an example have none, and those of a page do.
      */
     private static function withIds(stdClass $node): stdClass
@@ -358,7 +371,7 @@ class BlockController extends Controller
             // The version that was approved before this content, to compare with.
             'before' => $before === null ? null : BlockVersion::query()->whereKey($before->id)->sole()->files,
             'examples' => $this->examples($revealed, $revealed->blocks[$block->type], $block->fixtures, $budget, $bytes),
-            'theme' => Theme::css(Site::current()->theme),
+            'theme' => Theme::css($this->pageOf($block->type)?->look(Site::current()) ?? Site::current()->theme),
             // What visitors have while they do not get the block, for its first example.
             'fallback' => $this->fallback($block, $registry),
             'stopped' => self::stopped($block),

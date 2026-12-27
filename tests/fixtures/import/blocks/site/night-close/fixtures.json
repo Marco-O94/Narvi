@@ -2,7 +2,7 @@
     {
         "name": "default",
         "props": {
-            "place": "itinerario",
+            "anchor": "itinerario",
             "image": "/storage/media/night.webp",
             "title": "Da Tokyo a Nara",
             "label": "Apri l’itinerario",

@@ -14,8 +14,10 @@ import { FontsAlert } from '@/components/fonts-alert';
 import type { Fonts } from '@/components/fonts-alert';
 import { SectionCard } from '@/components/section-card';
 import {
+    choices,
     ColourPair,
     colourOf,
+    colours,
     modes,
     ownColours,
     TilePair,
@@ -33,7 +35,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useFreshErrors } from '@/hooks/use-form';
-import { msg, t } from '@/lib/t';
+import { t } from '@/lib/t';
 
 /** As schemas/theme.json describes it. */
 export type Theme = {
@@ -55,34 +57,6 @@ export type ThemeOptions = Record<
     'neutral' | 'font' | 'radius' | 'density' | 'texture',
     Record<string, string>
 >;
-
-const colours = [
-    {
-        name: 'primary',
-        label: msg('Main colour'),
-        hint: msg('Buttons and links.'),
-    },
-    {
-        name: 'band',
-        label: msg('Band colour'),
-        hint: msg(
-            'Background of highlighted sections and cards. Choose a dark or very light colour, or text cannot be read.',
-        ),
-    },
-] as const;
-
-const choices = [
-    {
-        name: 'neutral',
-        options: 'neutral',
-        label: msg('Backgrounds and texts'),
-    },
-    { name: 'font_heading', options: 'font', label: msg('Font of titles') },
-    { name: 'font_body', options: 'font', label: msg('Font of texts') },
-    { name: 'radius', options: 'radius', label: msg('Corners') },
-    { name: 'density', options: 'density', label: msg('Space') },
-    { name: 'texture', options: 'texture', label: msg('Texture') },
-] as const;
 
 /** Have the server check the theme and derive its colours shortly after each change. */
 export function useThemePreview(theme: Theme) {

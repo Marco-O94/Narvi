@@ -4,6 +4,7 @@ import {
     fitting,
     hold,
     pasteSpot,
+    separate,
     styleOf,
     withStyle,
 } from '@/components/builder/clipboard';
@@ -229,4 +230,46 @@ test('a copied block is there after the page is loaded again', async () => {
     vi.resetModules();
     const again = await import('@/components/builder/clipboard');
     expect(again.copied().block).toEqual(blocks[0]);
+});
+
+test('a composite that is taken apart stays in its place, and each part in that of the tree', () => {
+    const drawing = { nodes: [], style: '', slots: ['menu', ''] };
+    const types = [
+        ...catalogue,
+        type('places', { kind: 'markup', children: ['*'], drawing }),
+        type('pair', {
+            kind: 'composite',
+            tree: {
+                type: 'core/places',
+                props: {},
+                children: [
+                    {
+                        type: 'core/text',
+                        slot: 'menu',
+                        props: {},
+                        children: [],
+                    },
+                ],
+            },
+        }),
+    ];
+    const pair = { ...block('p', 'pair'), slot: 'menu' };
+    const made = separate(
+        [block('s', 'section', [block('around', 'places', [pair])])],
+        'p',
+        types,
+    )!;
+    const [parts] = made.blocks[0].children[0].children;
+
+    expect([parts.type, parts.slot]).toEqual(['core/places', 'menu']);
+    expect(parts.children[0].slot).toBe('menu');
+
+    const [section] = separate(
+        [block('p', 'pair')],
+        'p',
+        types,
+        'page',
+        true,
+    )!.blocks;
+    expect(section.props).toEqual({ width: 'bleed' });
 });

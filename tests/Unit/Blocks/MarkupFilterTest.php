@@ -276,9 +276,10 @@ class MarkupFilterTest extends TestCase
             'more conditions' => ['@supports (mask-image: linear-gradient(red, red)) { p { top: 0 } } @starting-style { p { opacity: 0 } }', '@supports (mask-image: linear-gradient(red, red)){p{top:0;}}@starting-style{p{opacity:0;}}'],
             'a variable that may miss' => ['p { top: var(--a, 1px) }', 'p{top:var(--site_card_a, 1px);}'],
             'a shape' => ['p { clip-path: path("M0 0L9 9z") }', 'p{clip-path:path("M0 0L9 9z");}'],
-            'what a real design sets' => self::same('p{-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto;scroll-margin-top:4rem;scroll-behavior:smooth;scroll-snap-type:x mandatory;scroll-snap-align:start;scrollbar-width:none;overscroll-behavior:contain;'
+            'what a real design sets' => self::same('p{-webkit-font-smoothing:auto;-moz-osx-font-smoothing:auto;scroll-margin-top:4rem;scroll-behavior:smooth;scroll-snap-type:x mandatory;scroll-snap-align:start;scrollbar-width:none;overscroll-behavior:contain auto;overscroll-behavior-x:none;'
                 .'touch-action:pan-y pinch-zoom;position:sticky;will-change:transform;contain:paint;mix-blend-mode:multiply;z-index:-1;backdrop-filter:blur(4px);aspect-ratio:3 / 2;object-position:50% 20%;width:clamp(1rem, 2cqw, min(3rem, 5vw));'
                 .'padding:env(safe-area-inset-top, 0px);appearance:none;-webkit-user-select:none;line-clamp:2;image-rendering:pixelated;counter-increment:a;content:counter(a) ". ";quotes:"«" "»";color-scheme:dark;all:unset;interpolate-size:allow-keywords;transition-behavior:allow-discrete;}'),
+            'signs without a language' => self::same('p{content:"★ ↗ ✓ © ° № ™ ²";touch-action:pan-up pan-down;}'),
             'colours that are written' => ['p { background: linear-gradient(90deg, #fff, oklch(70% .1 200 / 50%)) }', 'p{background:linear-gradient(90deg, #fff, oklch(70% .1 200 / 50%));}'],
         ];
     }
@@ -314,7 +315,7 @@ class MarkupFilterTest extends TestCase
             'position: fixed', 'position: FIXED', 'position: -webkit-sticky', 'position: var(--p); --p: fixed', 'position: fi/**/xed',
             'background: url(a.png)', 'background: url("https://example.com/a")', 'background: URL(a)', 'background: src("a")', 'background: image-set("1" 1x)', 'background: -webkit-image-set(1)', 'background: image("1")',
             'background: cross-fade(red, blue)', 'background: element(p)', 'background: paint(a)', 'width: expression(alert(1))', 'width: attr(class)', 'behavior: a', '-moz-binding: none', 'content: "Hello"', '--a: "Hello"',
-            'color: var(--unknown)', '--primary: red', 'color: red !important 1', 'animation-duration: 1s !important', 'transition: none !important', 'scroll-behavior: smooth !important', 'all: unset !important', 'touch-action: none', 'touch-action: var(--a, none)', 'filter: url({{photo}})', '--a: url({{photo}})', 'offset-path: path("Hello")', 'color: \72 ed', 'co\6cor: red', 'color: r/* red', 'color: "a', 'content: "</style>"', 'color: #ggg', 'color: {red}', 'color: red)', 'color: (red', 'color', 'top:', '--a: ',
+            'color: var(--unknown)', '--primary: red', 'color: red !important 1', 'animation-duration: 1s !important', 'transition: none !important', 'scroll-behavior: smooth !important', 'all: unset !important', 'touch-action: none', 'touch-action: var(--a, none)', 'touch-action: pan-x', 'touch-action: pinch-zoom', 'touch-action: pan-up', 'overscroll-behavior: contain', 'overscroll-behavior: auto none', 'overscroll-behavior-y: contain', 'overscroll-behavior-block: none', 'overscroll-behavior: var(--a, none)', 'content: "Ⓗⓘ"', 'filter: url({{photo}})', '--a: url({{photo}})', 'offset-path: path("Hello")', 'color: \72 ed', 'co\6cor: red', 'color: r/* red', 'color: "a', 'content: "</style>"', 'color: #ggg', 'color: {red}', 'color: red)', 'color: (red', 'color', 'top:', '--a: ',
             'color: @red', 'animation: turn 1s', 'animation-name: spin', 'view-transition-name: a', 'anchor-name: --a', 'direction: rtl', 'zoom: 2', 'position-anchor: --a', 'field-sizing: content', 'view-timeline-name: --a', 'src: none',
         ];
         $selectors = [':root', ':host', ':scope', '&', '[class]', 'p[title="1"]', '::part(a)', '::slotted(p)', '::backdrop', '::view-transition', 'html', 'body p', 'p:is(html)', 'p[open="a b"]', '[open', '[lang|=ja]', '::placeholder', 'a|p', '||', '.', 'p { p', ':is([id])', 'p,', ', p', 'p,, b', 'p >', 'p > ~ b', 'p:not()', 'p:is(b,)'];
@@ -431,7 +432,7 @@ class MarkupFilterTest extends TestCase
         [, $violations] = self::read('<p></p>', '@import "a.css"; @font-face { font-family: a; src: url(a) } p { color: \\72 ed; zoom: 2 } p { b { top: 0 } zoom: 3; behavior: a } '
             .'@media print { @layer a { p { top: 0 } } p { direction: rtl } } b } i { position: fixed; color: (red } u { field-sizing: content }');
 
-        $this->assertSame(['\\72 ed; zoom: 2 } p { b { top: 0 } zoom: 3; behavior: a } @m', '@import', '@font-face', 'zoom', '{', 'behavior', '@layer', 'direction', '}', 'fixed', 'field-sizing'], array_column($violations, 'found'));
+        $this->assertSame(['\\72 ed; zoom: 2 } p { b { top: 0 } zoom: 3; behavior: a } @m', '@import', '@font-face', 'zoom', 'b {', 'behavior', '@layer', 'direction', 'b }', 'fixed', 'color: (red }', 'field-sizing'], array_column($violations, 'found'));
     }
 
     public function test_every_mistake_of_a_markup_is_reported_at_once(): void

@@ -195,7 +195,9 @@ const wordsIn = (options: unknown[], name?: string): Record<string, string> =>
           ? { start: msg('Top'), center: msg('Middle'), end: msg('Bottom') }
           : options.includes('secondary')
             ? { primary: msg('Primary') }
-            : {};
+            : name === 'slot'
+              ? { '': msg('Main place') }
+              : {};
 
 /** A value of a choice, in words for people: "sm" is "Small", and "with-seconds" is "With seconds". What is stored stays the value. */
 export function wordOf(

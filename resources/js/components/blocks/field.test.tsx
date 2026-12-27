@@ -687,3 +687,44 @@ test('a link goes to a place on another page, and those of the open page are the
     act(() => find('/about#now')!.click());
     expect(about.value()).toEqual({ buttonHref: '/about#now' });
 });
+
+test('of a markup block a link and an action stay together, and of any other the last one stays', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const changed = vi.fn();
+    const link = (hasManyPresses: boolean) => {
+        act(() =>
+            createRoot(
+                container.appendChild(document.createElement('div')),
+            ).render(
+                <ObjectFields
+                    schema={{
+                        type: 'object',
+                        properties: {
+                            href: { type: 'string', role: 'link' },
+                            open: { type: 'object', role: 'action' },
+                        },
+                    }}
+                    value={{ href: '/a', open: { do: 'open', target: 'b' } }}
+                    path=""
+                    errors={{}}
+                    only={(name) => name === 'href'}
+                    hasManyPresses={hasManyPresses}
+                    onChange={changed}
+                />,
+            ),
+        );
+        const input = container.lastElementChild!.querySelector('input')!;
+        act(() => {
+            Object.getOwnPropertyDescriptor(
+                HTMLInputElement.prototype,
+                'value',
+            )!.set!.call(input, '/b');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        return Object.keys(changed.mock.lastCall![0] as object).sort();
+    };
+
+    expect(link(true)).toEqual(['href', 'open']);
+    expect(link(false)).toEqual(['href']);
+});

@@ -55,7 +55,7 @@
                     "lg"
                 ],
                 "default": "md",
-                "description": "The widest the window gets. \"sm\" is for a short text or a small form, \"md\" for text, \"lg\" for images or columns. On a phone each takes the screen, but for a margin."
+                "description": "The widest the window gets. \"sm\" is for a short text or a small form, \"md\" for text, \"lg\" for images or columns. On a phone each takes the screen, but for a margin. With the look \"bare\" they are 448, 640 and 1024 pixels, at most nine tenths of the screen, and no window is taller than 85% of it."
             },
             "look": {
                 "type": "string",

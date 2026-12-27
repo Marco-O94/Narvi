@@ -301,10 +301,6 @@ export function PageTab({
                                 onValueChange={(layout) =>
                                     onChange({
                                         layout: layout as PageDocument['layout'],
-                                        // Next to the header of the site there is no other look.
-                                        ...(layout !== 'blank' && {
-                                            theme: null,
-                                        }),
                                     })
                                 }
                             >

@@ -445,7 +445,12 @@ test('an image that is cropped at its sides gets a copy as wide as it is drawn',
     expect(image.id).toMatch(/-tree$/);
     expect(image.sizes).toBe('auto, 100vw');
 
-    image.style.objectFit = 'cover';
+    image.style.objectFit = 'contain';
+    act(() => tell.forEach((one) => one()));
+    expect(image.sizes).toBe('auto, 100vw');
+
+    // As "cover", but stretched and not cropped.
+    image.style.objectFit = 'fill';
     act(() => tell.forEach((one) => one()));
     expect(image.sizes).toBe('2400px');
 
@@ -509,4 +514,120 @@ test('only a block that mixes its colours with the page is no layer of its own',
             (host) => host.hasAttribute('data-blends'),
         ),
     ).toEqual([false, true]);
+});
+
+test('an image of a page is one of this site', () => {
+    const container = show(
+        ...[
+            '/images/a.svg',
+            'https://example.com/a.png',
+            '//example.com/a',
+        ].map((src) =>
+            block([element('img', { src: { prop: 'src' }, alt: '' })], {
+                src,
+            }),
+        ),
+    );
+
+    expect(
+        [...container.querySelectorAll('img')].map((image) =>
+            image.getAttribute('src'),
+        ),
+    ).toEqual(['/images/a.svg']);
+});
+
+test('what unfolds around a <nav> is a menu, which goes away with a press on a link', () => {
+    const container = show(
+        block([
+            element(
+                'details',
+                { class: 'menu' },
+                element('summary', { 'aria-label': '1' }),
+                element('nav', {}, element('a', { href: '#a' }, '2')),
+            ),
+        ]),
+    );
+    const menu = container.querySelector('details')!;
+    expect(menu.className).toBe('_menu');
+
+    menu.open = true;
+    act(() => menu.querySelector('a')!.click());
+    expect(menu.open).toBe(false);
+
+    menu.open = true;
+    act(
+        () =>
+            void document.body.dispatchEvent(
+                new Event('pointerdown', { bubbles: true }),
+            ),
+    );
+    expect(menu.open).toBe(false);
+});
+
+test('a link stops under a bar that stays at the top', () => {
+    const height = vi
+        .spyOn(Element.prototype, 'clientHeight', 'get')
+        .mockReturnValue(5000);
+    const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ width: window.innerWidth, height: 80 } as DOMRect);
+    const bar = block(
+        [
+            element(
+                'div',
+                {},
+                element('header', { class: 'bar' }, '1'),
+                element('p', {}, '2'),
+            ),
+        ],
+        {},
+        [],
+        '._bar{position:sticky;top:10px;}',
+    );
+    show(bar);
+    const { scrollPaddingTop } = document.documentElement.style;
+    height.mockRestore();
+    box.mockRestore();
+
+    expect(scrollPaddingTop).toBe('90px');
+    clean();
+    expect(document.documentElement.style.scrollPaddingTop).toBe('');
+});
+
+test('around a design from edge to edge the section adds nothing, and a row shows its own buttons alone', () => {
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            observe() {}
+            disconnect() {}
+        },
+    );
+    const container = show({
+        type: 'core/section',
+        props: { width: 'bleed', padding: 'lg' },
+        children: [
+            {
+                type: 'core/carousel',
+                props: { label: 'Works', arrows: 'none', phone: 'whole' },
+                children: [block([element('p', {}, '1')])],
+            },
+        ],
+    });
+    const classes = [...container.querySelectorAll('section')]
+        .flatMap((section) => [section, section.firstElementChild!])
+        .slice(0, 2)
+        .map(({ className }) => className)
+        .join(' ');
+
+    expect(classes).toContain('max-w-none');
+    expect(classes).not.toMatch(/\b(px|py|gap)-|veil|band/);
+    expect(
+        [...container.querySelectorAll('button')].every((button) =>
+            button.closest('.hidden'),
+        ),
+    ).toBe(true);
+    expect(
+        container.querySelector('[data-markup]')!.closest('.basis-full'),
+    ).not.toBeNull();
+    vi.stubGlobal('ResizeObserver', undefined);
 });

@@ -142,6 +142,7 @@ export function separate(
     id: string,
     catalogue: BlockType[],
     root: Root = 'page',
+    isBlank = false,
 ): { blocks: BlockInstance[]; id: string } | undefined {
     const place = locate(blocks, id);
     const type = place && typeOf(catalogue, place.block.type);
@@ -173,6 +174,6 @@ export function separate(
 
     return {
         id: made.id,
-        blocks: inSections(replace(blocks, made, id), catalogue, root),
+        blocks: inSections(replace(blocks, made, id), catalogue, root, isBlank),
     };
 }

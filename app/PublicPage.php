@@ -51,8 +51,9 @@ final readonly class PublicPage
      * @param  string|null  $lead  the address of the image that the component shows first. For blocks it is found
      * @param  list<array<string, mixed>>  $structuredData  nodes of schema.org about this page, each with its "@type"
      * @param  bool  $measured  false for a page whose address or content belongs to one visitor, such as that of an order: no tool is loaded there
+     * @param  bool  $isExample  the blocks are the example of one block, and not those of a page
      */
-    public function show(Request $request, Page $page, ?string $component = null, array $props = [], ?string $lead = null, array $structuredData = [], bool $measured = true): Response
+    public function show(Request $request, Page $page, ?string $component = null, array $props = [], ?string $lead = null, array $structuredData = [], bool $measured = true, bool $isExample = false): Response
     {
         // The browser draws no layout of the panel and loads the blocks only for these.
         if ($component !== null && preg_match('~^modules/[^/]+/site/~', $component) !== 1) {
@@ -68,7 +69,7 @@ final readonly class PublicPage
         $runs = ! $request->is('admin/*');
         $blocks = [
             ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site, $page, $runs),
-            'blocks' => $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks), $site->language, $page, $runs),
+            'blocks' => $this->liveData->expand($this->frame->validBlocks($isExample ? "example \"$page->title\"" : "page $page->path", $page->blocks, $isExample), $site->language, $page, $runs),
         ];
         // A list in pages has an address for each: the first one is not that of the others.
         $number = self::pageShown($blocks['blocks']);

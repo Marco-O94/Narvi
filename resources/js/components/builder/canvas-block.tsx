@@ -123,6 +123,22 @@ function Drawn({
     const { catalogue } = useContext(CanvasContext)!;
     const type = typeOf(catalogue, block.type);
 
+    // A block with code is not drawn here, and its fallback holds none of the blocks in it: they stand below, to be written.
+    const below = type?.fallback !== undefined && block.children.length > 0 && (
+        <Below>
+            {block.children.map((child, index) => (
+                <CanvasBlock
+                    key={child.id}
+                    block={child}
+                    place={placeOf(block.children, index, catalogue, {
+                        type: block.type,
+                        place,
+                    })}
+                />
+            ))}
+        </Below>
+    );
+
     if (type?.tree ?? type?.fallback) {
         const part = expand(
             {
@@ -135,7 +151,10 @@ function Drawn({
         const stored = expand(block, catalogue);
 
         return part && stored ? (
-            <DrawnPart part={part} stored={stored} />
+            <>
+                <DrawnPart part={part} stored={stored} />
+                {below}
+            </>
         ) : (
             <Missing>
                 {t(
@@ -149,7 +168,12 @@ function Drawn({
     const Block = componentOf(type);
 
     if (type?.fallback === null) {
-        return <StandIn {...type} />;
+        return (
+            <>
+                <StandIn {...type} />
+                {below}
+            </>
+        );
     }
 
     if (!type || !Block) {
@@ -293,6 +317,13 @@ const Missing = ({ children }: { children: ReactNode }) => (
     <p className="rounded-md border border-dashed border-danger bg-danger-soft p-4 text-sm text-danger">
         {children}
     </p>
+);
+
+/** Beside each other where they fit, as in most blocks that turn or sort what they hold. */
+const Below = ({ children }: { children: ReactNode }) => (
+    <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
+        {children}
+    </div>
 );
 
 /** In the place of a block whose code came in at runtime: it never runs here. */

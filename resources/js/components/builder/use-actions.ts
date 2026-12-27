@@ -72,6 +72,7 @@ export function useActions({
 }) {
     const held = useHeld();
     const { blocks } = doc;
+    const isBlank = doc.layout === 'blank';
     const found = selected === null ? undefined : locate(blocks, selected);
     const block = found?.block;
     const type = block && typeOf(catalogue, block.type);
@@ -103,15 +104,7 @@ export function useActions({
     const insert = (block: BlockInstance, spot: Spot, label: string) => {
         act(
             label,
-            (blocks) =>
-                place(
-                    blocks,
-                    block,
-                    spot,
-                    catalogue,
-                    root,
-                    doc.layout === 'blank',
-                ),
+            (blocks) => place(blocks, block, spot, catalogue, root, isBlank),
             block.id,
         );
         onReveal(block.id);
@@ -139,7 +132,7 @@ export function useActions({
             return;
         }
 
-        const after = moveTo(blocks, block.id, spot, catalogue, root);
+        const after = moveTo(blocks, block.id, spot, catalogue, root, isBlank);
 
         if (after === blocks) {
             toast.info(t('It is there already.'));
@@ -257,7 +250,13 @@ export function useActions({
         separate:
             block && type?.tree
                 ? () => {
-                      const made = separate(blocks, block.id, catalogue, root);
+                      const made = separate(
+                          blocks,
+                          block.id,
+                          catalogue,
+                          root,
+                          isBlank,
+                      );
 
                       if (made) {
                           act(
@@ -279,6 +278,6 @@ export function useActions({
                       }
                   }
                 : undefined,
-        moves: block && movesOf(blocks, block.id, catalogue, root),
+        moves: block && movesOf(blocks, block.id, catalogue, root, isBlank),
     };
 }

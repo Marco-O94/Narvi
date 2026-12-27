@@ -409,6 +409,7 @@ export function moveTo(
     spot: Spot,
     catalogue: BlockType[],
     root: Root = 'page',
+    isBlank = false,
 ): BlockInstance[] {
     const from = locate(blocks, id);
 
@@ -436,7 +437,7 @@ export function moveTo(
         spot.parentId === undefined &&
         !isSection(block.type, catalogue)
     ) {
-        return moveTo(blocks, holder.id, spot, catalogue);
+        return moveTo(blocks, holder.id, spot, catalogue, root, isBlank);
     }
 
     const isHere = spot.parentId === parent?.id;
@@ -462,6 +463,7 @@ export function moveTo(
         isLeftEmpty ? remove(moved, holder.id) : moved,
         catalogue,
         root,
+        isBlank,
     );
 }
 
@@ -471,6 +473,7 @@ export function movesOf(
     id: string,
     catalogue: BlockType[],
     root: Root = 'page',
+    isBlank = false,
 ): Moves {
     const place = locate(blocks, id);
     const { block, parent, siblings = [], index = 0 } = place ?? {};
@@ -487,7 +490,14 @@ export function movesOf(
         (!target || accepts(typeOf(catalogue, target.type), block.type));
     const to = (isPossible: boolean, parentId?: string, at = 0) => {
         const moved = isPossible
-            ? moveTo(blocks, id, { parentId, index: at }, catalogue, root)
+            ? moveTo(
+                  blocks,
+                  id,
+                  { parentId, index: at },
+                  catalogue,
+                  root,
+                  isBlank,
+              )
             : blocks;
 
         return moved === blocks ? undefined : moved;

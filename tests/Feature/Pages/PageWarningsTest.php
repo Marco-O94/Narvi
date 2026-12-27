@@ -152,6 +152,15 @@ class PageWarningsTest extends TestCase
                 ],
                 ['/1/children/1/props/action [action]', '/3/props/action [action]'],
             ],
+            'a press that acts on the page after it closed its window' => [
+                [
+                    self::block('core/carousel', ['label' => 'A'], [self::block('core/divider')], 'page'),
+                    self::block('core/dialog', ['label' => 'A', 'title' => 'A'], [
+                        self::block('core/button', ['label' => 'Next', 'action' => ['do' => 'close', 'target' => 'window', 'next' => [['do' => 'next', 'target' => 'page']]]]),
+                    ], 'window'),
+                ],
+                [],
+            ],
             'tabs with more or fewer children than labels' => [
                 [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],
                 ['/1/props/labels [tabs]', '/2/props/labels [tabs]'],

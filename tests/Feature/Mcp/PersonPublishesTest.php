@@ -41,6 +41,18 @@ class PersonPublishesTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
+    public function test_a_block_in_another_place_of_the_one_around_it_is_a_change(): void
+    {
+        $blocks = fn (string $slot): array => [self::block('cover', 'site/photo-cover', [], [(object) [...(array) self::block('nav', 'core/nav', []), 'slot' => $slot]])];
+        $page = Page::factory()->create(['blocks' => $blocks('menu')]);
+
+        foreach (['menu' => false, 'side' => true] as $slot => $isMoved) {
+            $proposal = new Proposal;
+            $proposal->content = (object) ['blocks' => $blocks($slot)];
+            $this->assertSame(['fields' => [], 'blocks' => [], 'moved' => $isMoved], $proposal->changes($page));
+        }
+    }
+
     public function test_no_tool_changes_what_visitors_see_while_a_person_publishes(): void
     {
         Site::current()->save(['name' => 'Oak', 'languages' => (object) ['it' => (object) []]]);

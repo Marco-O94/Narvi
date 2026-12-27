@@ -35,6 +35,7 @@ const drawn = vi.hoisted(() => ({
         violations: object[];
         warnings: object[];
         fields?: Record<string, string>;
+        tokens?: object;
     } | null,
     asked: null as unknown,
     refused: null as Record<string, string> | null,
@@ -289,6 +290,7 @@ const catalogue = [
             slots: ['menu', ''],
         },
     }),
+    type('turning', { children: ['*'], fallback: null }),
     type('call', {
         kind: 'composite',
         props: {
@@ -576,6 +578,77 @@ test('a block goes in the place of a markup block that is chosen for it', () => 
     );
     expect(place('b')).toBe('menu');
     expect(stored()[0].children[0].children[1].slot).toBe('menu');
+});
+
+test('the blocks inside one with code are written in place too', () => {
+    open([
+        block('s', 'section', {}, [
+            block('r', 'turning', {}, [block('a', 'text', { text: 'one' })]),
+        ]),
+    ]);
+    click(on('a'));
+    click(on('a'));
+    write('two');
+    key('Escape');
+
+    expect(stored()[0].children[0].children[0].props).toEqual({ text: 'two' });
+});
+
+test('a blank page has colours of its own, which wait while it has the header of the site', () => {
+    const theme = { background: { light: '#fcf1e2', dark: null } };
+    drawn.found = {
+        violations: [],
+        warnings: [],
+        fields: {},
+        tokens: { light: { '--background': '#fcf1e2' }, dark: {} },
+    };
+    vi.useFakeTimers();
+    open([block('a', 'text', { text: 'one' })], false, {
+        page: {
+            id: 1,
+            title: 'A page',
+            path: '/a',
+            description: null,
+            seo_title: null,
+            share_image: null,
+            noindex: false,
+            layout: 'blank',
+            theme,
+            appearance: 'light',
+            published: false,
+            revision: 1,
+            blocks: [block('a', 'text', { text: 'one' })],
+        },
+    });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(
+        container.querySelector('main')!.closest('[style*="--background"]'),
+    ).not.toBeNull();
+
+    click(button('Page'));
+    click(button('Layout'));
+    const choose = (first: string) =>
+        act(
+            () =>
+                void document.querySelector('#layout')!.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: first,
+                        bubbles: true,
+                    }),
+                ),
+        );
+    const sent = () => {
+        stored();
+
+        return drawn.sent.at(-1) as { layout: string; theme: unknown };
+    };
+    choose('t');
+    expect(sent()).toMatchObject({ layout: 'template', theme: null });
+    // Two letters in a row are the start of one word.
+    act(() => void vi.advanceTimersByTime(2000));
+    choose('n');
+    expect(sent()).toMatchObject({ layout: 'blank', theme });
+    vi.useRealTimers();
 });
 
 test('Enter in a list adds an item, and in an empty one ends it', () => {

@@ -78,6 +78,8 @@ type Block = {
     description: string;
     props: PropSchema;
     children: string[];
+    /** The names of the places for blocks in a markup block. "" is the one without. */
+    slots: string[];
     /** The function of a module that says what the block shows. */
     data: string | null;
     /** What a composite is made of, with {"$bind": "name"} where one of its settings goes. */
@@ -680,6 +682,10 @@ const cell = 'px-5 md:px-3 md:py-4 md:first:pl-6 md:last:pr-6';
 
 /** What an author gives for a prop, without the words of the schema. */
 function typeName(prop: PropSchema) {
+    if (prop.role === 'action') {
+        return t('What a press does to another block');
+    }
+
     if (prop.format === 'image') {
         return t('Image');
     }
@@ -896,6 +902,13 @@ function About({
                                           parts[type] ? t(parts[type]) : type,
                                       )
                                       .join(', ')}
+                        </Fact>
+                    )}
+                    {block.slots.length > 1 && (
+                        <Fact name={t('Places for them')}>
+                            {block.slots
+                                .map((name) => name || t('Main place'))
+                                .join(', ')}
                         </Fact>
                     )}
                     <Fact name={t('Used in')}>

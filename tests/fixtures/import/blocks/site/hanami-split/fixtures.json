@@ -2,7 +2,7 @@
     {
         "name": "default",
         "props": {
-            "place": "hanami",
+            "anchor": "hanami",
             "image": "/storage/media/hanami.webp",
             "imageText": "Una coppia fa un picnic sotto i ciliegi in riva al lago",
             "sign": "花見",

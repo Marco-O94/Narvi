@@ -8,10 +8,13 @@ import { own } from '@/lib/own';
 const looks = {
     text: {
         button: `gap-2 ${blockButtonVariants({ variant: 'outline' })}`,
+        icon: 'size-4',
         words: 'min-w-0 wrap-break-word',
     },
     icon: {
-        button: 'flex size-12 shrink-0 items-center justify-center rounded-full border border-current transition-colors hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current',
+        // As wide as its place, when that is narrower.
+        button: 'flex aspect-square w-12 max-w-full min-w-11 shrink-0 items-center justify-center rounded-full border border-current transition-colors hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current',
+        icon: 'size-4.5',
         words: 'sr-only',
     },
 };
@@ -29,7 +32,7 @@ export default function MotionToggle({
 }: Props) {
     const { isPaused, toggle } = useMovement();
     const Icon = isPaused ? Play : Pause;
-    const { button, words } = own(looks, look) ?? looks.text;
+    const { button, icon, words } = own(looks, look) ?? looks.text;
 
     return (
         <button
@@ -37,7 +40,10 @@ export default function MotionToggle({
             onClick={() => toggle()}
             className={`cursor-pointer ${button}`}
         >
-            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            <Icon
+                aria-hidden="true"
+                className={`shrink-0 ${icon} ${look === 'icon' && isPaused ? 'fill-current' : ''}`}
+            />
             <span className={words}>
                 {isPaused ? (
                     <BlockText at="playLabel" value={playLabel} />

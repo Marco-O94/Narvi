@@ -2,10 +2,11 @@
     {
         "name": "default",
         "props": {
-            "place": "inizio",
+            "anchor": "inizio",
             "brand": "Haru",
             "brandHref": "/haru#inizio",
             "linksName": "Sezioni",
+            "menuName": "Menu",
             "link1": "Hanami",
             "href1": "/haru#hanami",
             "link2": "Luoghi",

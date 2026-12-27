@@ -86,11 +86,12 @@ final readonly class SiteFrame
      *
      * @param  string  $owner  where the blocks are stored, for the log
      * @param  list<stdClass>  $blocks
+     * @param  bool  $isExample  of one block, where what a press acts on is not there
      * @return list<stdClass>
      */
-    public function validBlocks(string $owner, array $blocks): array
+    public function validBlocks(string $owner, array $blocks, bool $isExample = false): array
     {
-        $violations = $this->validator->check($blocks);
+        $violations = $isExample ? $this->validator->checkExample($blocks) : $this->validator->check($blocks);
 
         if ($violations === []) {
             return $blocks;

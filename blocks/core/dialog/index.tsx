@@ -18,8 +18,16 @@ const widths = {
     lg: 'sm:max-w-[min(64rem,calc(100%-2rem))]',
 };
 
+// A design has its windows as wide on any screen, and never as tall as it: what is behind stays in sight.
+const bareWidths = {
+    sm: 'max-w-[90vw] sm:max-w-[min(28rem,90vw)]',
+    md: 'max-w-[90vw] sm:max-w-[min(40rem,90vw)]',
+    lg: 'max-w-[90vw] sm:max-w-[min(64rem,90vw)]',
+};
+
 const looks = {
     card: {
+        widths,
         window: '',
         title: 'pr-8 text-xl/7 font-semibold wrap-break-word',
         // The scroll bar is at the edge of the window.
@@ -29,12 +37,13 @@ const looks = {
         closed: 'gap-4 rounded-lg border bg-popover p-6 text-popover-foreground',
     },
     bare: {
-        window: 'gap-0 rounded-none border-0 bg-background bg-(image:--texture) p-0 text-foreground',
+        widths: bareWidths,
+        window: 'max-h-[85dvh] gap-0 rounded-none border-0 bg-background bg-(image:--texture) p-0 text-foreground',
         title: 'sr-only',
         scroll: '',
         content: '',
         // Over whatever is in the corner, such as a photo.
-        close: 'top-1.5 right-1.5 size-12 rounded-full border border-current bg-background text-foreground hover:bg-muted max-md:size-12 [&_svg:not([class*=size-])]:size-5',
+        close: 'top-3.5 right-3.5 size-12 rounded-full border-[1.5px] border-current bg-background text-foreground hover:bg-foreground hover:text-background max-md:size-11 [&_svg]:stroke-[1.6] [&_svg:not([class*=size-])]:size-6',
         closed: 'bg-background bg-(image:--texture) text-foreground',
     },
 };
@@ -101,7 +110,7 @@ export default function DialogBlock({
                     onLink={() => setOpen(false)}
                     closeClassName={style.close}
                     overlayClassName={own(backdrops, backdrop)}
-                    className={`flex flex-col ${style.window} ${own(widths, width)}`}
+                    className={`flex flex-col ${style.window} ${own(style.widths, width)}`}
                 >
                     <DialogTitle className={style.title}>
                         <BlockText at="title" value={title} />
@@ -121,7 +130,7 @@ export default function DialogBlock({
             {!open && (
                 <div
                     data-closed-dialog=""
-                    className={`mt-4 hidden w-full min-w-80 flex-col ${style.closed} ${own(widths, width)}`}
+                    className={`mt-4 hidden w-full min-w-80 flex-col ${style.closed} ${own(style.widths, width)}`}
                 >
                     <h2 className={style.title}>
                         <BlockText at="title" value={title} />
