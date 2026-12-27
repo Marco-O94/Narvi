@@ -180,10 +180,12 @@ class ActionsTest extends TestCase
         $action = json_decode((string) json_encode(app(BlockRegistry::class)->blocks['core/button']->props->properties->action));
         $this->assertTrue(Actions::isSchema($action));
 
-        $action->properties->do->enum[] = 'run';
-        $this->assertFalse(Actions::isSchema($action));
+        foreach (['run', new stdClass, ['open'], null] as $unknown) {
+            $action->properties->do->enum[] = $unknown;
+            $this->assertFalse(Actions::isSchema($action));
+            array_pop($action->properties->do->enum);
+        }
 
-        array_pop($action->properties->do->enum);
         unset($action->properties->target->pattern);
         $this->assertFalse(Actions::isSchema($action));
     }

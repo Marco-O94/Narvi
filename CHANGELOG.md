@@ -120,6 +120,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - The preview of a markup block that waits for approval is made smaller to fit the panel, and no longer scrolls sideways. The block still has the width that you choose.
 - An AI agent that sends a markup block with mistakes in its settings and in its markup or style gets all of them in one answer, and no longer those of the markup only after the others are corrected.
 - The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
+- A block whose action lists something that is not a text among what it can do is refused with the reason, and no longer with an error of the server.
 - The tool create_article says that no path can be made from a title without letters or digits, together with the other mistakes, and asks for the language of the text.
 - Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.
 - The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account, also when the mail is slow or cannot be sent: that goes to the log.
