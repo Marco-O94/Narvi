@@ -1,3 +1,4 @@
+import type { ActionTarget } from '@/components/blocks/action-input';
 import {
     humanise,
     initialValue,
@@ -20,6 +21,7 @@ import {
     walk,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
+import { expand } from '@/components/builder/expand';
 import { onRoot } from '@/components/builder/root';
 import type { Root } from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
@@ -50,6 +52,8 @@ export const same = (a: PageDocument, b: PageDocument) =>
 const starts: Record<string, Props> = {
     'core/heading': { level: 2 },
     'core/video': { provider: 'youtube' },
+    // It has a button until the author takes its text away.
+    'core/dialog': { label: '' },
 };
 
 /** A new block with something to write in: a list that needs items starts with empty ones, and each tab with an empty content. */
@@ -292,6 +296,43 @@ export function textIn(
 
     return undefined;
 }
+
+/** The blocks that an action can have as its target. A composite is one when it starts with such a block. */
+export const targetsOf = (
+    blocks: BlockInstance[],
+    catalogue: BlockType[],
+): ActionTarget[] =>
+    walk(blocks).flatMap((block) => {
+        const shown = typeOf(catalogue, block.type)?.tree
+            ? expand(block, catalogue)
+            : block;
+        const type = shown ? typeOf(catalogue, shown.type) : undefined;
+
+        if (!shown || !type?.actions) {
+            return [];
+        }
+
+        const { name } = whereabouts(blocks, block.id, catalogue)!;
+        const text = textIn(block, catalogue);
+        // Such as the labels of the tabs, one for each child block.
+        const titles = Object.entries(type.props.properties ?? {}).find(
+            ([, { role, items }]) => role === 'heading' && items,
+        )?.[0];
+        const items = titles
+            ? ((shown.props[titles] ?? []) as unknown[]).map(String)
+            : shown.children.map(
+                  (child) => textIn(child as BlockInstance, catalogue) ?? '',
+              );
+
+        return [
+            {
+                id: block.id,
+                name: text ? `${name}: ${text}` : name,
+                actions: type.actions,
+                items,
+            },
+        ];
+    });
 
 /** "items/4/question" becomes "Item 5 question". */
 export const labelOf = (path: string) =>

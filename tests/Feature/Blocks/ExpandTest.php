@@ -59,6 +59,27 @@ class ExpandTest extends TestCase
                     ['type' => 'test/card', 'version' => 1, 'props' => ['title' => $bind('second'), 'size' => 'lg'], 'children' => []],
                 ],
             ]),
+            // Its first text is what the page can act on, and its own action holds in the tree alone.
+            'test/window' => $this->block('test/window', ['press' => ['type' => 'object']], [
+                'type' => 'test/panel',
+                'id' => 'panel',
+                'version' => 1,
+                'props' => ['action' => ['do' => 'close', 'target' => 'panel']],
+                'children' => [
+                    ['type' => 'test/panel', 'id' => 'inner', 'version' => 1, 'props' => ['action' => $bind('press'), 'other' => ['do' => 'open', 'target' => 'inner']], 'children' => []],
+                    ['type' => 'test/panel', 'version' => 1, 'props' => new stdClass, 'children' => []],
+                ],
+            ]),
+            'test/windows' => $this->block('test/windows', [], [
+                'type' => 'test/box',
+                'version' => 1,
+                'props' => new stdClass,
+                'children' => [
+                    ['type' => 'test/window', 'version' => 1, 'props' => new stdClass, 'children' => []],
+                    ['type' => 'test/window', 'id' => 'second', 'version' => 1, 'props' => ['press' => ['do' => 'open', 'target' => 'second']], 'children' => []],
+                ],
+            ]),
+            'test/panel' => $this->block('test/panel', [], actions: ['open', 'close']),
         ]);
 
         $cases = [
@@ -68,6 +89,8 @@ class ExpandTest extends TestCase
             ]],
             'a default, and an optional prop left out' => ['type' => 'test/card', 'props' => ['title' => 'A']],
             'every prop given' => ['type' => 'test/card', 'props' => ['title' => 'A', 'note' => 'B', 'size' => 'sm']],
+            'an action of the page, and those of the tree' => ['id' => 'a', 'type' => 'test/window', 'props' => ['press' => ['do' => 'open', 'target' => 'elsewhere']]],
+            'the same composite twice inside another' => ['id' => 'a', 'type' => 'test/windows', 'props' => new stdClass],
             'a composite in a composite' => ['type' => 'test/pair', 'props' => ['first' => 'A']],
         ];
 
@@ -88,8 +111,9 @@ class ExpandTest extends TestCase
     /**
      * @param  array<string, array<string, string>>  $props
      * @param  array<string, mixed>|null  $tree
+     * @param  list<string>  $actions
      */
-    private function block(string $type, array $props, ?array $tree = null): BlockDefinition
+    private function block(string $type, array $props, ?array $tree = null, array $actions = []): BlockDefinition
     {
         $object = fn (mixed $value): stdClass => json_decode(json_encode($value, JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
 
@@ -100,10 +124,11 @@ class ExpandTest extends TestCase
             title: $type,
             description: 'For the test.',
             props: $object(['type' => 'object', 'additionalProperties' => false, 'properties' => (object) $props]),
-            children: $type === 'test/box' ? ['*'] : [],
+            children: $type === 'test/box' || $type === 'test/panel' ? ['*'] : [],
             fixtures: [],
             tree: $tree === null ? null : $object($tree),
             directory: '',
+            actions: $actions,
         );
     }
 }

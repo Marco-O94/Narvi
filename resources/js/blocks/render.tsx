@@ -1,7 +1,10 @@
 import type { ComponentType, ReactNode } from 'react';
+import { BlockId } from '@/blocks/actions';
 
 /** A block after composites are expanded on the server: primitives only. */
 export type BlockNode = {
+    /** Only of a block that an action can have as its target. */
+    id?: string;
     type: string;
     props: Record<string, unknown>;
     children: BlockNode[];
@@ -36,17 +39,23 @@ export function RenderBlock({
 
     const props = node.data ? { ...node.props, data: node.data } : node.props;
 
-    if (node.children.length === 0) {
-        return <Component {...props} />;
-    }
-
     return (
-        <Component {...props}>
-            {node.children.map((child, index) => (
-                // A stored tree has no stable identity below the instance, and it never reorders.
-                // eslint-disable-next-line react/no-array-index-key
-                <RenderBlock key={index} node={child} components={components} />
-            ))}
-        </Component>
+        <BlockId id={node.id}>
+            {node.children.length === 0 ? (
+                <Component {...props} />
+            ) : (
+                <Component {...props}>
+                    {node.children.map((child, index) => (
+                        <RenderBlock
+                            // A stored tree has no stable identity below the instance, and it never reorders.
+                            // eslint-disable-next-line react/no-array-index-key
+                            key={index}
+                            node={child}
+                            components={components}
+                        />
+                    ))}
+                </Component>
+            )}
+        </BlockId>
     );
 }

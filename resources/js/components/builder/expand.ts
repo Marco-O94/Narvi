@@ -1,11 +1,13 @@
 import type { BlockNode } from '@/blocks/render';
 import { fits, schemaType } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
-import { typeOf } from '@/components/blocks/tree';
+import { retarget, typeOf } from '@/components/blocks/tree';
 import type { BlockType } from '@/components/blocks/tree';
 
 /** A part of a composite, ready to draw: a primitive. */
 export type Part = {
+    /** Only of a block that an action can have as its target. */
+    id?: string;
     type: string;
     props: Props;
     children: Part[];
@@ -34,7 +36,7 @@ export function originOf(
  * together. In the browser so that a letter written on the page is drawn at once. Null when a part is not installed.
  */
 export function expand(
-    node: { type: string; props: Props; children?: BlockNode[] },
+    node: { id?: string; type: string; props: Props; children?: BlockNode[] },
     catalogue: BlockType[],
     depth = 0,
 ): Part | null {
@@ -53,6 +55,7 @@ export function expand(
         return children.includes(null)
             ? null
             : {
+                  ...(definition.actions && { id: node.id }),
                   type: node.type,
                   props: node.props,
                   children: children as Part[],
@@ -61,11 +64,26 @@ export function expand(
     }
 
     return bind(
-        definition.tree,
+        scoped(definition.tree, node.id ?? ''),
         { ...defaultsOf(definition), ...node.props },
         catalogue,
         depth + 1,
     );
+}
+
+/** The tree with ids for one instance of the composite alone, as Actions::scoped() gives it on the server. */
+export function scoped(tree: BlockNode, scope: string): BlockNode {
+    const name = (id: string) => (id === tree.id ? scope : `${scope}/${id}`);
+    const node = (one: BlockNode, place: string): BlockNode => ({
+        ...one,
+        id: name(one.id ?? `#${place}`),
+        props: retarget(one.props, name),
+        children: one.children.map((child, index) =>
+            node(child, `${place}.${index}`),
+        ),
+    });
+
+    return { ...node(tree, ''), id: scope };
 }
 
 export const defaultsOf = ({ props }: BlockType): Props =>
@@ -83,10 +101,14 @@ function bind(
 ): Part | null {
     const bound: Record<string, string> = {};
     const props = resolve(node.props, given, '', bound) as Props;
-    const inner = typeOf(catalogue, node.type)?.tree;
+    const type = typeOf(catalogue, node.type);
 
-    if (inner) {
-        const part = expand({ type: node.type, props }, catalogue, depth + 1);
+    if (type?.tree) {
+        const part = expand(
+            { id: node.id, type: node.type, props },
+            catalogue,
+            depth + 1,
+        );
 
         return part && through(part, bound);
     }
@@ -94,11 +116,11 @@ function bind(
     const children = node.children.map((child) =>
         bind(child, given, catalogue, depth + 1),
     );
-    const known = typeOf(catalogue, node.type) !== undefined;
 
-    return !known || depth > 64 || children.includes(null)
+    return !type || depth > 64 || children.includes(null)
         ? null
         : {
+              ...(type.actions && { id: node.id }),
               type: node.type,
               props,
               children: children as Part[],

@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { useTarget } from "@/blocks/actions"
 import { cn } from "@/lib/utils"
 
 /** One panel for each tab, with the child in the same place. The children left over are in the last panel, so none is lost. */
@@ -21,10 +22,18 @@ function Tabs({
   const selected = Math.min(chosen, last)
   const contents = React.Children.toArray(children)
 
+  const after = selected === last ? 0 : selected + 1
+  const before = selected === 0 ? last : selected - 1
+
+  useTarget(
+    (what, index) => setChosen(what === "show" ? index - 1 : what === "next" ? after : before),
+    { controls: id }
+  )
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     const next = {
-      ArrowRight: selected === last ? 0 : selected + 1,
-      ArrowLeft: selected === 0 ? last : selected - 1,
+      ArrowRight: after,
+      ArrowLeft: before,
       Home: 0,
       End: last,
     }[event.key]
@@ -37,7 +46,7 @@ function Tabs({
   }
 
   return (
-    <div data-slot="tabs">
+    <div id={id} data-slot="tabs">
       {/* On a narrow page the row scrolls. */}
       <div className="overflow-x-auto">
         <div

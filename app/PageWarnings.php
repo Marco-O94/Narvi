@@ -47,6 +47,15 @@ final class PageWarnings
     /** @var array<string, true> the types of the blocks that show something */
     private array $types = [];
 
+    /** @var list<array{stdClass, string}> each action and where it is */
+    private array $actions = [];
+
+    /** @var list<array{string|null, string}> the id of each window without a button of its own, and where it is */
+    private array $windows = [];
+
+    /** @var array<string, true> the ids of the navigations that have no menu to open */
+    private array $unfolded = [];
+
     private function __construct(private readonly BlockRegistry $registry) {}
 
     /**
@@ -64,6 +73,20 @@ final class PageWarnings
 
         foreach ($found->links as [$link, $path]) {
             $found->follow($link, $path, $page);
+        }
+
+        $opened = array_map(fn (array $action): string => $action[0]->target, array_filter($found->actions, fn (array $action): bool => in_array($action[0]->do, ['open', 'toggle'], true)));
+
+        foreach ($found->windows as [$id, $path]) {
+            if ($id === null || ! in_array($id, $opened, true)) {
+                $found->warn($path, 'action', __('Nothing opens this window. Give it a button with "label", or open it with the "action" of a button, an image or a styled text.'), $id);
+            }
+        }
+
+        foreach ($found->actions as [$action, $path]) {
+            if (isset($found->unfolded[$action->target])) {
+                $found->warn($path, 'action', __('This navigation has no menu to open: its links are always there. Let it fold on a phone, or remove the action.'), $action->target);
+            }
         }
 
         $missing = Media::missing(array_column($found->images, 0));
@@ -147,6 +170,20 @@ final class PageWarnings
             }
 
             $this->headings[] = [(int) $level, $at($place)];
+        }
+
+        if ($node->type === 'core/dialog' && ! isset($props->label)) {
+            $this->windows[] = [$node->id ?? null, $path];
+        }
+
+        if ($node->type === 'core/nav' && ($props->fold ?? 'never') === 'never' && isset($node->id)) {
+            $this->unfolded[$node->id] = true;
+        }
+
+        foreach ((array) $this->registry->blocks[$node->type]->props->properties as $name => $prop) {
+            if (($prop->role ?? null) === 'action' && isset($props->{$name})) {
+                $this->actions[] = [$props->{$name}, $at("/props/$name")];
+            }
         }
 
         if ($node->type === 'core/box' && isset($props->anchor)) {

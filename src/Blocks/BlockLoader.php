@@ -31,6 +31,7 @@ final class BlockLoader
         'label' => ['string'],
         'image' => ['string'],
         'alt' => ['string'],
+        'action' => ['object'],
     ];
 
     /**
@@ -102,6 +103,7 @@ final class BlockLoader
             directory: $directory,
             installed: $installed,
             data: $manifest->data ?? null,
+            actions: $manifest->actions ?? [],
         );
     }
 
@@ -224,7 +226,9 @@ final class BlockLoader
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', "The role \"$role\" is for a prop of the type ".implode(' or ', self::ROLES[$role]).'.', $role);
             } elseif ($role === 'heading' && isset($property->items) && ($property->items->type !== 'string' || $path !== '/props')) {
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A list with the role "heading" holds the titles of the child blocks, so its items are texts and it is a prop of the block itself.', $role);
-            } elseif (isset($seen[$role]) && ! in_array($role, ['heading', 'text', 'quote', 'list'], true)) {
+            } elseif ($role === 'action' && ($path !== '/props' || ! Actions::isSchema($property))) {
+                $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A prop with the role "action" is a prop of the block itself, with "do", an enum of some of '.implode(', ', Actions::ALL).', "target", a string, and when it can show one of several "index", an integer. Copy the one of core/button.', $role);
+            } elseif (isset($seen[$role]) && ! in_array($role, ['heading', 'text', 'quote', 'list', 'action'], true)) {
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', "Another prop of this object has the role \"$role\", and only one can.", $role);
             }
 
@@ -313,7 +317,23 @@ final class BlockLoader
 
         $declared = array_keys(get_object_vars($manifest->props->properties));
 
-        return $this->checkNodeBindings($manifest->tree, '/tree', $declared);
+        $ids = self::ids($manifest->tree);
+
+        return [
+            ...$this->checkNodeBindings($manifest->tree, '/tree', $declared),
+            ...array_map(
+                fn (string $id): Violation => new Violation(self::MANIFEST, '/tree', 'unique', 'Two blocks of the tree have this id.', $id),
+                array_values(array_unique(array_diff_key($ids, array_unique($ids)))),
+            ),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function ids(stdClass $node): array
+    {
+        return array_merge(isset($node->id) ? [$node->id] : [], ...array_map(self::ids(...), $node->children));
     }
 
     /**

@@ -44,6 +44,11 @@
             "required": ["type", "version", "props", "children"],
             "additionalProperties": false,
             "properties": {
+                "id": {
+                    "description": "Only for a block that an action in the same tree has as its target.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
                 "type": {
                     "$ref": "#/$defs/type"
                 },

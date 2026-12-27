@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import * as React from "react"
 
+import { useTarget } from "@/blocks/actions"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -20,6 +21,7 @@ function Carousel({
   slideClassName?: string
   children?: React.ReactNode
 }) {
+  const id = React.useId()
   const track = React.useRef<HTMLDivElement>(null)
   const [atStart, setAtStart] = React.useState(true)
   const [atEnd, setAtEnd] = React.useState(false)
@@ -45,8 +47,21 @@ function Carousel({
   const move = (direction: 1 | -1) =>
     track.current!.scrollBy({ left: direction * track.current!.clientWidth })
 
+  useTarget(
+    (what, index) => {
+      const shown = track.current!.children as HTMLCollectionOf<HTMLElement>
+
+      if (what !== "show") {
+        move(what === "next" ? 1 : -1)
+      } else if (shown[index - 1]) {
+        track.current!.scrollTo({ left: shown[index - 1].offsetLeft - shown[0].offsetLeft })
+      }
+    },
+    { controls: id }
+  )
+
   return (
-    <section data-slot="carousel" aria-roledescription="carousel" aria-label={label}>
+    <section id={id} data-slot="carousel" aria-roledescription="carousel" aria-label={label}>
       <div
         ref={track}
         role="group"

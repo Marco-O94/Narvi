@@ -152,6 +152,110 @@
                     }
                 ]
             }
+        },
+        {
+            "type": "test/window",
+            "version": 1,
+            "kind": "composite",
+            "title": "test/window",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "press": {
+                        "type": "object"
+                    }
+                }
+            },
+            "children": [],
+            "tree": {
+                "type": "test/panel",
+                "id": "panel",
+                "version": 1,
+                "props": {
+                    "action": {
+                        "do": "close",
+                        "target": "panel"
+                    }
+                },
+                "children": [
+                    {
+                        "type": "test/panel",
+                        "id": "inner",
+                        "version": 1,
+                        "props": {
+                            "action": {
+                                "$bind": "press"
+                            },
+                            "other": {
+                                "do": "open",
+                                "target": "inner"
+                            }
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/panel",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "type": "test/windows",
+            "version": 1,
+            "kind": "composite",
+            "title": "test/windows",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+            },
+            "children": [],
+            "tree": {
+                "type": "test/box",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/window",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    },
+                    {
+                        "type": "test/window",
+                        "id": "second",
+                        "version": 1,
+                        "props": {
+                            "press": {
+                                "do": "open",
+                                "target": "second"
+                            }
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "type": "test/panel",
+            "version": 1,
+            "kind": "primitive",
+            "title": "test/panel",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+            },
+            "children": ["*"],
+            "tree": null,
+            "actions": ["open", "close"]
         }
     ],
     "cases": [
@@ -298,6 +402,130 @@
                             "text": "Fixed"
                         },
                         "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "an action of the page, and those of the tree",
+            "node": {
+                "id": "a",
+                "type": "test/window",
+                "props": {
+                    "press": {
+                        "do": "open",
+                        "target": "elsewhere"
+                    }
+                },
+                "children": []
+            },
+            "expanded": {
+                "id": "a",
+                "type": "test/panel",
+                "props": {
+                    "action": {
+                        "do": "close",
+                        "target": "a"
+                    }
+                },
+                "children": [
+                    {
+                        "id": "a/inner",
+                        "type": "test/panel",
+                        "props": {
+                            "action": {
+                                "do": "open",
+                                "target": "elsewhere"
+                            },
+                            "other": {
+                                "do": "open",
+                                "target": "a/inner"
+                            }
+                        },
+                        "children": []
+                    },
+                    {
+                        "id": "a/#.1",
+                        "type": "test/panel",
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "the same composite twice inside another",
+            "node": {
+                "id": "a",
+                "type": "test/windows",
+                "props": {},
+                "children": []
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "id": "a/#.0",
+                        "type": "test/panel",
+                        "props": {
+                            "action": {
+                                "do": "close",
+                                "target": "a/#.0"
+                            }
+                        },
+                        "children": [
+                            {
+                                "id": "a/#.0/inner",
+                                "type": "test/panel",
+                                "props": {
+                                    "other": {
+                                        "do": "open",
+                                        "target": "a/#.0/inner"
+                                    }
+                                },
+                                "children": []
+                            },
+                            {
+                                "id": "a/#.0/#.1",
+                                "type": "test/panel",
+                                "props": {},
+                                "children": []
+                            }
+                        ]
+                    },
+                    {
+                        "id": "a/second",
+                        "type": "test/panel",
+                        "props": {
+                            "action": {
+                                "do": "close",
+                                "target": "a/second"
+                            }
+                        },
+                        "children": [
+                            {
+                                "id": "a/second/inner",
+                                "type": "test/panel",
+                                "props": {
+                                    "action": {
+                                        "do": "open",
+                                        "target": "a/second"
+                                    },
+                                    "other": {
+                                        "do": "open",
+                                        "target": "a/second/inner"
+                                    }
+                                },
+                                "children": []
+                            },
+                            {
+                                "id": "a/second/#.1",
+                                "type": "test/panel",
+                                "props": {},
+                                "children": []
+                            }
+                        ]
                     }
                 ]
             }

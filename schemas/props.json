@@ -79,6 +79,7 @@
                         "label",
                         "image",
                         "alt",
+                        "action",
                         "none"
                     ]
                 },

@@ -3,6 +3,7 @@
 namespace Narvi\Core\Pages;
 
 use Closure;
+use Narvi\Core\Blocks\Actions;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
@@ -29,7 +30,8 @@ final readonly class PageValidator
      */
     public function check(mixed $blocks): array
     {
-        return $this->violations($blocks);
+        // Whether a target is there, and what it can do, is known only of blocks that can be expanded.
+        return $this->violations($blocks) ?: (new Actions($this->registry))->check($blocks, 'page');
     }
 
     /**

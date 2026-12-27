@@ -14,6 +14,7 @@ import PageController from '@/actions/App/Http/Controllers/Admin/PageController'
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import type { BlockNode } from '@/blocks/render';
 import { ImageDialog } from '@/components/blocks/image-input';
+import { ActionTargetsContext } from '@/components/blocks/action-input';
 import { AnchorsContext } from '@/components/blocks/link-input';
 import { usePreviewWidth } from '@/components/blocks/preview';
 import type { Order } from '@/components/blocks/field';
@@ -49,6 +50,7 @@ import {
     setProps,
     spotFor,
     startBlock,
+    targetsOf,
 } from '@/components/builder/document';
 import type { PageDocument, Spot } from '@/components/builder/document';
 import { beginDrag } from '@/components/builder/drag/drag';
@@ -1042,6 +1044,11 @@ export function Builder({
             t('Add :title', { title: type.title }),
         );
 
+    const targets = useMemo(
+        () => targetsOf(blocks, catalogue),
+        [blocks, catalogue],
+    );
+
     // The anchors of a header or a footer have the address of whichever page is open.
     const anchors = {
         path: sitePart ? null : doc.path,
@@ -1255,71 +1262,83 @@ export function Builder({
                                         )}
                                         {tab === 'edit' &&
                                             (located && block ? (
-                                                <EditTab
-                                                    block={block}
-                                                    parent={located.parent}
-                                                    type={typeOf(
-                                                        catalogue,
-                                                        block.type,
-                                                    )}
-                                                    errors={
-                                                        errors[block.id] ?? {}
-                                                    }
-                                                    part={part}
-                                                    onPart={setPart}
-                                                    onSelect={go}
-                                                    onAddInside={() =>
-                                                        openTab('add')
-                                                    }
-                                                    catalogue={catalogue}
-                                                    onMenu={(button) =>
-                                                        setOpen({
-                                                            what: 'menu',
-                                                            at: button.getBoundingClientRect(),
-                                                        })
-                                                    }
-                                                    onDuplicate={
-                                                        actions.duplicate
-                                                    }
-                                                    onDelete={removeBlock}
-                                                    onChange={(props, list) => {
-                                                        if (list) {
-                                                            arrangeList(
-                                                                block,
-                                                                props,
-                                                                list,
-                                                            );
-
-                                                            return;
+                                                <ActionTargetsContext
+                                                    value={targets}
+                                                >
+                                                    <EditTab
+                                                        block={block}
+                                                        parent={located.parent}
+                                                        type={typeOf(
+                                                            catalogue,
+                                                            block.type,
+                                                        )}
+                                                        errors={
+                                                            errors[block.id] ??
+                                                            {}
                                                         }
-
-                                                        const path =
-                                                            changedPath(
-                                                                block.props,
-                                                                props,
-                                                            );
-                                                        change(
-                                                            t('Change :title', {
-                                                                title: titleOf(
+                                                        part={part}
+                                                        onPart={setPart}
+                                                        onSelect={go}
+                                                        onAddInside={() =>
+                                                            openTab('add')
+                                                        }
+                                                        catalogue={catalogue}
+                                                        onMenu={(button) =>
+                                                            setOpen({
+                                                                what: 'menu',
+                                                                at: button.getBoundingClientRect(),
+                                                            })
+                                                        }
+                                                        onDuplicate={
+                                                            actions.duplicate
+                                                        }
+                                                        onDelete={removeBlock}
+                                                        onChange={(
+                                                            props,
+                                                            list,
+                                                        ) => {
+                                                            if (list) {
+                                                                arrangeList(
                                                                     block,
+                                                                    props,
+                                                                    list,
+                                                                );
+
+                                                                return;
+                                                            }
+
+                                                            const path =
+                                                                changedPath(
+                                                                    block.props,
+                                                                    props,
+                                                                );
+                                                            change(
+                                                                t(
+                                                                    'Change :title',
+                                                                    {
+                                                                        title: titleOf(
+                                                                            block,
+                                                                        ),
+                                                                    },
                                                                 ),
-                                                            }),
-                                                            (doc) => ({
-                                                                ...doc,
-                                                                blocks: setProps(
-                                                                    doc.blocks,
-                                                                    block.id,
-                                                                    () => props,
-                                                                ),
-                                                            }),
-                                                            {
-                                                                key:
-                                                                    path &&
-                                                                    `props/${block.id}/${path}`,
-                                                            },
-                                                        );
-                                                    }}
-                                                />
+                                                                (doc) => ({
+                                                                    ...doc,
+                                                                    blocks: setProps(
+                                                                        doc.blocks,
+                                                                        block.id,
+                                                                        () =>
+                                                                            props,
+                                                                    ),
+                                                                }),
+                                                                {
+                                                                    key:
+                                                                        path &&
+                                                                        `props/${block.id}/${path}`,
+                                                                },
+                                                            );
+                                                        }}
+                                                    />
+                                                </ActionTargetsContext>
                                             ) : (
                                                 <p className="p-4 text-sm/6 text-pretty text-muted-foreground">
                                                     {t(

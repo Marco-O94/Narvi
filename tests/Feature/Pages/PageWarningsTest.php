@@ -122,6 +122,23 @@ class PageWarningsTest extends TestCase
                 [self::block('core/dialog', ['label' => 'A', 'title' => 'A'])],
                 ['/0 [empty]'],
             ],
+            'a window without a button that nothing opens' => [
+                [
+                    self::block('core/dialog', ['title' => 'A'], [self::block('core/divider')]),
+                    self::block('core/dialog', ['title' => 'B'], [self::block('core/divider')], 'opened'),
+                    self::block('core/dialog', ['title' => 'C'], [self::block('core/button', ['label' => 'Close', 'action' => ['do' => 'close', 'target' => 'closed']])], 'closed'),
+                    self::block('core/styled-text', ['text' => 'More', 'action' => ['do' => 'open', 'target' => 'opened']]),
+                ],
+                ['/0 [action]', '/2 [action]'],
+            ],
+            'a navigation without a menu' => [
+                [
+                    self::block('core/nav', ['label' => 'A', 'links' => [['label' => 'A', 'href' => '/']]], id: 'plain'),
+                    self::block('core/nav', ['label' => 'B', 'links' => [['label' => 'A', 'href' => '/']], 'fold' => 'phone'], id: 'folds'),
+                    ...array_map(fn (string $id): stdClass => self::block('core/button', ['label' => 'Menu', 'action' => ['do' => 'toggle', 'target' => $id]]), ['plain', 'folds']),
+                ],
+                ['/2/props/action [action]'],
+            ],
             'tabs with more or fewer children than labels' => [
                 [self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one'), $wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']], [$wide('halves', 'one')]), self::block('core/tabs', ['label' => 'A', 'labels' => ['a', 'b']])],
                 ['/1/props/labels [tabs]', '/2/props/labels [tabs]'],
@@ -133,8 +150,8 @@ class PageWarningsTest extends TestCase
      * @param  array<string, mixed>  $props
      * @param  list<stdClass>  $children
      */
-    private static function block(string $type, array $props = [], array $children = []): stdClass
+    private static function block(string $type, array $props = [], array $children = [], ?string $id = null): stdClass
     {
-        return (object) ['id' => 'b'.self::$id++, 'type' => $type, 'version' => 1, 'props' => json_decode((string) json_encode((object) $props)), 'children' => $children];
+        return (object) ['id' => $id ?? 'b'.self::$id++, 'type' => $type, 'version' => 1, 'props' => json_decode((string) json_encode((object) $props)), 'children' => $children];
     }
 }

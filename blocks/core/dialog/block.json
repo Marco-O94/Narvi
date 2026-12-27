@@ -9,7 +9,6 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-            "label",
             "title"
         ],
         "properties": {
@@ -18,7 +17,7 @@
                 "role": "none",
                 "pattern": "\\S",
                 "maxLength": 60,
-                "description": "The text of the button, not blank. Two to four words that say what opens, such as \"See the opening hours\"."
+                "description": "The text of the button, not blank. Two to four words that say what opens, such as \"See the opening hours\". Leave it out for a window without a button of its own: then the \"action\" of a core/button, a core/image or a core/styled-text must open it."
             },
             "title": {
                 "type": "string",
@@ -70,5 +69,6 @@
     },
     "children": [
         "*"
-    ]
+    ],
+    "actions": ["open", "close", "toggle"]
 }

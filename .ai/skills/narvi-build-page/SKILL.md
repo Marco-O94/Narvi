@@ -140,7 +140,10 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - For a very large opening title of one to three short words use a `core/styled-text` with `level` 1 and the size `5xl`. Its `direction` `vertical` is for a few characters, such as two kanji: say what they mean in a text beside them.
     - For behaviour there are `core/tabs`, `core/dialog`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
       everybody must read does not go in a closed tab, in a window or in the second slide.
-        - `core/dialog` is a button that opens a window with its child blocks. Use it for details that only some visitors want, such as a size guide, the full terms or a form. **Never hide in it what everybody must read**, such as a price, a condition or the main content. Its `title` is a title of level 2, so those inside have level 3. A link cannot open it.
+        - `core/dialog` is a button that opens a window with its child blocks. Use it for details that only some visitors want, such as a size guide, the full terms or a form. **Never hide in it what everybody must read**, such as a price, a condition or the main content. Its `title` is a title of level 2, so those inside have level 3. A link cannot open it, and an `action` can.
+        - **To let one block act on another** give the other an `id`, and send `action` to a `core/button`, a `core/image` or a `core/styled-text`, in place of `href`: `{"do": "open", "target": "size-guide"}`. `actions` of `list_blocks` says what a block can do: `open`, `close` and `toggle` a `core/dialog`, `show` with an
+          `index` from 1, `next` and `previous` for `core/tabs` and `core/carousel`, and `toggle` for a `core/nav` that folds. Nothing else exists: for a part of the page use a link to an `anchor`. For a photo that opens its own window leave out the `label` of the `core/dialog`, and write in the `alt` of the photo what opens.
+          Say that something opens: a photo alone does not, so add a short text such as "See the details". Keep the button of tabs or slides close to them, because the page does not scroll there.
         - `core/tabs` takes one child block for each of its `labels`, in the same order. Only the position ties the two: when you add, move or remove a label, do the same with its child. For more under one label use a `core/stack`.
         - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.
@@ -149,7 +152,7 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - Write real content. If you miss a fact, ask: [never make it up](#what-you-never-make-up).
 
 4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
-   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label, a section or a column with nothing in it.
+   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label, a window that nothing opens, a section or a column with nothing in it.
 5. **Call `save_page`** with `path`, `title`, `description`, `blocks` and your `composites`. Write a `description` for every page: one or two
    sentences on what the visitor finds. Add a `seo_title` only when the `title` and the name of the site do not say it. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
    and the `revision` in the result. **Saved does not mean ready**: a draft is saved also when it is unfinished. If `publishable` is `false`, `violations` says what is left to fix.
@@ -331,6 +334,7 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
 5. **Look at the page**, if you can open addresses, or ask the user to look: the checks do not see whether the design is good. In light and in dark, and as narrow as a phone.
 
 - A composite that stands in a `core/grid`, such as a price plan, starts with a `core/box`, not with a `core/section`.
+- A block of a tree has an `id` only when an `action` written in the same tree acts on it, such as a card whose photo opens its own window. The page can use the composite many times. To act on a block of the page, bind the `action` to a prop with the schema that `core/button` has for it.
 - A tree is fixed: it cannot repeat a part for each item of a list, or leave one out. Write as many parts as the page needs, or two composites.
 - Let the theme decide the look. In a group highlight one thing only, and keep one level 1 heading in the page.
 - For the header or the footer, call `install_block` first and `save_site` after.

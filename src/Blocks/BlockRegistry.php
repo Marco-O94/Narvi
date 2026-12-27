@@ -183,6 +183,7 @@ final readonly class BlockRegistry
             'children' => $block->children,
             'tree' => $block->tree,
             ...$block->data === null ? [] : ['data' => $block->data->source],
+            ...$block->actions === [] ? [] : ['actions' => $block->actions],
         ], array_values($this->blocks));
     }
 
@@ -229,6 +230,10 @@ final readonly class BlockRegistry
         // Loose, because 1.0 is a valid integer in JSON Schema and a float in PHP.
         if ($block !== null && $node->version != $block->version) {
             $violations[] = new Violation($file, $path.'/version', 'version', "The installed version of \"$block->type\" is $block->version.", $node->version);
+        }
+
+        if ($block !== null && $violations === []) {
+            $violations = Actions::ofProps($node->props, $block->props, $file, $path.'/props');
         }
 
         // Only primitives reach the browser, so a composite counts as what it becomes, unless something is wrong and it is not expanded.
@@ -318,7 +323,7 @@ final readonly class BlockRegistry
      * Replace every composite under an instance by its tree, leaving primitives only.
      *
      * Call it only on instances that passed check(), but for blocks that are not there: each becomes what answer() leaves of
-     * a block without an answer.
+     * a block without an answer. Only the blocks that an action can have as its target keep their id.
      */
     public function expand(stdClass $node): stdClass
     {
@@ -329,10 +334,11 @@ final readonly class BlockRegistry
         }
 
         if ($block->tree !== null) {
-            return $this->expand($this->tree($block, $node->props));
+            return $this->expand($this->tree($block, $node->props, $node->id ?? ''));
         }
 
         return (object) [
+            ...$block->actions !== [] && isset($node->id) ? ['id' => $node->id] : [],
             'type' => $node->type,
             'props' => $node->props,
             'children' => array_map($this->expand(...), $node->children),
@@ -380,15 +386,17 @@ final readonly class BlockRegistry
     /**
      * A composite's tree with its bindings replaced by the given props, or by the default of a prop that is left out: a composite
      * has no component that could fall back to it.
+     *
+     * @param  string|null  $scope  the id of the instance, to give the blocks of the tree ids of their own
      */
-    public function tree(BlockDefinition $composite, stdClass $props): stdClass
+    public function tree(BlockDefinition $composite, stdClass $props, ?string $scope = null): stdClass
     {
         $defaults = array_map(
             fn (stdClass $prop): mixed => $prop->default,
             array_filter(get_object_vars($composite->props->properties ?? new stdClass), fn (stdClass $prop): bool => property_exists($prop, 'default')),
         );
 
-        return self::resolve($composite->tree, (object) [...$defaults, ...get_object_vars($props)]);
+        return self::resolve($scope === null || $composite->tree === null ? $composite->tree : Actions::scoped($composite->tree, $scope), (object) [...$defaults, ...get_object_vars($props)]);
     }
 
     private static function resolve(mixed $value, stdClass $props): mixed

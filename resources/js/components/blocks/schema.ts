@@ -18,7 +18,7 @@ export type PropSchema = {
     maxLength?: number;
     pattern?: string;
     format?: string;
-    /** What the prop is in the Markdown of a page, such as "label": the text of a link or of a button. */
+    /** What the prop is in the Markdown of a page, such as "label": the text of a link or of a button. "action" is what a press does. */
     role?: string;
     items?: PropSchema;
     minItems?: number;

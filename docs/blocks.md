@@ -84,6 +84,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the
       tree gets it when the instance omits the prop. Validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
+- `actions` lists what a press on another block can make this one do, for a primitive: see [Actions between blocks](#actions-between-blocks).
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data. The builder shows the usual values
   in words for people, such as "Small", "Normal" and "Large", and makes words of any other: `with-seconds` is "With seconds".
@@ -103,6 +104,7 @@ A page is also there [as Markdown](site.md#pages-as-markdown), and PHP writes it
 | `label`   | string                       | The words of the link                                                                                                                                                                                              |
 | `image`   | string, an address           | An image                                                                                                                                                                                                           |
 | `alt`     | string                       | The words of the image. When they are empty the image is a decoration, and is left out                                                                                                                             |
+| `action`  | object                       | Nothing. It is what a press does to another block: see [Actions between blocks](#actions-between-blocks)                                                                                                           |
 | `none`    | any                          | Nothing, such as the name of a button                                                                                                                                                                              |
 
 ```json
@@ -249,6 +251,7 @@ Rules:
 - A binding also works on a style choice, such as the `variant` of a button: declare a prop with the values of the child, or some of them.
 - Every other key starting with `$` is reserved, at any depth of a tree's props.
 - A composite accepts no children.
+- A block of the tree has no `id`, unless an [action](#actions-between-blocks) of the same tree acts on it.
 
 ## Layout blocks
 
@@ -270,7 +273,7 @@ runtime, also [in the call that saves the page](mcp.md#composites-with-a-page). 
   blocks bring are removed.
 - `columnSpan` and `rowSpan` of a `core/box` work only directly inside a `core/grid`. A composite whose tree starts with a `core/box` can stand there too, such as a price plan.
 - `anchor` of a `core/box` names a place of the page: `/services#prices` leads to the box with the anchor `prices`.
-- `href` of a `core/styled-text` makes it a link, also `mailto:` and `tel:`, which `core/button` and `core/nav` do not take.
+- `href` of a `core/styled-text` makes it a link, also `mailto:` and `tel:`, which `core/button` and `core/nav` do not take. Its `action` [acts on another block](#actions-between-blocks) in place of leading somewhere.
 - `tabletColumns` of a `core/grid` sets the columns between a phone and a large screen. Use 1 when a narrow column holds a panel or a list.
 - For a narrow part that starts where the wide ones do, put a `core/box` with a `width` in a section of the usual width. The width `narrow` of a `core/section` is in the middle of the page.
 - A `core/grid` counts its columns by the width of the page, not by the width of the box it is in. In a narrow box use a `core/stack`.
@@ -317,7 +320,7 @@ Three whole ones, a pricing table, an opening beside an image and a row of logos
 What they cannot do yet:
 
 - **Tables**, such as a list of prices or opening times with columns. Use a row of `core/stack` for each line.
-- **A tile that is one link.** Put a `core/button`, or a `core/styled-text` with an `href`, inside it.
+- **A tile that is one link, or one button.** Put a `core/button`, or a `core/styled-text` with an `href` or an `action`, inside it.
 - **Another image in the dark theme.**
 - **A part for each item of a list, or one that is left out when a prop is missing.** The tree of a composite is fixed. Write the number of items that the page needs, or a second composite.
 - **Behaviour** that [no block has](#blocks-with-behaviour), such as a cart. That is a primitive: code, which enters through the repository.
@@ -355,6 +358,7 @@ What they cannot do yet:
 | `core/spacer`    | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                                                                                                     |
 
 - What is hidden, in a closed tab, a closed window or a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
+- A `core/dialog` without a `label` has no button of its own, and takes no place in the page: an [action](#actions-between-blocks) of another block opens it.
 - The builder draws a `core/dialog` open, under its button, so that its blocks are edited like any other. In its preview the button opens the window.
 - The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page. In the preview of the builder that is the window of the panel, also when the page is as wide as a phone.
 - The menu of a `core/nav` that folds is a `<details>`, as that of the [change of language](#the-change-of-language): it opens without JavaScript, and says whether it is open. Escape closes it, and so does a press on one of its links, which can lead to a part of the same page.
@@ -362,6 +366,77 @@ What they cannot do yet:
 - `hover` of a `core/image` makes it a little larger under the pointer. It is a decoration: nothing is said only there, and it is off for visitors who asked for less movement.
 - The words that these blocks add, such as the name of a button, are optional props with an English default. Write them on a site in another language.
 - The public site downloads the code of these blocks, except the spacer and the navigation, only for a page that has them: `resources/js/blocks/public-components.ts` names them.
+
+### Actions between blocks
+
+A press on one block can act on another one of the same page. `core/button`, `core/image` and `core/styled-text` take a prop `action`:
+
+```json
+{ "do": "open", "target": "size-guide" }
+```
+
+`target` is the `id` of a block, and `do` is one of a closed list:
+
+| `do`                      | What it does                                                             | Blocks                          |
+| ------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
+| `open`, `close`, `toggle` | Opens a window, closes it, or does the one of the two that is left       | `core/dialog`                   |
+| `toggle`                  | Opens or closes the menu of a navigation, which has one only with `fold` | `core/nav`                      |
+| `show`, with an `index`   | Shows one tab or slide. The first is 1                                   | `core/tabs` and `core/carousel` |
+| `next`, `previous`        | Shows the one after or before. Tabs start again, and slides stop         | `core/tabs` and `core/carousel` |
+
+- **It is data, and no code.** `resources/js/blocks/actions.tsx` runs it, and knows only this list. There is no action to scroll, which a link to an [anchor](#layout-blocks) does, none to show or hide any other block, and none that takes what a visitor writes.
+- `action` and `href` exclude each other, a `core/button` needs one of the two, and a `core/image` with an `action` needs an `alt`, which is the name of the button.
+- The validator refuses, with the rule `action`, a target that is not there, one that cannot do it, and an `index` of no tab or slide. The header, the page and the footer each have their own ids: an action never leaves its own.
+- What is pressed is a `<button>`. `aria-expanded` says whether what it opens is open, and `aria-controls` names tabs, slides and menus. The focus goes into a window and comes back to what opened it. Tabs and slides leave it where it is, and the page does not scroll to them: put the button near.
+- Without JavaScript an action does nothing. What a window or a tab holds is in the HTML all the same.
+- In the builder a person chooses the block by what it says, and then what the press does. A press there selects, as on any block, and acts in the preview.
+
+**In a composite.** Bind an `action` as any other prop, with a prop that has the same schema: its target is then a block of the page. An action that is written in the tree acts on a block of the same tree, to which you give an `id`. That id holds in each
+use of the composite alone, so a page can have the same card with its window many times. The `id` of the instance in the page leads to the first block of the tree: a composite that starts with a `core/dialog` can be opened too.
+
+```json
+{
+    "type": "core/stack",
+    "version": 1,
+    "props": {},
+    "children": [
+        {
+            "type": "core/image",
+            "version": 1,
+            "props": {
+                "src": { "$bind": "photo" },
+                "alt": { "$bind": "name" },
+                "action": { "do": "open", "target": "more" }
+            },
+            "children": []
+        },
+        {
+            "id": "more",
+            "type": "core/dialog",
+            "version": 1,
+            "props": { "title": { "$bind": "name" } },
+            "children": []
+        }
+    ]
+}
+```
+
+**A new block that is pressed** copies the prop `action` of `core/button`, with `"role": "action"`, and draws `<ActionButton does={action}>` from `@/blocks/actions` in place of its link. The prop is of the block itself, and not of an item of a list.
+
+**A new block that is a target** lists what it can do in `actions` of its `block.json`, and runs it with `useTarget`, from the same module:
+
+```tsx
+import { useTarget } from '@/blocks/actions';
+
+const [open, setOpen] = useState(false);
+
+useTarget((what) => setOpen(what === 'open' || (what === 'toggle' && !open)), {
+    isOpen: open,
+});
+```
+
+`isOpen` is for one that opens and closes, and `controls` is the `id` of an element that is always in the page. For `show` the function gets the `index` as its second argument, and the validator counts the texts of the list with the role `heading`, or else the children.
+The tabs, the carousel, the window and the menu of `@/components/ui/` already do their part. Another word for `do` is a change of the engine, in `Narvi\Core\Blocks\Actions`, `actions.tsx` and `schemas/block.json`.
 
 ### The map
 
@@ -486,18 +561,19 @@ with `file` relative to the project.
 
 Checks that only read files run first, on every block. The source rules parse `index.tsx`, so they need Node, but no build:
 
-| Rule               | Meaning                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the contract rules | Everything in this document, per block.                                                                                                                 |
-| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                          |
-| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                           |
-| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                            |
-| `version`          | An instance names a version other than the installed one.                                                                                               |
-| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                  |
-| `cycle`            | A composite contains itself, directly or through other composites.                                                                                      |
-| the source rules   | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`. |
-| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                    |
-| `source`           | No installed module answers the `data.source` of a block.                                                                                               |
+| Rule               | Meaning                                                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the contract rules | Everything in this document, per block.                                                                                                                           |
+| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                    |
+| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                     |
+| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                      |
+| `version`          | An instance names a version other than the installed one.                                                                                                         |
+| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                            |
+| `cycle`            | A composite contains itself, directly or through other composites.                                                                                                |
+| the source rules   | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`.           |
+| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                              |
+| `action`           | A press has two things to do or none, or an [action](#actions-between-blocks) written in a tree acts on a block that the tree does not have or that cannot do it. |
+| `source`           | No installed module answers the `data.source` of a block.                                                                                                         |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -574,15 +650,15 @@ content, and runs axe on whole pages. Without `NARVI_BROWSER_URL` it is skipped.
 `resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It lists what a
 component may use, and refuses the rest:
 
-| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `ConsentBanner` and `ConsentButton` of `@/lib/consent`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                        |
-| `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                       |
-| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                        |
-| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
-| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                                                                                                                                                                     |
-| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `target` is `_blank`, `_self`, `_parent` or `_top`, written in the code. `BlockForm` is written as in [Sending data](#sending-data)                                                                                              |
-| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                          |
+| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `ActionButton` and `useTarget` of `@/blocks/actions`, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `ConsentBanner` and `ConsentButton` of `@/lib/consent`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules |
+| `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                                      |
+| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                                       |
+| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object                |
+| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                                                                                                                                                                                    |
+| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `target` is `_blank`, `_self`, `_parent` or `_top`, written in the code. `BlockForm` is written as in [Sending data](#sending-data)                                                                                                             |
+| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                                         |
 
 `safeUrl`, from `@/lib/safe-url`, returns an address that starts with `https://` or with a single `/`, and `undefined` for any other.
 Keep the `pattern` in the schema of the prop too: it tells who writes the page what is wrong. Copy it from `href` of `core/button`: it names the spaces of Unicode (`\\p{Z}` and `\ufeff`),

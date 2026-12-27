@@ -8,6 +8,7 @@ import {
     useContext,
 } from 'react';
 import type { ComponentType, FragmentInstance, ReactNode } from 'react';
+import { BlockId } from '@/blocks/actions';
 import { components } from '@/blocks/components';
 import type { Props } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
@@ -77,7 +78,9 @@ export const CanvasBlock = memo(function CanvasBlock({
                 block={block}
                 title={typeOf(catalogue, type)?.title ?? type}
             >
-                <Drawn block={block} place={place} />
+                <BlockId id={id}>
+                    <Drawn block={block} place={place} />
+                </BlockId>
             </BlockBoundary>
         </Fragment>
     );
@@ -198,33 +201,35 @@ function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
     }
 
     return (
-        <OriginsContext value={part.origins}>
-            <TypeContext value={part.type}>
-                <Answered
-                    type={type}
-                    stored={stored.props}
-                    props={drawable(type.props, part.props) as Props}
-                >
-                    {(props) =>
-                        part.children.length === 0 ? (
-                            <Block {...props} />
-                        ) : (
-                            <Block {...props}>
-                                {part.children.map((child, index) => (
-                                    <DrawnPart
-                                        // The parts of a composite never reorder.
-                                        // eslint-disable-next-line react/no-array-index-key
-                                        key={index}
-                                        part={child}
-                                        stored={stored.children[index]}
-                                    />
-                                ))}
-                            </Block>
-                        )
-                    }
-                </Answered>
-            </TypeContext>
-        </OriginsContext>
+        <BlockId id={part.id}>
+            <OriginsContext value={part.origins}>
+                <TypeContext value={part.type}>
+                    <Answered
+                        type={type}
+                        stored={stored.props}
+                        props={drawable(type.props, part.props) as Props}
+                    >
+                        {(props) =>
+                            part.children.length === 0 ? (
+                                <Block {...props} />
+                            ) : (
+                                <Block {...props}>
+                                    {part.children.map((child, index) => (
+                                        <DrawnPart
+                                            // The parts of a composite never reorder.
+                                            // eslint-disable-next-line react/no-array-index-key
+                                            key={index}
+                                            part={child}
+                                            stored={stored.children[index]}
+                                        />
+                                    ))}
+                                </Block>
+                            )
+                        }
+                    </Answered>
+                </TypeContext>
+            </OriginsContext>
+        </BlockId>
     );
 }
 

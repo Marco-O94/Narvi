@@ -64,6 +64,31 @@
                 "default": "none",
                 "description": "What the image does under the pointer. \"zoom\" makes it slowly a little larger inside its frame, and nothing for visitors who asked for less movement or have no pointer. A decoration: use it for the photos of one group, not for logos or diagrams."
             },
+            "action": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What a press does to another block of the page. The image is then a button, such as {\"do\": \"open\", \"target\": \"size-guide\"} for the core/dialog with that \"id\". \"actions\" of get_block says what each block can do. The \"alt\" is then the name of the button.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": ["open", "close", "toggle", "show", "next", "previous"],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    }
+                }
+            },
             "showCredit": {
                 "type": "boolean",
                 "default": false,

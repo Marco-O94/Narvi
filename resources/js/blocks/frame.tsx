@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { Component } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { ActionScope } from '@/blocks/actions';
 import { LanguageHint } from '@/blocks/language-hint';
 import type { AlsoIn } from '@/blocks/language-hint';
 import { publicComponents } from '@/blocks/public-components';
@@ -117,13 +118,17 @@ export function Frame({
 }
 
 export function Blocks({ blocks }: { blocks: BlockNode[] }) {
-    return blocks.map((block, index) => (
-        // The blocks come from the server and never reorder here.
-        // eslint-disable-next-line react/no-array-index-key
-        <BlockBoundary key={index}>
-            <RenderBlock node={block} components={publicComponents} />
-        </BlockBoundary>
-    ));
+    return (
+        <ActionScope>
+            {blocks.map((block, index) => (
+                // The blocks come from the server and never reorder here.
+                // eslint-disable-next-line react/no-array-index-key
+                <BlockBoundary key={index}>
+                    <RenderBlock node={block} components={publicComponents} />
+                </BlockBoundary>
+            ))}
+        </ActionScope>
+    );
 }
 
 /** Leaves out a block that fails to render, instead of the whole page. React logs the error to the console. */

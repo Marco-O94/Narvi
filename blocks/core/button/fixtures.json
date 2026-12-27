@@ -42,5 +42,13 @@
             "variant": "link",
             "newTab": true
         }
+    },
+    {
+        "name": "opens-a-window",
+        "props": {
+            "label": "How to measure",
+            "action": { "do": "open", "target": "size-guide" },
+            "variant": "outline"
+        }
     }
 ]

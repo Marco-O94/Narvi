@@ -78,6 +78,7 @@ class GetBlock extends NarviTool
             'description' => $block->description,
             'props' => $block->props,
             'children' => $block->children,
+            ...$block->actions === [] ? [] : ['actions' => $block->actions],
             'fixtures' => $block->fixtures,
             ...$block->data === null ? [] : ['data' => $block->data],
             ...$block->tree === null ? [] : ['tree' => $block->tree],

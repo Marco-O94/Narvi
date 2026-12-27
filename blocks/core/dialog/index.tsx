@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { useTarget } from '@/blocks/actions';
 import { blockButtonVariants } from '@/components/ui/block-button';
 import {
     Dialog,
@@ -18,7 +19,7 @@ const widths = {
 };
 
 type Props = {
-    label: string;
+    label?: string;
     title: string;
     variant?: 'primary' | 'secondary' | 'outline' | 'link';
     size?: 'sm' | 'md' | 'lg';
@@ -37,6 +38,11 @@ export default function DialogBlock({
     children,
 }: Props) {
     const [open, setOpen] = useState(false);
+    useTarget(
+        (what) => setOpen(what === 'open' || (what === 'toggle' && !open)),
+        { isOpen: open },
+    );
+
     const titleStyle = 'pr-8 text-xl/7 font-semibold wrap-break-word';
     const content = (
         // The window is outside the page, so it is the container of the blocks in it.
@@ -47,16 +53,18 @@ export default function DialogBlock({
         </div>
     );
 
-    return (
-        <div className="max-w-full not-first:mt-2">
+    const parts = (
+        <>
             <Dialog open={open} onOpenChange={(next) => setOpen(next)}>
-                <DialogTrigger
-                    className={`cursor-pointer ${blockButtonVariants({ variant, size })}`}
-                >
-                    <span className="min-w-0 wrap-break-word">
-                        <BlockText at="label" value={label} />
-                    </span>
-                </DialogTrigger>
+                {label && (
+                    <DialogTrigger
+                        className={`cursor-pointer ${blockButtonVariants({ variant, size })}`}
+                    >
+                        <span className="min-w-0 wrap-break-word">
+                            <BlockText at="label" value={label} />
+                        </span>
+                    </DialogTrigger>
+                )}
                 <DialogContent
                     aria-describedby={undefined}
                     closeLabel={closeLabel}
@@ -89,6 +97,13 @@ export default function DialogBlock({
                     {content}
                 </div>
             )}
-        </div>
+        </>
+    );
+
+    // Without a button nothing of it takes a place in the page, also not the gap around an empty element.
+    return label ? (
+        <div className="max-w-full not-first:mt-2">{parts}</div>
+    ) : (
+        parts
     );
 }

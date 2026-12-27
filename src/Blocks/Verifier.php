@@ -190,7 +190,17 @@ final class Verifier
             $required = (object) array_intersect_key(get_object_vars($fixture->props), array_flip($block->props->required ?? []));
 
             foreach (["with fixture \"$fixture->name\"" => $fixture->props, "with fixture \"$fixture->name\" and no optional props" => $required] as $case => $props) {
-                foreach ($registry->check($registry->tree($block, $props), BlockLoader::MANIFEST, '/tree') as $violation) {
+                $found = $registry->check($registry->tree($block, $props), BlockLoader::MANIFEST, '/tree');
+
+                if ($found === []) {
+                    $instance = (object) ['id' => '', 'type' => $block->type, 'version' => $block->version, 'props' => $props, 'children' => []];
+                    $found = array_map(
+                        fn (Violation $violation): Violation => new Violation($violation->file, '/tree', $violation->rule, $violation->message, $violation->found),
+                        (new Actions($registry))->check([$instance], BlockLoader::MANIFEST, onlyInside: true),
+                    );
+                }
+
+                foreach ($found as $violation) {
                     if (! isset($seen[$violation->path.' '.$violation->rule])) {
                         $seen[$violation->path.' '.$violation->rule] = true;
                         $violations[] = new Violation($violation->file, $violation->path, $violation->rule, "$violation->message ($case)", $violation->found);

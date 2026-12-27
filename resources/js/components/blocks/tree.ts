@@ -1,3 +1,4 @@
+import type { What } from '@/blocks/actions';
 import type { BlockNode } from '@/blocks/render';
 import { initialValue } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
@@ -24,6 +25,8 @@ export type BlockType = {
     tree?: BlockNode | null;
     /** The function of a module that says what the block shows, on each view of the page. */
     data?: string;
+    /** What the action of another block can make it do. */
+    actions?: What[];
 };
 
 /** Messages of one block, by JSON Pointer inside it. "" is the block itself. */
@@ -137,12 +140,40 @@ export type Moves = Record<
     BlockInstance[] | undefined
 >;
 
-/** A copy of a block with new ids, for it and for all that is inside it. */
-export const copyOf = (block: BlockInstance): BlockInstance => ({
-    ...block,
-    id: crypto.randomUUID(),
-    children: block.children.map(copyOf),
-});
+/** The same props with another id for the target of each action, as Actions::retarget() does on the server. */
+export const retarget = (props: Props, rename: (id: string) => string): Props =>
+    Object.fromEntries(
+        Object.entries(props).map(([name, value]) => {
+            const { do: what, target } = (value ?? {}) as Props;
+
+            return [
+                name,
+                what !== undefined && typeof target === 'string'
+                    ? { ...(value as Props), target: rename(target) }
+                    : value,
+            ];
+        }),
+    );
+
+/** A copy of a block with new ids, for it and for all that is inside it. An action inside it acts on the copy of its target. */
+export function copyOf(block: BlockInstance): BlockInstance {
+    const ids = new Map(
+        walk([block]).map(({ id }) => [id, crypto.randomUUID() as string]),
+    );
+    const copy = ({
+        id,
+        props,
+        children,
+        ...rest
+    }: BlockInstance): BlockInstance => ({
+        ...rest,
+        id: ids.get(id)!,
+        props: retarget(props, (target) => ids.get(target) ?? target),
+        children: children.map(copy),
+    });
+
+    return copy(block);
+}
 
 /**
  * Turn the server's errors, keyed by position ("blocks/0/children/1/props/level"), into errors by block id,

@@ -96,6 +96,7 @@ In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `la
   a block when you edit it or move it.
 - Which blocks exist, the props they take and the children they accept: `/admin/blocks`, the MCP tool
   `list_blocks`, or `blocks/*/*/block.json` and `storage/app/blocks/*/*/block.json`.
+- An [`action`](blocks.md#actions-between-blocks), such as that of a button which opens a window, names another block of the page by its `id`: write both ids yourself.
 - Store a composite as itself, never its tree. It is expanded each time the page is shown.
 - An agent can send the composites that a page needs in the call that saves it: see [Composites with a page](mcp.md#composites-with-a-page). Such a page
   is checked by `Installer::install()`, with the same validator and the blocks as they will be.
@@ -145,17 +146,18 @@ into the list of blocks:
 }
 ```
 
-| Rule                             | Meaning                                                                                                    |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| the rules of `schemas/page.json` | The list is malformed, or longer than 200 blocks. When one fails, only these are reported                  |
-| `storage`                        | The content holds a NUL character, or a number too large to represent. Reported alone                      |
-| `unique`                         | Two blocks have the same `id`. Reported on the second one                                                  |
-| `reference`                      | No block of that type is installed                                                                         |
-| `version`                        | The instance names a version other than the installed one                                                  |
-| `children`                       | The parent does not accept a child of that type                                                            |
-| `size`                           | The page, once expanded, is more than 5000 blocks or 1 MB of props, or a block nests deeper than 64 levels |
-| the rules of the block's `props` | A prop is missing, unknown or not valid. `format` on a text is a link whose address is not accepted        |
-| `published`                      | Never alone: the page is public, so it is not saved with the other violations                              |
+| Rule                             | Meaning                                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the rules of `schemas/page.json` | The list is malformed, or longer than 200 blocks. When one fails, only these are reported                                                                             |
+| `storage`                        | The content holds a NUL character, or a number too large to represent. Reported alone                                                                                 |
+| `unique`                         | Two blocks have the same `id`. Reported on the second one                                                                                                             |
+| `reference`                      | No block of that type is installed                                                                                                                                    |
+| `version`                        | The instance names a version other than the installed one                                                                                                             |
+| `children`                       | The parent does not accept a child of that type                                                                                                                       |
+| `size`                           | The page, once expanded, is more than 5000 blocks or 1 MB of props, or a block nests deeper than 64 levels                                                            |
+| the rules of the block's `props` | A prop is missing, unknown or not valid. `format` on a text is a link whose address is not accepted                                                                   |
+| `action`                         | A press on a block does [something to another one](blocks.md#actions-between-blocks) that is not in the list, or that it cannot do. Looked for once the rest is right |
+| `published`                      | Never alone: the page is public, so it is not saved with the other violations                                                                                         |
 
 The 5000 blocks and the 1 MB (1,048,576 bytes of JSON) are counted from the top of the page: each top-level block that
 goes over a limit is reported. A text counts each time the tree of a composite repeats it.

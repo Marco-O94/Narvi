@@ -7,6 +7,7 @@ import type {
     RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { ActionScope } from '@/blocks/actions';
 import { Frame } from '@/blocks/frame';
 import type { BlockNode } from '@/blocks/render';
 import { locate, typeOf } from '@/components/blocks/tree';
@@ -617,7 +618,7 @@ export function Canvas({
             '[role=tab]:not([aria-selected=true]), details:not([open]) > summary, [aria-roledescription=carousel] > button, [aria-roledescription=carousel] button',
         );
 
-        if (isSelected && opener) {
+        if (isSelected && opener && !target.closest('[data-action]')) {
             return;
         }
 
@@ -717,7 +718,7 @@ export function Canvas({
 
     const places = blocks.map((_, index) => placeOf(blocks, index, catalogue));
     const built = (
-        <>
+        <ActionScope>
             <BlockTextContext value={isPreview ? null : EditableText}>
                 <CanvasContext value={tools}>
                     {blocks.map((block, index) => (
@@ -730,7 +731,7 @@ export function Canvas({
                 </CanvasContext>
             </BlockTextContext>
             {!isPreview && end}
-        </>
+        </ActionScope>
     );
 
     return (
@@ -842,7 +843,7 @@ export function Canvas({
                                 'bg-background [background-image:var(--texture)] text-foreground',
                                 !isPreview &&
                                     // A dialog of the page is drawn open, or nobody could write in it.
-                                    "[&_[data-block]_[data-closed-dialog]]:flex [&_[data-type='core/spacer']]:bg-current/5",
+                                    "[&_[data-block]_[data-closed-dialog]]:flex [&_[data-closed-dialog][data-block]]:flex [&_[data-type='core/spacer']]:bg-current/5",
                             )}
                         >
                             <DialogThemeContext value={theme}>

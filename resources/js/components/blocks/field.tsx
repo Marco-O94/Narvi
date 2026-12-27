@@ -10,6 +10,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { inSentences } from '@/components/blocks/block-groups';
+import { ActionInput } from '@/components/blocks/action-input';
 import { ImageInput } from '@/components/blocks/image-input';
 import { LinkInput } from '@/components/blocks/link-input';
 import {
@@ -110,7 +111,21 @@ export function ObjectFields({
                     path={`${path}/${name}`}
                     errors={errors}
                     onChange={(next, { alt, order } = {}) => {
-                        const { [name]: _, ...others } = value;
+                        // A press does one thing: what is chosen last takes the place of the other.
+                        const rival = { action: 'link', link: 'action' }[
+                            property.role ?? ''
+                        ];
+                        const kept =
+                            rival && next !== undefined && next !== ''
+                                ? Object.fromEntries(
+                                      Object.entries(value).filter(
+                                          ([other]) =>
+                                              schema.properties?.[other]
+                                                  ?.role !== rival,
+                                      ),
+                                  )
+                                : value;
+                        const { [name]: _, ...others } = kept;
 
                         if (
                             alt &&
@@ -125,7 +140,7 @@ export function ObjectFields({
                             next === undefined ||
                                 (!required && isBlank(property, next))
                                 ? others
-                                : { ...value, ...others, [name]: next },
+                                : { ...kept, ...others, [name]: next },
                             order && { name, order },
                         );
                     }}
@@ -193,6 +208,23 @@ function Field({ value: given, ...others }: FieldProps) {
             *
         </span>
     );
+
+    if (schema.role === 'action') {
+        return (
+            <ActionInput
+                label={label}
+                hint={description}
+                error={
+                    Object.entries(errors).find(([at]) =>
+                        `${at}/`.startsWith(`${path}/`),
+                    )?.[1]
+                }
+                schema={schema}
+                value={value}
+                onChange={onChange}
+            />
+        );
+    }
 
     if (!options && (type === 'object' || type === 'array')) {
         const fields =

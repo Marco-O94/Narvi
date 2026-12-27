@@ -4,6 +4,7 @@ import {
     accepts,
     locate,
     replace,
+    retarget,
     trail,
     typeOf,
 } from '@/components/blocks/tree';
@@ -11,7 +12,7 @@ import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { endFor, takerOf } from '@/components/builder/document';
 import type { Spot } from '@/components/builder/document';
 import { partOfProp } from '@/components/builder/edit-tab';
-import { defaultsOf, resolve } from '@/components/builder/expand';
+import { defaultsOf, resolve, scoped } from '@/components/builder/expand';
 import type { Root } from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
 
@@ -149,14 +150,24 @@ export function separate(
     }
 
     const given = { ...defaultsOf(type), ...place.block.props };
+    // The first block takes the place of the composite, also as the target of an action.
+    const ids = new Map([[id, id]]);
+    const idOf = (inTree: string) => {
+        const known = ids.get(inTree) ?? crypto.randomUUID();
+        ids.set(inTree, known);
+
+        return known;
+    };
     const make = (node: NonNullable<BlockType['tree']>): BlockInstance => ({
-        id: crypto.randomUUID(),
+        id: idOf(node.id!),
         type: node.type,
         version: typeOf(catalogue, node.type)?.version ?? 1,
-        props: resolve(node.props, given) as Props,
+        props: retarget(resolve(node.props, given) as Props, (target) =>
+            target.startsWith(`${id}/`) ? idOf(target) : target,
+        ),
         children: node.children.map(make),
     });
-    const made = make(type.tree);
+    const made = make(scoped(type.tree, id));
 
     return {
         id: made.id,

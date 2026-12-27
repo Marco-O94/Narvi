@@ -16,6 +16,7 @@ final readonly class BlockDefinition
      * @param  list<stdClass>  $fixtures
      * @param  stdClass|null  $tree  only for composite blocks
      * @param  stdClass|null  $data  what the server adds on each view: "source", the function of a module, and "schema", what it gives. Only for primitive blocks
+     * @param  list<string>  $actions  what an action of another block can make it do, from Actions::ALL. Only for primitive blocks
      * @param  bool  $installed  installed at runtime, instead of shipped with the code
      */
     public function __construct(
@@ -31,6 +32,7 @@ final readonly class BlockDefinition
         public string $directory,
         public bool $installed = false,
         public ?stdClass $data = null,
+        public array $actions = [],
     ) {}
 
     /**

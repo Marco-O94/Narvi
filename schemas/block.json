@@ -120,6 +120,15 @@
                 }
             }
         },
+        "actions": {
+            "description": "For a primitive that opens, closes or moves: what a press on another block can make it do. Its component runs them with useTarget.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+                "enum": ["open", "close", "toggle", "show", "next", "previous"]
+            }
+        },
         "tree": {
             "$ref": "node.json#/$defs/template"
         }
@@ -138,7 +147,8 @@
             "children": {
                 "maxItems": 0
             },
-            "data": false
+            "data": false,
+            "actions": false
         }
     },
     "else": {

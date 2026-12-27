@@ -4,6 +4,7 @@ namespace App;
 
 use Closure;
 use Illuminate\Support\Str;
+use Narvi\Core\Blocks\Actions;
 use Narvi\Core\Blocks\BlockRegistry;
 use stdClass;
 
@@ -98,7 +99,10 @@ final readonly class BlockTexts
      */
     private static function stored(stdClass $node): stdClass
     {
-        return (object) ['id' => (string) Str::uuid(), 'type' => $node->type, 'version' => 1, 'props' => $node->props, 'children' => array_map(self::stored(...), $node->children)];
+        // An id of the tree of a composite is not one that a page can store.
+        $id = fn (string $id): string => str_contains($id, '/') ? hash('xxh128', $id) : $id;
+
+        return (object) ['id' => isset($node->id) ? $id($node->id) : (string) Str::uuid(), 'type' => $node->type, 'version' => 1, 'props' => Actions::retarget($node->props, $id), 'children' => array_map(self::stored(...), $node->children)];
     }
 
     /**

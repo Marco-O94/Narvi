@@ -60,5 +60,6 @@
     },
     "children": [
         "*"
-    ]
+    ],
+    "actions": ["show", "next", "previous"]
 }
