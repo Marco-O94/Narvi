@@ -115,7 +115,7 @@ final class MarkupFilter
             $id = substr((string) $use->getAttribute('href'), 1);
             $shape = preg_match(self::NAME, $id) === 1 ? $body->querySelector("#$id") : null;
 
-            if ($shape?->querySelector('use') !== null) {
+            if ($shape?->localName === 'use' || $shape?->querySelector('use') !== null) {
                 $this->refuse('element', 'A <use> shows a shape that holds no other <use>.', "#$id");
             }
 
