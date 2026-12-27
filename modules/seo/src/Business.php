@@ -64,7 +64,10 @@ final readonly class Business
         $ids = Arr::only($this->facts, self::PAGES);
         $paths = array_filter($ids) === [] ? [] : Page::query()->whereKey(array_filter($ids))
             ->when($published, fn ($query) => $query->whereNotNull('published_at'))
-            ->when($trashed, fn ($query) => $query->withTrashed())->pluck('path', 'id')->all();
+            // Not when another page has taken its path: that one would seem to be chosen.
+            ->when($trashed, fn ($query) => $query->withTrashed()->where(fn ($query) => $query
+                ->whereNull('deleted_at')->orWhereNotIn('path', Page::query()->select('path'))))
+            ->pluck('path', 'id')->all();
 
         return array_map(fn (?int $id): ?string => $paths[$id ?? 0] ?? null, $ids);
     }

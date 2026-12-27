@@ -106,6 +106,10 @@ class BusinessTest extends TestCase
         // The screen leaves out a page that is gone and that nobody changed.
         $this->put('/admin/seo/business', ['revision' => 1, 'name' => 'Oak', 'contact_page' => ''])->assertSessionHasNoErrors();
         $this->assertSame([$old->id, null], [Business::current()->facts['about_page'], Business::current()->facts['contact_page']]);
+
+        // Another page at its path is not the one that was chosen.
+        Page::factory()->create(['path' => '/old']);
+        $this->get('/admin/seo/business')->assertInertia(fn (Assert $page) => $page->where('facts.about_page', null));
     }
 
     /**
