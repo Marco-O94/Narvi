@@ -305,6 +305,20 @@ final readonly class Site
     }
 
     /**
+     * The pages with a look of their own that the theme among these values would make hard to read. Ask before save(): the theme of today changes nothing.
+     *
+     * @param  array<string, mixed>  $values  by the names of the properties above
+     * @return list<Violation> as Page::notReadableWith() gives them
+     */
+    public function pagesNotReadableWith(array $values): array
+    {
+        $theme = $values['theme'] ?? $this->theme;
+
+        // Loose, because PostgreSQL gives the two modes of a colour back in another order.
+        return $theme == $this->theme ? [] : Page::notReadableWith($theme);
+    }
+
+    /**
      * Whether the pages are also there as Markdown, with /llms.txt. Only AI services read them, so the choice about those counts.
      */
     public function offersMarkdown(): bool

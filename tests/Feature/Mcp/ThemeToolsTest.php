@@ -196,6 +196,22 @@ class ThemeToolsTest extends TestCase
         $this->assertSame('lg', Site::current()->theme->radius);
     }
 
+    public function test_an_old_theme_that_comes_back_names_the_pages_that_do_not_go_with_it(): void
+    {
+        NarviServer::tool(SaveTheme::class, ['revision' => 0, 'text' => ['light' => '#111111', 'dark' => null]])->assertOk();
+        NarviServer::tool(SaveTheme::class, ['revision' => 1, 'text' => ['light' => null, 'dark' => null]])->assertOk();
+        Page::factory()->create(['path' => '/night', 'layout' => 'blank', 'theme' => (object) ['background' => (object) ['light' => '#101010', 'dark' => null]]]);
+
+        foreach ([true, false] as $dryRun) {
+            NarviServer::tool(RestoreSiteRevision::class, ['restore' => 1, 'revision' => 2, 'dry_run' => $dryRun])->assertOk()
+                ->assertStructuredContentPaths(['warnings.0.rule' => 'page', 'warnings.0.found' => '/night', 'revision' => $dryRun ? 2 : 3]);
+        }
+
+        // Not with a state whose theme is that of today.
+        NarviServer::tool(SaveSite::class, ['revision' => 3, 'name' => 'Oak'])->assertOk();
+        NarviServer::tool(RestoreSiteRevision::class, ['restore' => 3, 'revision' => 4])->assertOk()->assertStructuredContentPath('warnings', []);
+    }
+
     public function test_a_state_from_before_the_themes_comes_back_with_the_default_one(): void
     {
         Site::current()->save(['name' => 'Oak']);

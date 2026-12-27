@@ -9,7 +9,6 @@ use App\Http\Requests\Admin\SiteRequest;
 use App\Http\Requests\Admin\SiteTextsRequest;
 use App\Installation\Checks;
 use App\Listing;
-use App\Models\Page;
 use App\Models\Redirect;
 use App\Models\Revision;
 use App\RevisionConflict;
@@ -70,9 +69,7 @@ class SiteController extends Controller
         RevisionConflict::check('site', $request->integer('revision'), $site->revision);
 
         $values = $request->site();
-        // Loose, because PostgreSQL gives the two modes of a colour back in another order.
-        $theme = $values['theme'] ?? $site->theme;
-        $pages = $theme == $site->theme ? [] : array_column(Page::notReadableWith($theme), 'found');
+        $pages = array_column($site->pagesNotReadableWith($values), 'found');
 
         // The editor stays open: what it sends next is based on this change, and not on one that came after it.
         Inertia::flash('revision', $site->save($values));
@@ -184,10 +181,13 @@ class SiteController extends Controller
         }
 
         $changed = explode('/', Site::changedAfter($restore) ?? 'history');
+        $pages = array_column($site->pagesNotReadableWith($values), 'found');
 
-        Inertia::flash('toast', $site->save($values, "restored revision $restore") === $site->revision
-            ? ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and what agents may do stay as they are.', ['revision' => $restore])]
-            : ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
+        Inertia::flash('toast', match (true) {
+            $site->save($values, "restored revision $restore") === $site->revision => ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and what agents may do stay as they are.', ['revision' => $restore])],
+            $pages === [] => ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])],
+            default => ['type' => 'warning', 'message' => __('Revision :revision restored. These pages have colours of their own that no longer go with the site, and are hard to read: :pages.', ['revision' => $restore, 'pages' => implode(', ', $pages)])],
+        });
 
         // Where the change was made that is undone now: the builder of a header or of a footer, their texts in another language, the dashboard, or
         // a section of the settings.

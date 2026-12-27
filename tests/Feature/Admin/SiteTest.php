@@ -219,6 +219,10 @@ class SiteTest extends TestCase
             ->assertInertiaFlash('toast.type', 'warning')->assertInertiaFlash('toast.message', 'Site saved. These pages have colours of their own that no longer go with it, and are hard to read: /night.');
         // Not again with each other setting.
         $this->putJson(route('admin.site.update'), self::site(['revision' => 1, 'name' => 'Oak']))->assertInertiaFlash('toast.type', 'success');
+
+        $this->post(route('admin.site.restore', 0), ['revision' => 2])->assertInertiaFlash('toast.type', 'success');
+        $this->post(route('admin.site.restore', 1), ['revision' => 3])->assertInertiaFlash('toast.type', 'warning')
+            ->assertInertiaFlash('toast.message', 'Revision 1 restored. These pages have colours of their own that no longer go with the site, and are hard to read: /night.');
     }
 
     public function test_an_unsaved_theme_is_checked_and_derived_without_storing_it(): void
