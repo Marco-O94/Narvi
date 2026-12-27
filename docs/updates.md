@@ -181,6 +181,9 @@ The version that you go back to has its own caches, which may be from before a [
 
 The migrations of a release leave the database usable for the version before it, unless its **Upgrade notes** say that it cannot be undone. In that case only a backup from before the update takes you back, without what was written since.
 
+What was made with something that only the newer version has stays stored, and the version before does not show it: a page leaves out such a block, and with a new font, colour or image in the theme the site has the
+default theme. It is all there again after you update again.
+
 ## Updating by hand
 
 For a site without cron and without a terminal that can run `narvi:update`, or when a message says so. [Back up](install.md#backup-and-restore) first. Download the archive from the
