@@ -697,6 +697,11 @@ final class StyleFilter
 
         $css = trim($css);
 
+        // A style is written inside a <style> element: nothing in it may read as the end of one.
+        if (str_contains($css, '</')) {
+            self::refuse($wrong, '</');
+        }
+
         $isWhole = match ($rule) {
             '@starting-style' => $css === '',
             '@media' => $css !== '',

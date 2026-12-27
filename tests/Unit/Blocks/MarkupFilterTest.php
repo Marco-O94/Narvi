@@ -333,6 +333,7 @@ class MarkupFilterTest extends TestCase
             'a rule that is not closed' => ['p { top: 0'],
             'a rule closed twice' => ['p { top: 0 } }'],
             'a condition that is not closed' => ['@media (width > 1px) { p { top: 0 }'],
+            'the end of an element in a condition' => ['@media (width > 1px) </style> { p { top: 0 } }', '</'],
             'a sign of HTML' => ['<!-- p { top: 0 } -->', '!-- p { top: 0 } -->'],
             'an element of the site as a container' => ['@container page (width > 1px) { p { top: 0 } }'],
             'a style as a condition' => ['@container style(--a: 1) { p { top: 0 } }'],
