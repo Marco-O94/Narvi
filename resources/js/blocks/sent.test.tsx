@@ -189,6 +189,7 @@ test('a name that the built code uses, and an export that it would turn into a m
     ).resolves.toContain('exports.default');
 });
 
+// It starts Node once for each source: slow where the machine is.
 test('the rules refuse the same in a page as in Node, where a server may have none', () => {
     const directory = mkdtempSync(`${tmpdir()}/narvi-rules-`);
     const file = `${directory}/index.tsx`;
@@ -236,7 +237,7 @@ test('the rules refuse the same in a page as in Node, where a server may have no
             block,
         )[0].rule,
     ).toBe('import');
-});
+}, 60_000);
 
 test('after an error whoever pressed a button of the block goes on from its place', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
