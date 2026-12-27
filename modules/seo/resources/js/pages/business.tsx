@@ -200,10 +200,10 @@ export default function Business({
             // What is not on screen stays as it was saved: JSON leaves out what is undefined.
             hours: place ? sentHours : undefined,
             ...(place && { exceptions, latitude, longitude }),
-            // Nobody can choose such a page, so it is the one that was saved, and it stays.
+            // The page that was saved stays, also when it is gone by now and its path would be refused.
             ...Object.fromEntries(
                 pageFields
-                    .filter((name) => isGone(data[name]))
+                    .filter((name) => data[name] === saved[name])
                     .map((name) => [name, undefined]),
             ),
             revision,

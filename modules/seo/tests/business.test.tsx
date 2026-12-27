@@ -79,18 +79,14 @@ const facts = (changed: Partial<Facts> = {}) =>
 
 let root: Root;
 
-const show = (value: Facts) =>
+const contactPage = { title: 'Reach us', path: '/contact' };
+
+const show = (
+    value: Facts,
+    pages = [contactPage, { title: 'Who we are', path: '/about' }],
+) =>
     act(() =>
-        root.render(
-            <Business
-                facts={value}
-                revision={3}
-                pages={[
-                    { title: 'Reach us', path: '/contact' },
-                    { title: 'Who we are', path: '/about' },
-                ]}
-            />,
-        ),
+        root.render(<Business facts={value} revision={3} pages={pages} />),
     );
 
 const press = (name: string) =>
@@ -217,20 +213,20 @@ test('the focus goes to the button that adds when the last row goes', () => {
     expect(document.activeElement?.textContent).toBe('Add days');
 });
 
+const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+const options = () => [...document.querySelectorAll('[role=option]')];
+const choose = (id: string, text: string) => {
+    act(() => field(id).click());
+    act(() =>
+        (
+            options().find(({ textContent }) =>
+                textContent?.startsWith(text),
+            ) as HTMLElement
+        ).click(),
+    );
+};
+
 test('a page is one of those that visitors can open, and one that is gone stays until it is changed', () => {
-    const field = (id: string) =>
-        document.getElementById(id) as HTMLInputElement;
-    const options = () => [...document.querySelectorAll('[role=option]')];
-    const choose = (id: string, text: string) => {
-        act(() => field(id).click());
-        act(() =>
-            (
-                options().find(({ textContent }) =>
-                    textContent?.startsWith(text),
-                ) as HTMLElement
-            ).click(),
-        );
-    };
     show(
         facts({
             about_page: '/old',
@@ -261,4 +257,14 @@ test('a page is one of those that visitors can open, and one that is gone stays 
     choose('about_page', 'No page');
     press('Save');
     expect(sent.mock.calls[1][1].about_page).toBe('');
+});
+
+test('a page that was chosen and is gone before the save is sent again, and not left out', () => {
+    show(facts({ about_page: '/old' }));
+    choose('about_page', 'Who we are');
+    answer.errors = { about_page: 'No page has this path.' };
+    press('Save');
+    show(facts({ about_page: '/old' }), [contactPage]);
+    press('Save');
+    expect(sent.mock.calls[1][1].about_page).toBe('/about');
 });
