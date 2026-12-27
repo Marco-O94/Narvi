@@ -42,6 +42,13 @@ abstract class NarviTool extends Tool
         'per_page' => ['nullable', 'integer:strict', 'between:1,100'],
     ];
 
+    /** The texts of a page beside its blocks. */
+    protected const array PAGE_TEXTS = [
+        'title' => ['required', 'string', 'max:255', self::NO_NUL],
+        'seo_title' => ['nullable', 'string', 'max:255', self::NO_NUL],
+        'description' => ['nullable', 'string', self::NO_NUL],
+    ];
+
     /** Of the value in a violation: the caller sent it, so the start is enough to know it again. */
     private const int MAX_FOUND = 200;
 

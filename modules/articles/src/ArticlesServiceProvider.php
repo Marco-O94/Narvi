@@ -56,6 +56,7 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->tool('articles', ListCategories::class);
         $modules->tool('articles', SaveCategory::class);
         $modules->tool('articles', ListArticles::class);
+        $modules->tool('articles', CreateArticle::class);
         $modules->tool('articles', SaveArticle::class);
     }
 }
