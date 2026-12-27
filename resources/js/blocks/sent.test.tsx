@@ -112,7 +112,7 @@ test('the fallback stays when the file is not there, and comes back after an err
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     for (const [file, message] of [
-        ['/none.mjs', /none\.mjs/],
+        ['file:///none.mjs', /none\.mjs/],
         [
             await serve(source.replace('useState(0)', 'useState(3)')),
             /Three is too many/,
