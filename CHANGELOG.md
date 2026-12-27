@@ -99,6 +99,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- The command narvi:starter says what to run when the database does not answer, also on a site where a block waits for an approval. There it stopped with the raw error of the database.
 - The panel in another language names a module that is off in that language too, in the history of the site and in the message after you turn it on or off.
 - Installing or removing a block asks for your password first, and then opens the window: what you chose is no longer lost. When the panel asks for the password after any other change, it says that nothing was changed yet.
 - For visitors who asked for less movement, or stopped that of the page, a movement that would start later no longer starts at all.

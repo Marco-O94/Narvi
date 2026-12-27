@@ -16,6 +16,7 @@ use Narvi\Booking\Reservations\BookingStatus;
 use Narvi\Booking\Reservations\Cancelling;
 use Narvi\Booking\Reservations\Holds;
 use Narvi\Booking\Reservations\Reservations;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Modules\Modules;
 use Narvi\Payments\Payments as Engine;
 use Narvi\Payments\PaymentStatus;
@@ -495,6 +496,8 @@ class BookingsPanelTest extends PanelTestCase
 
             return count(DB::getQueryLog());
         };
+        // Read once for the whole process, and it asks the database when a block of the site waits for an approval.
+        app(BlockRegistry::class);
         $few = $count();
 
         foreach (range(1, 20) as $number) {

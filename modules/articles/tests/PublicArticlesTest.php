@@ -19,6 +19,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Articles\Article;
 use Narvi\Articles\Author;
 use Narvi\Articles\Category;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 use Narvi\Seo\Audit;
 use RuntimeException;
@@ -386,6 +387,8 @@ class PublicArticlesTest extends TestCase
         };
 
         $write(1, 5);
+        // Read once for the whole process, and it asks the database when a block of the site waits for an approval.
+        app(BlockRegistry::class);
         $few = $queries();
         $write(6, 30);
         $this->assertSame($few, $queries());
