@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Page;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Models\User;
@@ -53,7 +54,7 @@ class SiteTest extends TestCase
 
         $this->get(route('admin.site.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/site')
-            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'icon' => null, 'google_verification' => null, 'bing_verification' => null, 'allow_ai_search' => true, 'allow_ai_training' => true, 'person_publishes' => false, 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0, 'languages' => []])
+            ->where('site', ['name' => config('app.name'), 'description' => null, 'language' => 'en', 'share_image' => null, 'discourage_search' => false, 'icon' => null, 'google_verification' => null, 'bing_verification' => null, 'allow_ai_search' => true, 'allow_ai_training' => true, 'person_publishes' => false, 'agents_send_markup' => false, 'agents_send_code' => false, 'runs_code_blocks' => true, 'theme' => json_decode((string) json_encode(Theme::defaults()), true), 'revision' => 0, 'languages' => []])
             ->where('defaultTheme.radius', 'md')
             ->has('themeOptions.font', 17)
             ->where('rendering.status', 'warning')
@@ -81,7 +82,7 @@ class SiteTest extends TestCase
             ->component('admin/site-part')
             ->where('part', ['name' => 'header', 'language' => null, 'blocks' => json_decode((string) json_encode($header), true), 'revision' => 1])
             ->has('history.data', 1)
-            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
+            ->has('catalogue', count($this->app->make(BlockRegistry::class)->catalogue()))
             ->where('frame.footer.0.type', 'core/divider')
             ->missing('frame.footer.0.id'));
 
@@ -207,6 +208,21 @@ class SiteTest extends TestCase
             ->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme/band/dark']);
         $this->putJson(route('admin.site.update'), self::site(['revision' => 2, 'theme' => null]))
             ->assertUnprocessable()->assertOnlyJsonValidationErrors(['theme']);
+    }
+
+    public function test_a_theme_names_the_pages_that_no_longer_go_with_it(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Page::factory()->create(['path' => '/night', 'layout' => 'blank', 'theme' => (object) ['background' => (object) ['light' => '#101010', 'dark' => null]]]);
+
+        $this->putJson(route('admin.site.update'), self::site(['theme' => self::theme(['text' => ['light' => '#111111', 'dark' => null]])]))->assertRedirect()
+            ->assertInertiaFlash('toast.type', 'warning')->assertInertiaFlash('toast.message', 'Site saved. These pages have colours of their own that no longer go with it, and are hard to read: /night.');
+        // Not again with each other setting.
+        $this->putJson(route('admin.site.update'), self::site(['revision' => 1, 'name' => 'Oak']))->assertInertiaFlash('toast.type', 'success');
+
+        $this->post(route('admin.site.restore', 0), ['revision' => 2])->assertInertiaFlash('toast.type', 'success');
+        $this->post(route('admin.site.restore', 1), ['revision' => 3])->assertInertiaFlash('toast.type', 'warning')
+            ->assertInertiaFlash('toast.message', 'Revision 1 restored. These pages have colours of their own that no longer go with the site, and are hard to read: /night.');
     }
 
     public function test_an_unsaved_theme_is_checked_and_derived_without_storing_it(): void

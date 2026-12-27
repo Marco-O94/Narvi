@@ -542,7 +542,7 @@ final class Modules
     }
 
     /**
-     * The directories of the composite blocks, which are read from the module. Its keys are the reserved namespaces. Null for a
+     * The directories of the composite and the markup blocks, which are read from the module. Its keys are the reserved namespaces. Null for a
      * module that is off: its blocks are not there, and neither are the published copies.
      *
      * @return array<string, list<string>|null>

@@ -3,7 +3,7 @@
 A block is a directory. `Narvi\Core\Blocks\BlockLoader::load($directory, $namespace)` is the only way in:
 it returns a `BlockDefinition` or throws `InvalidBlock` with every violation found.
 
-Blocks come from three places: `blocks/`, shipped with the code, the package of a [module](modules.md), for its composites,
+Blocks come from three places: `blocks/`, shipped with the code, the package of a [module](modules.md), for its composites and its markup blocks,
 and `storage/app/blocks/`, installed at runtime. See [Installing blocks at runtime](#installing-blocks-at-runtime).
 
 The loader is a trust boundary: an uploaded block goes through the same checks as a local one.
@@ -18,12 +18,13 @@ blocks/core/heading/
 
 The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `node.json`.
 
-## Two kinds
+## Three kinds
 
-| Kind        | What it is                      | Written by       | Needs a build |
-| ----------- | ------------------------------- | ---------------- | ------------- |
-| `primitive` | a React component               | a human or agent | yes           |
-| `composite` | a tree of other blocks, as JSON | an agent         | no            |
+| Kind                       | What it is                                          | Written by       | Needs a build                                                               |
+| -------------------------- | --------------------------------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| `primitive`                | a React component                                   | a human or agent | yes, or [in the browser of an administrator](#code-that-came-in-at-runtime) |
+| `composite`                | a tree of other blocks, as JSON                     | an agent         | no                                                                          |
+| [`markup`](#markup-blocks) | HTML, SVG and CSS from closed lists, without script | an agent         | no                                                                          |
 
 ## block.json
 
@@ -84,7 +85,10 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
     - a `default` must itself be valid. In a primitive it documents the value the component falls back to. In a composite the
       tree gets it when the instance omits the prop. Validation never writes it into the data.
 - `children` lists the accepted child types. `[]` accepts none, `["*"]` accepts any.
+- `actions` lists what a press on another block can make this one do, for a primitive: see [Actions between blocks](#actions-between-blocks).
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
+- `markup` and `style` are for a [markup block](#markup-blocks).
+- `fallback` is for a primitive whose code came in at runtime: [what stands in for it](#the-fallback), also with the blocks inside it.
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data. The builder shows the usual values
   in words for people, such as "Small", "Normal" and "Large", and makes words of any other: `with-seconds` is "With seconds".
 
@@ -103,6 +107,7 @@ A page is also there [as Markdown](site.md#pages-as-markdown), and PHP writes it
 | `label`   | string                       | The words of the link                                                                                                                                                                                              |
 | `image`   | string, an address           | An image                                                                                                                                                                                                           |
 | `alt`     | string                       | The words of the image. When they are empty the image is a decoration, and is left out                                                                                                                             |
+| `action`  | object                       | Nothing. It is what a press does to another block: see [Actions between blocks](#actions-between-blocks)                                                                                                           |
 | `none`    | any                          | Nothing, such as the name of a button                                                                                                                                                                              |
 
 ```json
@@ -249,6 +254,244 @@ Rules:
 - A binding also works on a style choice, such as the `variant` of a button: declare a prop with the values of the child, or some of them.
 - Every other key starting with `$` is reserved, at any depth of a tree's props.
 - A composite accepts no children.
+- A block of the tree has no `id`, unless an [action](#actions-between-blocks) of the same tree acts on it.
+
+## Markup blocks
+
+A markup block has a drawing or a layout that no other block can express, such as an illustration, a diagram or columns that overlap. It holds HTML, SVG and CSS from closed lists, and
+no script. A part of it can be pressed, to open a window or to act on another block, but what then happens is always a block of the lists below, or a primitive.
+
+```json
+{
+    "contract": 1,
+    "type": "site/growth",
+    "version": 1,
+    "kind": "markup",
+    "title": "Growth",
+    "description": "A ring in the main colour of the site, with a few words under it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label"],
+        "properties": {
+            "label": {
+                "type": "string",
+                "role": "text",
+                "description": "A few words under the ring."
+            }
+        }
+    },
+    "children": [],
+    "markup": "<figure class=\"ring\"><svg viewBox=\"0 0 120 120\" aria-hidden=\"true\"><circle cx=\"60\" cy=\"60\" r=\"50\" /></svg><figcaption>{{label}}</figcaption></figure>",
+    "style": ".ring { display: grid; justify-items: center } circle { fill: none; stroke: var(--primary); stroke-width: 8 }"
+}
+```
+
+A whole one, with a gradient and a movement, is in `tests/fixtures/markup/site/growth-ring/`. `tests/fixtures/markup/site/photo-cover/` has a photo that is one button, a paper that repeats, a bar that stays and two places for blocks. `tests/fixtures/import/` is a whole page made of them.
+
+`Narvi\Core\Blocks\MarkupFilter` is the one gate. `BlockLoader` calls it, so `narvi:verify`, `Installer` and every request that reads the blocks do. It parses the markup as a browser does and the style by the structure of CSS, keeps
+what is on the lists, and **refuses the rest: nothing is left out in silence**, and every refusal of the markup and the style comes in one answer, once the rest of `block.json` is valid. The page gets the result as a tree in JSON, and `resources/js/blocks/markup.tsx` makes elements of React from it, with the lists of the build. No text of HTML ever reaches the browser.
+
+### Props in the markup
+
+**A text that people read or hear is always a prop**, so the builder edits it and `translate_page` translates it. What is written in the markup has only spaces, digits, punctuation, signs of mathematics such as `+` and `→`, currencies, and other signs without a language, such as `★`, `✓`, `↗` and `©`.
+
+| Where                                         | The prop                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A text: `<p>{{label}}</p>`                    | A string for people, or a number. No `enum`, no `pattern` from `^` to `$`. With `"format": "inline"` it can hold bold, italic and links, but not in an `<a>` or an `<svg>`                                                                                                                                                                                                 |
+| `aria-label`, `alt`                           | A string for people, without a `format`. `alt=""` is for a decoration                                                                                                                                                                                                                                                                                                      |
+| `href` of an `<a>`                            | A string with the `pattern` of `href` in `core/button`. It goes through `safeUrl`                                                                                                                                                                                                                                                                                          |
+| `src` of an `<img>`                           | A string with the `format` and the `pattern` of `src` in `core/image`. Only an address of this site is shown, also when a page gives another: whoever saves the page can change it without an approval, and no visitor may then ask another site. A `default` is a path of this site. [`BlockImage`](#showing-an-image) shows it, and without an address there is no image |
+| A background: `url({{paper}})` in the style   | The same. For `background`, `mask`, `border-image` and `shape-outside`, with any position, size and repetition. Only an image of the media library: any other address shows none                                                                                                                                                                                           |
+| `href` of an `<image>` in an `<svg>`          | The same, and only an image of the media library                                                                                                                                                                                                                                                                                                                           |
+| `action` of a `<button>`                      | The prop `action` of `core/button`, with its schema and its role, in `required`: see [Actions between blocks](#actions-between-blocks)                                                                                                                                                                                                                                     |
+| `id`                                          | A string with the `pattern` of `anchor` in `core/box`: a link to `/page#prices` then [leads to this part](#a-link-to-a-part-of-it)                                                                                                                                                                                                                                         |
+| `class`                                       | A string with an `enum`: its value is the class, so `.calm` in the style is for `"tone": "calm"`                                                                                                                                                                                                                                                                           |
+| A number of a drawing, such as `r` or `width` | An `integer` or a `number`                                                                                                                                                                                                                                                                                                                                                 |
+
+- In an attribute the prop is the whole value. A prop that the page leaves out gives its `default`, or nothing.
+- Every prop of the block is in the markup. A list and an object are not for it: write the number of parts that the design needs, or let the page put blocks in the [slot](#the-blocks-inside-it).
+- Give the props a [role](#the-role-of-a-prop), as in a primitive. An object has one `link`, so with two links give the role to the first.
+- A text in an `<svg>` is changed in the settings of the block, and not in its place on the page.
+
+### Elements and attributes
+
+`schemas/markup.json` is the list, for the server and for the browser.
+
+- **HTML**: `div`, `section`, `article`, `header`, `nav`, `main`, `aside`, `footer`, `address`, `figure`, `figcaption`, `h1` to `h6`, `p`, `blockquote`, `span`, `strong`, `em`, `b`, `i`, `small`, `mark`, `s`, `sub`, `sup`, `abbr`, `q`, `cite`, `code`, `time`, `br`, `wbr`, `hr`, lists, tables, `a`, `button`, `details`, `summary` and `img`.
+- **SVG**: `svg`, `g`, the basic shapes and `path`, `text`, `tspan`, `textPath`, `title`, `desc`, `defs`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `mask`, `pattern`, `marker`, `image`, `symbol` and `use`. No filters: those of CSS do the same. A `use` repeats a shape of the same block that holds no other `use`, and counts with all that it repeats.
+- **Attributes**: `class`, `id`, `lang` (such as `ja`), `role` (`img`, `presentation`, `none`, `group`, `list`, `listitem`), `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-hidden="true"`, those of the shapes, `colspan`, `rowspan`, `scope`, `datetime` and `open` of `<details>`.
+- **What is pressed**: `<a href="{{link}}">`, `<button action="{{open}}">` and `<details>`, which starts with its `<summary>` and opens without a script. Each has a text, or an image or an `aria-label` that says one, and none is inside another. A button has no look of its own, and its text is in the middle until `text-align` says otherwise: with a photo and a name in it, it is a card that is one press.
+- **A menu**: a `<details>` with a `<nav>` in it. It closes with Escape, with a press elsewhere and when a link in it is pressed, as that of `core/nav`, and the style says at which width it is there and how it looks, open and closed. Any other `<details>` stays open.
+- **The parts of a page**: a `<main>` in the markup takes the place of the one that Narvi puts around the content, so on a page with the layout `blank` a `<header>` and a `<footer>` beside it are those of the page. Write one `<main>` in a page.
+- Never: script, frames, forms and their fields, `<style>`, the attribute `style`, `on…`, `target`, `srcset`, `data-…`, `xmlns`, the animations of SVG, and any address that is written. `#name` is an element of the same block, in `href` and in `url(#name)`.
+- Each use of a block in a page has ids of its own, and what refers to them follows.
+- Write what a browser would read: each element closed where it ends, `<tbody>` in a table, values in quotes, no comment.
+- An `<svg>` that says nothing has `aria-hidden="true"`. One that says something has `role="img"` and an `aria-label`. One with none of these, nor a `<text>` or a `<title>`, is refused with the rule `a11y`. So is any `role="img"` without a name, a link without a text or an image that has one, and a link or a slot inside `aria-hidden="true"`.
+- A `<title>` and a `<desc>` hold only text.
+
+### Style
+
+- **Rules**: `@media`, `@container`, `@supports`, `@starting-style` and `@keyframes`. `@container (width >= 42rem)` asks for the width of the page, [as every block does](#how-a-block-looks), until the block has a `container-type` of its own: then it, and the blocks in a slot inside, ask for the width of that element. A `container-name` is of the block alone.
+- **Selectors**: elements, classes, ids, `*`, the combinators, `:hover`, `:focus-visible`, `:target` and the like, `:nth-child()` and its family, `:not()`, `:is()`, `:where()`, `:has()`, `:lang()`, `[open]`, `[aria-expanded="true"]` for a button whose window is open, `::before`, `::after`, `::marker`, `::first-letter`, `::first-line`, `::selection`, `::details-content` and `::-webkit-scrollbar`. No other attributes, no `:root`, `html` or `body`, and no rule inside another one: write the whole selector.
+- **Properties**: those of layout, type, colour, shape, movement and scrolling that a design uses, also `mix-blend-mode`, `backdrop-filter`, `mask`, `scroll-snap-type`, `scroll-margin`, `aspect-ratio`, `counter-increment`, `will-change` and `-webkit-font-smoothing`. The site smooths letters with `antialiased`: a source that says nothing has `auto`, which is a little bolder on a Mac.
+- **Values**: no `url()` but `url({{name}})` and `url(#name)`, no `attr()`, no backslash. `position` is `static`, `relative`, `absolute` or `sticky`, which stays in its block. A text in `content` has no words, as in the markup. A comment is dropped.
+- **`!important`** is taken but for `animation`, `transition`, `scroll-behavior` and `all`: there it could go on moving after the visitor stopped the page.
+
+What is refused, and why:
+
+| Refused                                                                                                    | Why                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `url()` with an address, `image-set()`, `@import`, `@font-face`                                            | It would load a file, from anywhere. An image is a prop, and the fonts are those of the theme and of the device     |
+| `position: fixed`, `::backdrop`                                                                            | It would leave the block and cover the page. A window is a `core/dialog`                                            |
+| `:root`, `html`, `body`, variables of the theme                                                            | They are of the page. Put what is for the whole block in a class of its outermost element                           |
+| `@layer`, `@property`, `@counter-style`, `view-transition-name`, `anchor-name`                             | The name holds in the whole page, where another block can have the same                                             |
+| `direction`, `unicode-bidi`, `zoom`                                                                        | They would also change the blocks in a slot                                                                         |
+| `attr()`, `field-sizing`, `:checked`, `::placeholder`                                                      | Nothing in the block is for them: it has no fields, and a value is written                                          |
+| `touch-action` without `pan-y`                                                                             | A finger could not move the page past the block. `auto`, `manipulation` and `pan-up pan-down` are taken too         |
+| `overscroll-behavior` that is not `auto` from top to bottom                                                | The wheel could not get past a part that scrolls. `overscroll-behavior-x`, which a row needs, is free               |
+| `z-index` over 9 in a block with `mix-blend-mode`                                                          | Such a block [is no layer of its own](#what-it-cannot-reach), and could cover the menu of another                   |
+| `text-decoration`, `text-box`, `::first-letter`, `::first-line`, `::selection` on an element around a slot | They would change the blocks in it. `text-decoration: none` is taken, and so are all on what does not hold the slot |
+
+- The classes, the variables and the `@keyframes` of a block are its own: no class of the site reaches it, so Tailwind does nothing there.
+- **Colours and fonts come from the variables of the [theme](site.md#theme)**, and then follow it, also in the dark theme and in a band: `--background`, `--foreground`, `--card`, `--card-foreground`, `--primary`, `--primary-hover`, `--primary-foreground`, `--highlight`, `--secondary`,
+  `--secondary-foreground`, `--muted`, `--muted-foreground`, `--accent`, `--accent-foreground`, `--danger`, `--danger-soft`, `--success`, `--success-soft`, `--warning`, `--warning-soft`, `--border`, `--input`, `--ring`, `--corner-sm`, `--corner-md`, `--corner-lg`, `--density`,
+  `--font-sans`, `--heading-font`, `--card-shadow`, `--raised-shadow` and `--texture`, the grain of the page, for a `background-image`. A block sets variables of other names only. For a text in the colour of the brand use `--highlight`: `--primary` cannot be read on a light background.
+- A colour can also be written, such as `#fff` or `light-dark(#fff, #000)`. **Nobody checks its contrast**, and it does not follow the theme.
+
+### What it cannot reach
+
+- **Its style ends with it.** It is in `@scope`, from the block down to the slot. A Shadow DOM was left out: React cannot take over one that the server wrote, and the builder could not write texts in it.
+- **It keeps to its place.** The element around it cuts off what is drawn outside, also with `absolute` and a high `z-index`, and is never wider than what holds it. The ring around a link at its very edge is cut off too: leave some space.
+- **It is a layer of its own, unless it has a `mix-blend-mode`.** With one it mixes with what is under it, so a photo with a paper ground melts into the page or into the block around it, up to the first element around that is a layer, such as a `core/section` with a photo. It is still cut off.
+- **Its movement stops with that of the page**, with [`core/motion-toggle`](#movement) and for who asked for less, whatever its style says. It then shows the end of each animation, also of one that would start later. In the builder and in an example it stands still. What follows the scroll of the page, with `animation-timeline: scroll()` or `view()`, then goes back to where it is without the movement. It also stays there in a browser that has no such movement, such as Safari before 26. One that goes on for more than five seconds needs a `core/motion-toggle` in the site.
+- `@scope` needs Chrome 118, Safari 17.4 or Firefox 146. An older browser shows the content without its style.
+- What it does not stop: a block can be ugly, very tall, slow to draw, have a link that says one thing and leads to another, or a button that says one thing and does another of what [an action can do](#actions-between-blocks). The pictures of its style load at once, also far down the page. Whoever approves it looks for these.
+
+### The blocks inside it
+
+With `"children": ["*"]`, or a list of types, the markup has a `<slot></slot>` where the blocks go: in a `div`, `section`, `article`, `header`, `nav`, `main`, `aside`, `footer`, `figure`, `blockquote`, `details`, `li`, `dd` or `td`.
+
+For blocks in more than one place, give each slot a name, `<slot name="menu"></slot>`: lowercase letters, digits and hyphens, each once. One can stay without. A block of the page says where it goes with `slot`, beside its `type`:
+
+```json
+{
+    "id": "nav",
+    "slot": "menu",
+    "type": "core/nav",
+    "version": 1,
+    "props": { "links": [] },
+    "children": []
+}
+```
+
+- A block without `slot` goes in the place without a name, or else in the first. A name that the markup does not have is refused, with the rule `slot`. In the builder it is **Place**, in the settings of the block, and a block that is moved goes where the one before it is.
+- The style stops there, and so does what a text inherits: a block inside has the colour, the font and the size that it has anywhere else in the site. For a dark surface put the markup block in a `core/section` with the background `primary`, and do not paint one behind the slot.
+- The blocks stand in the element around the slot: with `display: grid; gap: 1rem` there they have that space.
+
+### A link to a part of it
+
+`<section id="{{place}}">`, with a prop that has the `pattern` of `anchor` in `core/box`, gives that part a name of the page, and a link to `/services#prices` leads there. A written `id` does not: it is for the block alone.
+
+- The page glides there after a press, and jumps for who asked for less movement or stopped the page, and without JavaScript. A page that opens or comes back is at its place at once.
+- It stops under a bar of a markup block that stays at the top with `position: sticky`. For more space give the part a `scroll-margin-top`.
+- Two parts with the same name, or a link to one that no block has, get the [warning](mcp.md#warnings) `anchor`.
+
+### An image that fills a frame
+
+- An `<img>` with `object-fit: cover` gets a copy as wide as the image is drawn, not as the frame. So does one that is stretched to a taller frame. Prefer it for a photo: it loads late, in the size that fits, and has an `alt`.
+- An image of the style is for a pattern or a mask. It has the largest copy, in the size of the original, and loads at once, also on a phone and far down the page: a photo there is heavier than an `<img>`. CSS chooses between copies only by the density of the screen, which is the highest on a phone.
+- The page preloads the largest `<img>` of its first block, and not one that repeats, one under 480 pixels or one of the style.
+- That one is loaded once when the style writes the height of its frame, because the server reads it to ask for the copy that the browser will show: a `height` on the image, also a percentage of an element with a `height`, or a `min-height` when the image has `position: absolute`. It follows `var()`, `calc()` and `@media`, whose condition is one in brackets, such as `@media (max-width: 600px)`. A frame whose height also depends on a rule under `@media screen and (...)`, a condition with a comma, `@container` or `@supports`, or on more than 12 conditions, and one that only a grid, an `aspect-ratio` or its content makes tall is measured in the browser, which can then load a second, larger copy.
+
+### The approval
+
+A markup block that came in [at runtime](#installing-blocks-at-runtime), from an agent or as a package, is **`waiting`** until an administrator approves it on its page under **Blocks**. One in the repository, in `blocks/` or in a module, needs none: the
+repository is its review.
+
+- **Visitors get nothing of it.** The block, what it holds and its name are left out of the page, its Markdown, its structured data and what the server renders, also inside a composite, a header or a footer. A section that holds nothing else goes too.
+- **A page that uses one can be saved and published.** The builder says that the block has to be approved, and the tools of the [MCP server](mcp.md#a-markup-block) return the warning `approval`. The builder does not offer the block to authors before.
+- **Administrators are told**: Blocks in the menu counts those that wait, the dashboard names them under Needs attention, and a proposed version or a page that is published with one says so.
+- **The page of the block** shows an administrator each example in a frame, which is a page of the public site with nothing of the panel, in its real width, from edge to edge, and with the look of the blank page that uses the block when there is only one. What a button acts on is not in the example, so there it does nothing. The page also shows the markup and the style as they were written, and who sent them and when. The frame has the origin of the panel, because the scripts of the build need it, so a `Content-Security-Policy` lets only those run in it, and no request or image of another address. **Approve** asks for the password, and is only for the content that was on the screen: when somebody replaces the block meanwhile, it is refused. **Refuse** does not, and works on an approved block too: it is the way to take one away from
+  visitors at once. A refused block stays there and can still be approved, or removed when nothing uses it.
+- **The approval is for the exact content** of `block.json` and `fixtures.json`, by its hash. Replaced by any other, the block waits again, and visitors lose it until the next answer: to change one that they see, install the new one under another type. The same content sent again keeps its answer. After a removal it waits when it comes back.
+- The answers are in the table `block_reviews`, by `App\Models\BlockReview`, and the files in `storage/app/blocks/`. A file changed there by hand, or restored without the database, waits too. Two sites that share the files each have their own answers.
+
+### Limits
+
+| Limit               | Value                                                                 |
+| ------------------- | --------------------------------------------------------------------- |
+| `markup`            | 65536 characters                                                      |
+| `style`             | 32768 characters                                                      |
+| Elements and texts  | 1000                                                                  |
+| Depth               | 32 levels                                                             |
+| All that a page has | Each use counts with its whole drawing in the 1 MB of the rule `size` |
+
+## Code that came in at runtime
+
+A primitive in `storage/app/blocks/` has the same three files as one of the repository, and none of its rights. It comes with `submit_block` of the [MCP server](mcp.md#a-block-with-code) or in a [package](#packages), in the namespace `site`, and it never runs because it came in.
+
+### From sent to seen
+
+1. **It comes in.** `Installer` checks its contract and its fixtures, and its source too where the server has Node. What is refused is not stored. The rest is `waiting`, as [a markup block](#the-approval) is: the same count in the menu and on the dashboard, and the same answers, for the hash of its three files. Replaced by any other content, it waits again.
+2. **An administrator opens its page** under **Blocks**. The browser runs the source rules, builds the block and draws each example in the frame. What it finds is stored with the review, so an agent reads it in `checks` and `violations` of `get_block`, and the page says it. A problem of the browser itself, such as an engine or a preview that does not load, is shown and not stored.
+3. **They look.** The page has the examples in three widths, in light and in dark, the three files with what changed since the version approved before, the fallback, and who sent the block and when. Whoever is not an administrator reads that it waits, and gets no preview.
+4. **Approve** asks for the password and sends the built file. The server refuses it when the stored result for that content is not "passed", when the block was replaced meanwhile, and when the file is missing or over 1 MB. It cannot know that the file was built from that source: it trusts the browser of an administrator who typed the password.
+5. **Visitors get it**, from `/storage/blocks/<hash>.js`, on the pages that use it. The file is on the disk only while they do: a refusal, a replacement, a removal and the switch take it away at once, and a cleanup once a day that of a block whose directory somebody deleted by hand. The head of a page names it, so the browser gets it with the scripts of the page.
+
+- **Refuse** needs no password, and takes an approved block from visitors at once.
+- **An approved block can fail later**, such as after an update with stricter rules: the checks run again each time an administrator opens its page. Visitors keep it, because one browser that fails must take nothing from them. The page of the block says it, and the dashboard counts it under Needs attention, until somebody refuses it or sends it corrected.
+- **The last 10 approved versions** are kept, each with its files, its built file, who approved it and when, in the table `block_versions`. **Go back to it** puts one in place of the block at once, with the password. It passes the gate as anything that comes in: a version that a stored page no longer fits is refused. The dialog shows what would change, and the browser asks the source rules again, which may be stricter since: a version that they refuse, or whose last checks failed, does not come back. That is an approval too, so the version is the newest one again, with the name of who went back. The versions go away when the block is removed.
+- **"Run blocks with code"**, under Site, Identity, is on. Off, it stops all of them for every visitor at the next request, and their fallbacks stand there. The approvals stay. A page that is already open in a browser goes on until it is loaded again.
+- **In the builder** a page that has a held block shows its fallback, or a note with its title, and its settings. Authors find it under Add once visitors get it, and from then on [the builder runs it too](#in-the-builder).
+
+### How it runs
+
+- **It is held.** `BlockLoader` gives it the review `waiting`, for the hash of its three files. It stays held until there is an approval for that hash **and** the address of a built file: `BlockRegistry::reviewed($answer, $built)`.
+- **Only a public page and the builder name the file.** `BlockRegistry::expand(runs: true)` gives a block its `file`, and only the answers to visitors and the header and the footer in the builder ask for it. For the blocks of the page the builder has it from `BlockRegistry::catalogue()`, as `file`, and only of a block that is not held. The previews, also that of a proposed version, and the Markdown never have it.
+- **Its source is checked** by the [source rules](#source-rules) when it comes in, where the server has Node and `node_modules`, and by the same module in the browser of the administrator on every site.
+- **It is built in that browser**, by `buildSource()` of `resources/js/blocks/build-source.ts`, with the TypeScript compiler that the source rules read it with: what was checked and what runs are one reading of the text. The build refuses the names `exports`, `require` and `module`, and every export but `export default`, because the built code uses them. The file holds no React and no helper: `sent.tsx` gives it those of the page, from the closed list in `shared.ts`, so hooks, actions and movement work as in any block.
+- **Its classes of Tailwind are built with it**, because the build of the site has only those of the repository. They hold in the block and stop at the blocks inside it. They also hold in the window, the sheet, the menu or the tooltip that the block opens from `@/components/ui`, although the page draws those at its end: `className` on `DialogContent` is its look, `overlayClassName` that of what covers the page, and `closeClassName` that of the button that closes. An older browser, without `@scope`, has only the classes of the site. Such a window can cover the whole page and hide the button that closes it: open it in the preview before you approve.
+- **It is seen before the approval in a frame of no origin**, `CodePreview` in `resources/js/components/blocks/code-preview.tsx`: `sandbox="allow-scripts"` and a policy that allows no request. The code cannot read the panel, its cookies or its storage. Nothing is loaded there, so images are empty and the texts have the fonts of the system, and the screen says so. The frame tells the panel when it starts and which examples do not render.
+- **It cannot be shown on the server.** With server-side rendering the page has the fallback until the browser has loaded the file.
+- The types and the accessibility of such a block are not checked.
+
+### In the builder
+
+The builder shows a page as visitors get it, so it draws an approved block from the same file, with the same `sent.tsx` and `shared.ts`. The block is selected, moved and written in place as any other, with the blocks in it.
+
+- **What it gets**: its own props, the blocks in it, and what the modules of `shared.ts` give it on a public page. The builder passes no callback, no prop of Inertia and nothing of the session. The one difference is that `BlockText` draws a text that can be written.
+- **Its windows are open**, each where the block stands: a `DialogContent` or a `SheetContent` that is closed on the page is drawn there with its own look, for its texts and its blocks to be written. A window that the code leaves out until it opens, a menu and a tooltip are in the preview of the builder.
+- **An error** leaves the fallback, or a note, and the rest of the builder. The next change of its values tries again. An endless loop is no error: it stops the tab, as it does on the public page.
+- **The risk**: approved code runs in a page of the panel, where a person is signed in. It already runs on the public pages, which have the same origin and the same session, and what keeps it from both is the same: the [source rules](#source-rules) give it no network, no document and no storage. A hole in those rules would now also reach the builder. So an approval is for both, and "Run blocks with code" stops both.
+- `vw` and the media queries for the width, in its style and in that of a markup block, are of the page and not of the window of the panel: see `page-width.ts`. Heights, such as `vh`, are of the window, and `vmin`, `vmax`, `orientation` and `aspect-ratio` too.
+- Nothing moves by itself while the page is changed: a drawing shows the time 0. What is `fixed` stays in the page.
+
+### The fallback
+
+`fallback` in `block.json` is a tree of other blocks, with `{"$bind": "name"}` where a prop goes, as the `tree` of a [composite](#composite-blocks), and with the same checks. Visitors, search engines and who has no JavaScript get it while the code does not run: before the approval, after a refusal, until the file is loaded and
+after an error. An error of one block never breaks the rest of the page.
+
+- Without a fallback there is nothing in its place. Write one that says the same as the block, so that the page works with it. A decoration, such as petals in the wind, needs none.
+- It stands where the block stands, so it cannot start with a `core/section`: the rule `section` refuses that. Make it about as tall as the block, or the page jumps when the code arrives.
+- **The blocks inside.** When the block takes `children`, say where they go: `{"$bind": "children"}` among the `children` of a block of the fallback, once. The blocks that the page put inside stand there, beside what else is there, each as a block of its own, for visitors, search engines and the Markdown of the page.
+  In a markup block with several places it takes a `slot` too: `{"$bind": "children", "slot": "body"}`. The block around the place has to accept all that this one accepts, and it has to have a place of that name: `narvi:verify` and every way in say so. Without a place visitors do not see the blocks inside until the code runs, and the
+  [warning](mcp.md#warnings) `approval` names that.
+
+    ```json
+    "fallback": {
+        "type": "core/grid",
+        "version": 1,
+        "props": { "columns": "thirds" },
+        "children": [{ "$bind": "children" }]
+    }
+    ```
+
+- The builder draws it in place of a block that is held or that fails. Without one it shows a note with the title of the block. The blocks that the page put inside stand in their place there, or under it when it has none, to be selected and written.
+- It is not a review: the blocks in it are those that the site has, and a visitor sees them before anybody approved the code.
+- A block of the repository can have one too. It is checked and never shown.
+
+`tests/fixtures/sent/site/counter/` is a whole example.
 
 ## Layout blocks
 
@@ -270,7 +513,7 @@ runtime, also [in the call that saves the page](mcp.md#composites-with-a-page). 
   blocks bring are removed.
 - `columnSpan` and `rowSpan` of a `core/box` work only directly inside a `core/grid`. A composite whose tree starts with a `core/box` can stand there too, such as a price plan.
 - `anchor` of a `core/box` names a place of the page: `/services#prices` leads to the box with the anchor `prices`.
-- `href` of a `core/styled-text` makes it a link, also `mailto:` and `tel:`, which `core/button` and `core/nav` do not take.
+- `href` of a `core/styled-text` makes it a link, also `mailto:` and `tel:`, which `core/button` and `core/nav` do not take. Its `action` [acts on another block](#actions-between-blocks) in place of leading somewhere.
 - `tabletColumns` of a `core/grid` sets the columns between a phone and a large screen. Use 1 when a narrow column holds a panel or a list.
 - For a narrow part that starts where the wide ones do, put a `core/box` with a `width` in a section of the usual width. The width `narrow` of a `core/section` is in the middle of the page.
 - A `core/grid` counts its columns by the width of the page, not by the width of the box it is in. In a narrow box use a `core/stack`.
@@ -317,10 +560,11 @@ Three whole ones, a pricing table, an opening beside an image and a row of logos
 What they cannot do yet:
 
 - **Tables**, such as a list of prices or opening times with columns. Use a row of `core/stack` for each line.
-- **A tile that is one link.** Put a `core/button`, or a `core/styled-text` with an `href`, inside it.
+- **A tile that is one link, or one button.** Put a `core/button`, or a `core/styled-text` with an `href` or an `action`, inside it, or write the tile as a [markup block](#markup-blocks).
 - **Another image in the dark theme.**
 - **A part for each item of a list, or one that is left out when a prop is missing.** The tree of a composite is fixed. Write the number of items that the page needs, or a second composite.
-- **Behaviour** that [no block has](#blocks-with-behaviour), such as a cart. That is a primitive: code, which enters through the repository.
+- **A drawing, or parts that overlap.** That is a [markup block](#markup-blocks).
+- **Behaviour** that [no block has](#blocks-with-behaviour), such as a cart. That is a primitive, which is code: it enters through the repository, or [at runtime, held until an administrator approves it](#code-that-came-in-at-runtime).
 
 ### A photo behind the content
 
@@ -342,26 +586,152 @@ What they cannot do yet:
 
 ## Blocks with behaviour
 
-| Block            | What it does                                                                                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `core/tabs`      | One child block for each label, of which the visitor sees one. Children left over are shown under the last label, so none is lost. They are matched by position alone: move or remove a child with its label |
-| `core/carousel`  | Each child block is a slide of a row that the browser scrolls. It never moves by itself                                                                                                                      |
-| `core/dialog`    | A button that opens a window with its child blocks. Escape and a button close it, and the focus stays inside while it is open                                                                                |
-| `core/gallery`   | Up to 24 images in equal columns, which can open larger in a window                                                                                                                                          |
-| `core/icon`      | One icon of a closed list, from the package that the panel already uses. Without a `label` screen readers skip it                                                                                            |
-| `core/map`       | An address, and a map of the place once the visitor asks for it                                                                                                                                              |
-| `core/countdown` | The time left until a date, and a sentence after it                                                                                                                                                          |
-| `core/nav`       | Links to pages. With `fold` they go behind a menu button where the page is narrower than 42rem                                                                                                               |
-| `core/spacer`    | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                                                                                                     |
+| Block                | What it does                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core/tabs`          | One child block for each label, of which the visitor sees one. Children left over are shown under the last label, so none is lost. They are matched by position alone: move or remove a child with its label |
+| `core/carousel`      | Each child block is a slide of a row that the browser scrolls. It never moves by itself                                                                                                                      |
+| `core/dialog`        | A button that opens a window with its child blocks. Escape and a button close it, and the focus stays inside while it is open                                                                                |
+| `core/gallery`       | Up to 24 images in equal columns, which can open larger in a window                                                                                                                                          |
+| `core/icon`          | One icon of a closed list, from the package that the panel already uses. Without a `label` screen readers skip it                                                                                            |
+| `core/map`           | An address, and a map of the place once the visitor asks for it                                                                                                                                              |
+| `core/countdown`     | The time left until a date, and a sentence after it                                                                                                                                                          |
+| `core/nav`           | Links to pages. With `fold` they go behind a menu button where the page is narrower than 42rem                                                                                                               |
+| `core/motion-toggle` | A button that [stops and starts the movement](#movement) of the page                                                                                                                                         |
+| `core/spacer`        | An empty space, for the one place where the `gap` of what holds the blocks is not enough                                                                                                                     |
 
 - What is hidden, in a closed tab, a closed window or a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
-- The builder draws a `core/dialog` open, under its button, so that its blocks are edited like any other. In its preview the button opens the window.
-- The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page. In the preview of the builder that is the window of the panel, also when the page is as wide as a phone.
+- A `core/dialog` without a `label` has no button of its own, and takes no place in the page: an [action](#actions-between-blocks) of another block opens it.
+- The builder draws a `core/dialog` open, under its button, with the look and the width of its window, so that its blocks are edited like any other. In its preview the button opens the window.
+- The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page. In the preview of the builder it opens over the panel, no wider than on a page of the width that is chosen.
 - The menu of a `core/nav` that folds is a `<details>`, as that of the [change of language](#the-change-of-language): it opens without JavaScript, and says whether it is open. Escape closes it, and so does a press on one of its links, which can lead to a part of the same page.
   The links are in the HTML twice, and the width of the page around the block shows one of the two. In the builder choose the phone to see the button.
-- `hover` of a `core/image` makes it a little larger under the pointer. It is a decoration: nothing is said only there, and it is off for visitors who asked for less movement.
+- `hover` of a `core/image` makes it a little larger under the pointer. It is a decoration: nothing is said only there. It is [movement](#movement), as is `reveal` of a `core/section` and a `core/box`.
 - The words that these blocks add, such as the name of a button, are optional props with an English default. Write them on a site in another language.
 - The public site downloads the code of these blocks, except the spacer and the navigation, only for a page that has them: `resources/js/blocks/public-components.ts` names them.
+
+### Actions between blocks
+
+A press on one block can act on another one of the same page. `core/button`, `core/image` and `core/styled-text` take a prop `action`, and so does each `<button>` of a [markup block](#markup-blocks):
+
+```json
+{ "do": "open", "target": "size-guide" }
+```
+
+`target` is the `id` of a block, and `do` is one of a closed list:
+
+| `do`                      | What it does                                                                                                                                                                                     | Blocks                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| `open`, `close`, `toggle` | Opens a window, closes it, or does the one of the two that is left                                                                                                                               | `core/dialog`                   |
+| `toggle`                  | Opens or closes the menu of a navigation, which has one only with `fold` and where the page is narrower than 42rem. Elsewhere the press does nothing                                             | `core/nav`                      |
+| `show`, with an `index`   | Shows one tab or slide. The first is 1                                                                                                                                                           | `core/tabs` and `core/carousel` |
+| `next`, `previous`        | Shows the one after or before. Tabs start again. A carousel moves by as many slides as it shows at once, as its own arrows do, and stops at the ends. With `loop` it moves by one and goes round | `core/tabs` and `core/carousel` |
+
+- **One press can do up to four things, in order**, with `next`: `{"do": "close", "target": "tokyo", "next": [{"do": "open", "target": "route"}]}` closes the window that the button is in and opens another one. One Escape then leaves, and the focus goes back to what had opened the first. Each step is checked as the
+  first. A block written before `next` existed copies the prop without it, and goes on working.
+- **It is data, and no code.** `resources/js/blocks/actions.tsx` runs it, and knows only this list. There is no action to scroll, which a link to an [anchor](#layout-blocks) does, none to show or hide any other block, and none that takes what a visitor writes.
+- `action` and `href` exclude each other, a `core/button` needs one of the two, and a `core/image` with an `action` needs an `alt`, which is the name of the button.
+- The validator refuses, with the rule `action`, a target that is not there, one that cannot do it, and an `index` of no tab or slide. The header, the page and the footer each have their own ids: an action never leaves its own.
+- What is pressed is a `<button>`. `aria-expanded` says whether what it opens is open, and `aria-controls` names tabs, slides and menus. The focus goes into a window and comes back to what opened it. `show` on tabs moves it to the chosen tab, and the page scrolls there. Everything else leaves it where it is, and a screen reader hears the new position, such as "2 / 5". The page does not scroll there: put the button near.
+- A link that is pressed in a window closes every window that is open, also when one has opened the other: it can lead to a part of the same page.
+- What a press does must be in view: a block in a window acts on tabs, slides and menus of the same window alone, and one on the page on those of the page. A [warning](mcp.md#warnings) says when it is not so. A window can be opened from anywhere.
+- Without JavaScript an action does nothing. What a window or a tab holds is in the HTML all the same.
+- In the builder a person chooses the block by what it says, and then what the press does. A press there selects, as on any block, and acts in the preview.
+
+### Controls that take the look of a design
+
+Each of these has one choice for a page that is drawn by its own blocks. For any other look write the block yourself, in [markup](#markup-blocks) or with code.
+
+| Block                | Choice                                             | What a design gets                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/section`       | `width`: `bleed`                                   | Nothing: no width, no space, no veil. See [Blocks outside a section](pages.md#blocks-outside-a-section)                                                                                                                                                                                                                                                                                                                                                                                            |
+| `core/dialog`        | `look`: `bare`, `backdrop`: `brand`                | A window with the background of the page and nothing else, whose blocks reach the edges: put one markup block in it, with the photo, the title and the buttons. `title` is then the name for screen readers, so the title that is seen has level 3. The colour behind it is that of the band. It is 448, 640 or 1024 pixels wide with `width`, at most nine tenths of the screen, and never taller than 85% of it. The button that closes is 3rem, on a phone 44 pixels, 14 pixels from the corner |
+| `core/motion-toggle` | `look`: `icon`                                     | A round button of 3rem with the icon, or as wide as its place when that is narrower, down to 44 pixels. The labels are its name                                                                                                                                                                                                                                                                                                                                                                    |
+| `core/nav`           | `menuLook`: `icon`, with `fold`                    | On a phone a round button of 3rem with three lines, and a menu under it as wide as what is around: the header, the section or the markup block. It folds only under 672 pixels: for another width or look write [the menu in the markup](#elements-and-attributes)                                                                                                                                                                                                                                 |
+| `core/carousel`      | `arrows`: `none`, `loop`, `phone`: `whole`, `show` | A row without buttons, moved by those of a markup block with `next` and `previous`. It goes round, shows up to three slides and one whole slide on a phone, and always follows a swipe. In a browser without the event `scrollend` a swipe stops at the last slide                                                                                                                                                                                                                                 |
+
+They all read `color` and the variables of the theme from what is around, so in a slot of a markup block they have the colours of the page.
+
+**In a composite.** Bind an `action` as any other prop, with a prop that has the same schema: its target is then a block of the page. An action that is written in the tree acts on a block of the same tree, to which you give an `id`. That id holds in each
+use of the composite alone, so a page can have the same card with its window many times. The `id` of the instance in the page leads to the first block of the tree: a composite that starts with a `core/dialog` can be opened too.
+
+```json
+{
+    "type": "core/stack",
+    "version": 1,
+    "props": {},
+    "children": [
+        {
+            "type": "core/image",
+            "version": 1,
+            "props": {
+                "src": { "$bind": "photo" },
+                "alt": { "$bind": "name" },
+                "action": { "do": "open", "target": "more" }
+            },
+            "children": []
+        },
+        {
+            "id": "more",
+            "type": "core/dialog",
+            "version": 1,
+            "props": { "title": { "$bind": "name" } },
+            "children": []
+        }
+    ]
+}
+```
+
+**A new block that is pressed** copies the prop `action` of `core/button`, with `"role": "action"`, and draws `<ActionButton does={action}>` from `@/blocks/actions` in place of its link. The prop is of the block itself, and not of an item of a list. `narvi:verify` refuses an `ActionButton` in a block without such a prop.
+
+**A new block that is a target** lists what it can do in `actions` of its `block.json`, and runs it with `useTarget`, from the same module:
+
+```tsx
+import { useTarget } from '@/blocks/actions';
+
+const [open, setOpen] = useState(false);
+
+useTarget((what) => setOpen(what === 'open' || (what === 'toggle' && !open)), {
+    isOpen: open,
+});
+```
+
+`isOpen` is for one that opens and closes, and `controls` is the `id` of an element that is always in the page. `useTarget` takes one function, and nothing else in its place: it gets the word of `do`, such as `next`, and the `index` of `show` as its second argument. The validator counts the texts of the list with the role `heading`, or else the children.
+The tabs, the carousel, the window and the menu of `@/components/ui/` already do their part. `narvi:verify` refuses `actions` that no `useTarget` runs, a `useTarget` without `actions`, and one that does not get a function. Another word for `do` is a change of the engine, in `Narvi\Core\Blocks\Actions`, `actions.tsx` and `schemas/block.json`.
+
+### Movement
+
+`reveal` of a `core/section` and of a `core/box` lets the content appear when it first comes into view: `fade` makes it visible little by little, and `rise` also moves it up a little. Of a section only the content moves, and its background stays.
+
+- **The HTML never hides anything.** The script hides a block once it knows that it is out of view, and only until it is in view. Without JavaScript, on paper and before the page has started everything is there. What is in view when the page opens stays as it is.
+- It runs once, and moves nothing else: the block has its place from the start.
+- In the builder nothing appears by itself while the page is changed. Look at it in the preview.
+- A picture of the whole page that was not scrolled misses what waits below. Scroll first, or ask the browser for less movement.
+
+`core/motion-toggle` is a button that stops and starts what appears, the zoom of an image, and every transition of the page. It starts paused for a visitor whose system asks for less movement, and who can start it there all the same.
+The choice holds until the page is left: nothing is stored. The header, the page and the footer share it, so one button is enough. A site on which some movement goes on by itself for more than five seconds needs one ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)). No core block does that by itself, but an animated GIF or WebP does wherever an image is shown: [the library](media.md) serves it as it was uploaded, and this button does not stop it. Do not use one that goes on for more than five seconds.
+
+**A new block that moves** follows the same state, in `resources/js/blocks/movement.tsx`:
+
+- **In CSS** write `moves:` in front of what moves, such as `moves:hover:scale-105`, and never `motion-safe:`. While the movement is stopped, `data-movement` of the `<html>` element also cuts every animation short, and gives every transition no time: none then sends `transitionend`, so nothing may wait for it.
+- **What appears** is a `<Reveal effect={reveal} className="...">` from `@/blocks/movement`, in place of the `<div>` that holds the content.
+- **What moves by itself**, such as slides that change, reads `const { isMoving } = useMovement()` from the same module, and stands still while it is `false`. It is also `false` in the builder and in an example.
+- **A drawing that changes with the time** is a `<Canvas>` from `@/blocks/canvas`. It repeats `draw` while the page moves and the canvas is in view. Otherwise it shows one picture, so draw something whole at the time `0`:
+
+```tsx
+import { Canvas } from '@/blocks/canvas';
+
+<Canvas
+    className="aspect-video text-highlight"
+    label={label}
+    draw={(pen, { width, height, time, color }) => {
+        pen.set({ fillStyle: color });
+        pen.fillRect(0, 0, width * (1 - (time % 5) / 5), height);
+    }}
+/>;
+```
+
+`className` gives it its size, which a drawing does not have. `width` and `height` are in the pixels of the page, `time` is in seconds, and `color` is the colour of the text there, so that the drawing follows the theme. Each picture starts from an empty canvas.
+`pen` has the methods of `CanvasRenderingContext2D` that draw shapes and texts, and `set`, because a block changes no object: `pen.set({ lineWidth: 2 })`, not `pen.lineWidth = 2`. It has no images and no way to the page. `label` says what the drawing shows. Without one it is a decoration. A movement of more than five seconds needs a `core/motion-toggle` in the site.
 
 ### The map
 
@@ -379,7 +749,7 @@ The frame shows the attribution that OpenStreetMap asks for. A site that sends a
 
 ## Block instance
 
-How a block is stored in a page. Every field is required, also when empty.
+How a block is stored in a page. Every field is required, also when empty. Only `slot` is left out, but in a [markup block with several places](#the-blocks-inside-it).
 
 ```json
 {
@@ -461,13 +831,14 @@ models each area as its own child block and restricts `children` to those types:
 ```sh
 php artisan narvi:make:block site/timeline --title="Timeline" --description="Dated events, from first to last."
 php artisan narvi:make:block site/intro --kind=composite
+php artisan narvi:make:block site/drawing --kind=markup
 php artisan narvi:make:block site/timeline --json  # the same result, for an agent
 ```
 
 It writes a small block that already passes `narvi:verify`: edit it from there. A composite starts as a
 wrapper around the first valid primitive in the directory, one of `core` when there is one, with every prop bound, so create a primitive
 first. `--directory` works on a directory other than `blocks/`, such as `modules/contact/blocks`. In `blocks/` the namespace
-of an installed module is refused. Outside the repository only a composite passes `narvi:verify`: the types and the render of a primitive need the npm packages of the repository.
+of an installed module is refused. Outside the repository only a composite and a markup block pass `narvi:verify`: the types and the render of a primitive need the npm packages of the repository.
 
 An existing block is never overwritten. The JSON result is `{ "ok", "type", "directory", "files", "next" }`,
 where `next` lists what to do now, or `{ "ok": false, "error" }` with exit code 1.
@@ -486,18 +857,22 @@ with `file` relative to the project.
 
 Checks that only read files run first, on every block. The source rules parse `index.tsx`, so they need Node, but no build:
 
-| Rule               | Meaning                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the contract rules | Everything in this document, per block.                                                                                                                 |
-| `directory`        | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                          |
-| `shipped`          | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                           |
-| `reference`        | A type used in a composite `tree` or in fixture `children` is not installed.                                                                            |
-| `version`          | An instance names a version other than the installed one.                                                                                               |
-| `children`         | A block is nested under a block that does not accept it, at any depth.                                                                                  |
-| `cycle`            | A composite contains itself, directly or through other composites.                                                                                      |
-| the source rules   | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`. |
-| `size`             | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                    |
-| `source`           | No installed module answers the `data.source` of a block.                                                                                               |
+| Rule                                                           | Meaning                                                                                                                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the contract rules                                             | Everything in this document, per block.                                                                                                                                        |
+| `directory`                                                    | `blocks/<namespace>/<name>/` must hold the block of type `<namespace>/<name>`.                                                                                                 |
+| `shipped`                                                      | A composite of a module has the type of a block in `blocks/`, which hides it.                                                                                                  |
+| `reference`                                                    | A type used in a composite `tree` or in fixture `children` is not installed.                                                                                                   |
+| `version`                                                      | An instance names a version other than the installed one.                                                                                                                      |
+| `children`                                                     | A block is nested under a block that does not accept it, at any depth.                                                                                                         |
+| `cycle`                                                        | A composite contains itself, directly or through other composites.                                                                                                             |
+| `section`                                                      | The fallback of a primitive starts with a `core/section`, which the page already puts around the block.                                                                        |
+| the source rules                                               | A component uses something that is not on the lists of [Source rules](#source-rules): `import`, `syntax`, `global`, `member`, `element`, `prop`, `url`.                        |
+| `size`                                                         | Once composites are expanded, an instance is more than 5000 blocks or 1 MB of props, or nests deeper than 64 levels.                                                           |
+| `action`                                                       | A press has two things to do or none, or an [action](#actions-between-blocks) written in a tree acts on a block that the tree does not have or that cannot do it.              |
+| `element`, `attribute`, `text`, `prop`, `id`, `slot`, `markup` | The `markup` of a [markup block](#markup-blocks) holds something that is not on its lists. `markup` is for one that a browser would read in another way, or that is too large. |
+| `style`                                                        | The `style` of a markup block holds something that is not on its lists.                                                                                                        |
+| `source`                                                       | No installed module answers the `data.source` of a block.                                                                                                                      |
 
 A composite's tree is checked after its bindings are replaced by props: once per fixture, and once
 more per fixture with every optional prop left out. Wherever a composite is used, in another tree
@@ -517,7 +892,7 @@ element of a block: its own fixture renders it alone. They apply when it is rend
 `--no-execute` skips `types`, `render` and `a11y`, so nothing in a block is run. Every other rule still applies. Where Node or its
 dependencies are missing, the source rules cannot run either: with `--no-execute` the report then lists "Component source"
 in `skipped` and the checks on the JSON files are made, and without it the report holds a `tooling` violation. A block
-installed at runtime is checked like `--no-execute`, and never needs Node: it is a composite, with no source.
+installed at runtime is checked like `--no-execute`, and a composite and a markup block never need Node. One with code gets the source rules too where the server has Node, and on every site in the [browser of the administrator](#from-sent-to-seen).
 
 A component receives its props, plus `children` when the block accepts child blocks:
 
@@ -552,7 +927,7 @@ export default function Heading({ text, level = 2 }: Props) {
   one before adds `not-first:mt-*`, which `core/columns` removes from the blocks that it puts side by side.
 - **The time comes from `useNow`**, from `@/lib/use-now`: milliseconds that are new at each second, with one timer for the page. It is `null` on the server and in the first render, so that both write the same
   HTML: draw something without the time then.
-- **Movement is only a CSS transition**, which is off for people who ask for less motion.
+- **Movement is CSS**, a transition, a [`Reveal`](#movement) or a [`Canvas`](#movement), and is off for who asked for less movement or stopped it.
 
 ## One interface for people and agents
 
@@ -571,18 +946,18 @@ content, and runs axe on whole pages. Without `NARVI_BROWSER_URL` it is skipped.
 
 ## Source rules
 
-`resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It lists what a
+`resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It is one module, for Node and for a browser, with the same answer in both, which a test compares. It lists what a
 component may use, and refuses the rest:
 
-| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `ConsentBanner` and `ConsentButton` of `@/lib/consent`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules                                        |
-| `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                       |
-| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                        |
-| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object |
-| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                                                                                                                                                                     |
-| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `target` is `_blank`, `_self`, `_parent` or `_top`, written in the code. `BlockForm` is written as in [Sending data](#sending-data)                                                                                              |
-| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                          |
+| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, the components of `@/components/ui/` in the list `uiComponents`, which are all but the sidebar, `ActionButton` and `useTarget` of `@/blocks/actions`, `Canvas` of `@/blocks/canvas`, `Reveal` and `useMovement` of `@/blocks/movement`, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `ConsentBanner` and `ConsentButton` of `@/lib/consent`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules |
+| `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                                                                                                                                                                                |
+| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                                                                                                                                                                                 |
+| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object                                                                                                                                                          |
+| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, `clientX`, `clientY` and `pointerType`, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `target` is `_blank`, `_self`, `_parent` or `_top`, written in the code. `BlockForm` is written as in [Sending data](#sending-data)                                                                                                                                                                                                               |
+| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 `safeUrl`, from `@/lib/safe-url`, returns an address that starts with `https://` or with a single `/`, and `undefined` for any other.
 Keep the `pattern` in the schema of the prop too: it tells who writes the page what is wrong. Copy it from `href` of `core/button`: it names the spaces of Unicode (`\\p{Z}` and `\ufeff`),
@@ -631,13 +1006,14 @@ what the rules cannot see:
 - **What is new.** Members, attributes and addresses that do harm are listed by name. A new one of the language, of React or of the
   browser is accepted until it is added. Imports, globals, elements and syntax are the other way round: only what is listed is accepted.
 - **How the build reads the file.** The rules use the TypeScript compiler, and the build uses another one. Where the two are known to
-  disagree on what a name stands for (`var`, and functions inside functions), the syntax is refused.
+  disagree on what a name stands for (`var`, and functions inside functions), the syntax is refused. Code that came in at runtime is built by the compiler of the rules itself.
 
 So a primitive still needs a reviewer, who must look at:
 
 - every change outside `index.tsx`: the rules trust `@/components/ui/*`, `@/lib/*`, the npm packages, and the rules themselves;
 - the sites written in the code, above all of an `<iframe>`, which can show and track anything, and the `action` of a `BlockForm`
   with the route behind it;
+- the windows that it opens: their classes, `overlayClassName` and `closeClassName`, can cover the whole page and hide the button that closes them;
 - CSS: `className` and `style` can load a file from another site with `url(...)`, cover the page, or hide text. So can the attributes of SVG that
   take a `url(...)`, such as `fill`, `mask`, `filter` and `clipPath`, also with a text from a prop;
 - the attributes of an `<iframe>` that say what it may do, such as `allow` and `sandbox`;
@@ -766,16 +1142,16 @@ import { measure } from '@/lib/measure';
 
 ## Installing blocks at runtime
 
-A composite is JSON, so a site can install one without a build and without touching the repository. A primitive is
-code: it enters only through the repository, so a site with a primitive of its own [updates with git](updates.md#a-site-deployed-with-git).
+A composite and a [markup block](#markup-blocks) are JSON, so a site can install one without a build and without touching the repository. A primitive is
+code: it comes in too, and is [held until an administrator approves it](#code-that-came-in-at-runtime). A site with one of its own in `blocks/` [updates with git](updates.md#a-site-deployed-with-git).
 
 There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
 
 - the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
   catalogue and downloads installed blocks. Each block has a page of its own, `/admin/blocks/<namespace>/<name>`, with
   its examples, its settings, the tree of a composite to read, and where it is used. Only an administrator installs and removes, after confirming their password, which
-  is asked for before the window opens. A block that something uses cannot be removed;
-- the `install_block` and `remove_block` tools of the [MCP server](mcp.md);
+  is asked for before the window opens. A block that something uses cannot be removed. A markup block and a block with code then wait for [the approval](#the-approval);
+- the `install_block` and `remove_block` tools of the [MCP server](mcp.md), which take a markup block only where [an administrator allows it](mcp.md#a-markup-block), and `submit_block`, for [one with code](mcp.md#a-block-with-code);
 - `composites` of its tool `save_page`, which saves a page together with the blocks it needs: see [Composites with a page](mcp.md#composites-with-a-page).
 
 An installed block is stored in `storage/app/blocks/<namespace>/<name>/`, outside the repository: include it in the
@@ -787,21 +1163,21 @@ both be able to write there. Pages, the editor and the validator see it at the n
 The candidate is checked together with the blocks already there, with the rules of `narvi:verify --no-execute`. These
 rules are added:
 
-| Rule        | Meaning                                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | The block is not a composite.                                                                                                                   |
-| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory.                         |
-| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                 |
-| `pattern`   | The type is not `namespace/name`.                                                                                                               |
-| `installed` | In `composites` only: a different block of this type is installed, and the call does not ask to replace it.                                     |
-| `in_use`    | On removal only: a stored page, drafts included but not the trash, the header or footer of the site, or another block uses it. `path` is where. |
-| `exists`    | On removal only: no block of that type was installed at runtime.                                                                                |
+| Rule        | Meaning                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | The block is a primitive, and its `index.tsx` is missing: it came with a way in that is only for JSON.                                                        |
+| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory. Or it has code, and is not in `site`. |
+| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                               |
+| `pattern`   | The type is not `namespace/name`.                                                                                                                             |
+| `installed` | In `composites` only: a different block of this type is installed, and the call does not ask to replace it.                                                   |
+| `in_use`    | On removal only: a stored page, drafts included but not the trash, the header or footer of the site, or another block uses it. `path` is where.               |
+| `exists`    | On removal only: no block of that type was installed at runtime.                                                                                              |
 
-`file` is `<namespace>/<name>/block.json` or `fixtures.json`, or only `block.json` when the type is not `namespace/name`. It is `page <path>` for a stored page, or
+`file` is `<namespace>/<name>/block.json`, `fixtures.json` or, of a block with code, `index.tsx`, where `path` is `line:column`, or only `block.json` when the type is not `namespace/name`. It is `page <path>` for a stored page, or
 `header` or `footer` for those of the site.
 
 - A package is installed whole or not at all.
-- Installing a type that is already installed replaces it, and the pages that use it change at once. It is refused when
+- Installing a type that is already installed replaces it, and the pages that use it change at once: with a markup block they show nothing in its place until it is approved again, and with a block with code its fallback. It is refused when
   another block, a stored page, or the header or footer of the site, that was valid would no longer be: the version is still `1`, so what is stored must
   keep working.
 - Accessibility and rendering are not checked, because nothing is run. Look at the examples in the catalogue: it shows
@@ -813,7 +1189,7 @@ rules are added:
 ### Packages
 
 A package is a `.zip` that holds, for each block, exactly `<namespace>/<name>/block.json` and
-`<namespace>/<name>/fixtures.json`. Any other entry is refused, also one for a directory:
+`<namespace>/<name>/fixtures.json`, and `<namespace>/<name>/index.tsx` for one with code. Any other entry is refused, also one for a directory:
 
 ```sh
 zip -r -D blocks.zip site/intro site/hero   # -D leaves out the directories

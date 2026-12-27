@@ -2,12 +2,15 @@
 
 namespace App;
 
+use App\Models\Media;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Vite;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use stdClass;
+use Throwable;
 
 /**
  * The look of the public site: the few choices that schemas/theme.json describes, and every colour, font and size that follows
@@ -152,18 +155,46 @@ final class Theme
         ],
     ];
 
+    /** The choices that a theme stored by an earlier version does not have. */
+    private const array ADDED = ['background', 'text', 'texture', 'texture_image'];
+
     public static function defaults(): stdClass
     {
         return (object) [
             'primary' => (object) ['light' => '#fd9401', 'dark' => '#fd9401'],
             'band' => (object) ['light' => '#111f37', 'dark' => '#1a2a47'],
             'neutral' => 'warm',
+            'background' => (object) ['light' => null, 'dark' => null],
+            'text' => (object) ['light' => null, 'dark' => null],
             'font_heading' => 'instrument-sans',
             'font_body' => 'instrument-sans',
             'radius' => 'md',
             'density' => 'comfortable',
             'texture' => 'none',
+            'texture_image' => (object) ['light' => null, 'dark' => null],
         ];
+    }
+
+    /**
+     * The theme of a page that has some choices of its own, over those of the site. Without them, or when they no longer make a theme, that of the site.
+     *
+     * @param  stdClass|null  $own  such as {"background": {"light": "#fcf1e2", "dark": null}}
+     */
+    public static function over(stdClass $theme, ?stdClass $own): stdClass
+    {
+        if ($own === null) {
+            return $theme;
+        }
+
+        $merged = (object) [...(array) $theme, ...(array) $own];
+
+        if (($violations = self::shapeViolations($merged)) !== []) {
+            self::hourly('page-theme', fn () => Log::error('The theme of a page is not valid, so it has that of the site.', ['violations' => $violations]));
+
+            return $theme;
+        }
+
+        return $merged;
     }
 
     /**
@@ -191,15 +222,18 @@ final class Theme
      */
     public static function completed(mixed $theme): mixed
     {
-        return $theme instanceof stdClass ? (object) ((array) $theme + ['texture' => self::defaults()->texture]) : $theme;
+        return $theme instanceof stdClass ? (object) ((array) $theme + array_intersect_key((array) self::defaults(), array_flip(self::ADDED))) : $theme;
     }
 
     /**
-     * The theme as the database holds it. The version before the textures refuses a theme that names one, so "none" is left out.
+     * The theme as the database holds it. A version from before a choice refuses a theme that names it, so what says nothing is left out.
      */
     public static function toStore(stdClass $theme): stdClass
     {
-        return (object) array_filter((array) $theme, fn (mixed $value, string $name): bool => $name !== 'texture' || $value !== self::defaults()->texture, ARRAY_FILTER_USE_BOTH);
+        $defaults = self::defaults();
+
+        // Loose, because PostgreSQL gives the two modes back in another order.
+        return (object) array_filter((array) $theme, fn (mixed $value, string $name): bool => ! in_array($name, self::ADDED, true) || $value != $defaults->{$name}, ARRAY_FILTER_USE_BOTH);
     }
 
     /**
@@ -240,7 +274,7 @@ final class Theme
     public static function violations(mixed $theme): array
     {
         // The checks below read what the schema guarantees.
-        return self::shapeViolations($theme) ?: self::contrastViolations($theme);
+        return self::shapeViolations($theme) ?: [...self::contrastViolations($theme), ...self::tileViolations($theme)];
     }
 
     /**
@@ -299,8 +333,18 @@ final class Theme
 
         // Stronger than :root and .dark, so it does not matter which style comes first.
         $css = '';
+        $images = Media::images([], '', array_filter((array) $theme->texture_image));
 
         foreach (['light' => 'html:root', 'dark' => 'html.dark:root'] as $mode => $selector) {
+            $image = $images[$theme->texture_image->{$mode} ?? ''] ?? null;
+
+            // Every page loads it, so the largest copy, which is lighter. It repeats at the size of the original.
+            if ($image !== null && $image['variants'] !== []) {
+                ['src' => $src, 'width' => $width] = array_last($image['variants']);
+                $src = self::address($src);
+                $tokens[$mode]['--texture'] = $width === $image['width'] ? "url(\"$src\")" : sprintf('image-set(url("%s") %.4Fx)', $src, $width / $image['width']);
+            }
+
             $css .= "$selector{background-color:var(--background);";
 
             foreach ($tokens[$mode] as $name => $value) {
@@ -329,7 +373,10 @@ final class Theme
      */
     private static function mode(stdClass $theme, string $mode): array
     {
-        [$background, $foreground, $card, $popover, $muted, $mutedForeground, $border, $input, $ring] = self::SURFACES[$theme->neutral][$mode];
+        [$background, $foreground, $card, $popover, $muted, $mutedForeground, $border, $input, $ring] = self::surfaces($theme, $mode);
+        // A design can have a dark page in both modes, or a light one.
+        $isDark = self::isOwn($theme, $mode) ? self::isDark($background) : $mode === 'dark';
+        $fixed = self::isOwn($theme, $mode) ? self::status($isDark, $foreground, [$background, $card, $muted]) : self::FIXED[$mode];
         [$small, $medium, $large] = self::RADII[$theme->radius][0];
         $primary = self::hex(self::rgb($theme->primary->{$mode}));
         $onPrimary = self::textOn($primary);
@@ -342,7 +389,8 @@ final class Theme
             '--corner-md' => $medium,
             '--corner-lg' => $large,
             '--density' => self::DENSITIES[$theme->density][0],
-            '--texture' => self::TEXTURES[$theme->texture][0][$mode],
+            // The schema says what an address can hold, so it needs no escape.
+            '--texture' => $theme->texture_image->{$mode} === null ? self::TEXTURES[$theme->texture][0][$isDark ? 'dark' : 'light'] : sprintf('url("%s")', self::address($theme->texture_image->{$mode})),
             '--background' => $background,
             '--foreground' => $foreground,
             '--card' => $card,
@@ -352,19 +400,85 @@ final class Theme
             '--primary' => $primary,
             '--primary-hover' => $hover,
             '--primary-foreground' => $onPrimary,
-            '--highlight' => self::readable($primary, [$background, $card, $muted], $mode === 'light' ? self::BLACK : self::WHITE),
+            '--highlight' => self::readable($primary, [$background, $card, $muted], $isDark ? self::WHITE : self::BLACK),
             '--secondary' => $muted,
             '--secondary-foreground' => $foreground,
             '--muted' => $muted,
             '--muted-foreground' => $mutedForeground,
             '--accent' => $muted,
             '--accent-foreground' => $foreground,
-            ...self::FIXED[$mode],
+            ...$fixed,
             '--border' => $border,
             '--input' => $input,
             '--ring' => $ring,
             ...self::band(self::hex(self::rgb($theme->band->{$mode})), $primary, $hover, $onPrimary, $mode),
         ];
+    }
+
+    /**
+     * @param  'light'|'dark'  $mode
+     */
+    private static function isOwn(stdClass $theme, string $mode): bool
+    {
+        return $theme->background->{$mode} !== null || $theme->text->{$mode} !== null;
+    }
+
+    private static function isDark(string $background): bool
+    {
+        return self::contrast(self::WHITE, $background) >= self::contrast(self::NAVY, $background);
+    }
+
+    /**
+     * The colours of SURFACES, derived from those of the design when the theme has them.
+     *
+     * @param  'light'|'dark'  $mode
+     * @return list<string>
+     */
+    private static function surfaces(stdClass $theme, string $mode): array
+    {
+        $family = self::SURFACES[$theme->neutral][$mode];
+
+        if (! self::isOwn($theme, $mode)) {
+            return $family;
+        }
+
+        $background = $theme->background->{$mode} ?? $family[0];
+        $isDark = self::isDark($background);
+        // The text of the family in this mode can be of the wrong side, such as white on a page that is light in both.
+        $text = $theme->text->{$mode} ?? self::SURFACES[$theme->neutral][$isDark ? 'dark' : 'light'][1];
+        $background = self::hex(self::rgb($background));
+        $text = self::hex(self::rgb($text));
+        $card = $isDark ? self::mix($background, $text, 0.05) : self::mix($background, self::WHITE, 0.6);
+        $muted = self::mix($background, $text, $isDark ? 0.1 : 0.05);
+
+        return [
+            $background,
+            $text,
+            $card,
+            $isDark ? self::mix($background, $text, 0.08) : $card,
+            $muted,
+            self::readable(self::mix($text, $background, 0.35), [$background, $card, $muted], $text),
+            self::mix($background, $text, 0.13),
+            self::readable(self::mix($text, $background, 0.5), [$background, $card], $text, 3),
+            $text,
+        ];
+    }
+
+    /**
+     * FIXED, with the texts moved as far as it takes to be read on a page with a colour of its own.
+     *
+     * @param  list<string>  $surfaces
+     * @return array<string, string>
+     */
+    private static function status(bool $isDark, string $text, array $surfaces): array
+    {
+        $fixed = self::FIXED[$isDark ? 'dark' : 'light'];
+
+        foreach (['--danger', '--success', '--warning'] as $name) {
+            $fixed[$name] = self::readable($fixed[$name], [...$surfaces, $fixed["$name-soft"]], $text);
+        }
+
+        return $fixed;
     }
 
     /**
@@ -394,7 +508,7 @@ final class Theme
      */
     private static function bandSurface(string $band): array
     {
-        $isDark = self::contrast(self::WHITE, $band) >= self::contrast(self::NAVY, $band);
+        $isDark = self::isDark($band);
         $text = $isDark ? self::WHITE : self::NAVY;
         $card = self::mix($band, $text, 0.08);
 
@@ -430,7 +544,8 @@ final class Theme
         $violations = [];
 
         foreach (self::tokens($theme) as $mode => $tokens) {
-            foreach (['primary' => '--', 'band' => '--band-'] as $name => $prefix) {
+            // The page itself passes with the colours of a family, and the main colour is derived to pass on any page.
+            foreach ([self::isOwn($theme, $mode) ? 'background' : 'primary' => '--', 'band' => '--band-'] as $name => $prefix) {
                 $worst = self::worstPair($tokens, $prefix);
 
                 if ($worst === null) {
@@ -438,18 +553,72 @@ final class Theme
                 }
 
                 [$what, $contrast, $limit] = $worst;
-                $colour = $theme->{$name}->{$mode};
-                $nearest = self::nearestReadable($theme, $name, $mode, $prefix);
+                $nearest = null;
+
+                // Of the two colours of a page the text gives way, unless no text can be read there.
+                foreach ($name === 'background' ? array_filter(['text', 'background'], fn (string $own): bool => $theme->{$own}->{$mode} !== null) : [$name] as $name) {
+                    if (($nearest = self::nearestReadable($theme, $name, $mode, $prefix)) !== null) {
+                        break;
+                    }
+                }
+
                 $violations[] = new Violation(
                     'theme',
                     "/$name/$mode",
                     'contrast',
                     // Rounded down, or 4.46 would read as the 4.5 it does not reach.
                     // The button of theme-editor.tsx that takes the shade finds it as the one colour of the message.
-                    __(':what has a contrast of :contrast:1 and needs :limit:1.', ['what' => $what, 'contrast' => sprintf('%.1f', floor($contrast * 10) / 10), 'limit' => (string) $limit])
+                    __(':what has a contrast of :contrast:1 and needs :limit:1.', ['what' => $name === 'text' ? __('This colour on the page') : $what, 'contrast' => sprintf('%.1f', floor($contrast * 10) / 10), 'limit' => (string) $limit])
                         .($nearest === null ? '' : ' '.__('The nearest shade that passes is :shade.', ['shade' => $nearest])),
-                    $colour,
+                    $theme->{$name}->{$mode},
                 );
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @return list<Violation> one for each image that is not in the library, or on which the texts of a page would be hard to read
+     */
+    private static function tileViolations(stdClass $theme): array
+    {
+        $violations = [];
+
+        foreach (self::tokens($theme) as $mode => $tokens) {
+            $src = $theme->texture_image->{$mode};
+
+            if ($src === null) {
+                continue;
+            }
+
+            $media = Media::findBySrc($src);
+
+            if ($media === null) {
+                $violations[] = new Violation('theme', "/texture_image/$mode", 'reference', __('rules.library_image'), $src);
+
+                continue;
+            }
+
+            $contrast = INF;
+
+            try {
+                $shades = MediaVariants::shades($media, self::rgb($tokens['--background']));
+            } catch (Throwable) {
+                // Its file is gone, or it is one that no library of this server reads, such as an animation.
+                $violations[] = new Violation('theme', "/texture_image/$mode", 'image', __('This image cannot be read, so nobody knows whether text can be read on it. Choose another one, which does not move.'), $src);
+
+                continue;
+            }
+
+            foreach ($shades as $shade) {
+                foreach (['--foreground', '--muted-foreground', '--highlight', '--danger', '--success'] as $text) {
+                    $contrast = min($contrast, self::contrast($tokens[$text], self::hex($shade)));
+                }
+            }
+
+            if ($contrast < 4.5) {
+                $violations[] = new Violation('theme', "/texture_image/$mode", 'contrast', __('Text on this image has a contrast of :contrast:1 and needs 4.5:1. Choose an image that is even and close to the background, or leave it out in this mode.', ['contrast' => sprintf('%.1f', floor($contrast * 10) / 10)]), $src);
             }
         }
 
@@ -504,7 +673,7 @@ final class Theme
     }
 
     /**
-     * @param  'primary'|'band'  $name
+     * @param  'primary'|'band'|'background'|'text'  $name
      * @param  'light'|'dark'  $mode
      */
     private static function nearestReadable(stdClass $theme, string $name, string $mode, string $prefix): ?string
@@ -599,5 +768,13 @@ final class Theme
     private static function hex(array $rgb): string
     {
         return vsprintf('#%02x%02x%02x', $rgb);
+    }
+
+    /**
+     * The address of an image as a style names it. A browser reads it from the style that uses it, which is on another server while Vite serves the build: there it is whole.
+     */
+    private static function address(string $src): string
+    {
+        return Vite::isRunningHot() ? url($src) : $src;
     }
 }

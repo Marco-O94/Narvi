@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny, fontsource } from 'laravel-vite-plugin/fonts';
-import { defineConfig, lazyPlugins } from 'vite-plus';
+import { build, defineConfig, lazyPlugins } from 'vite-plus';
 import type { Plugin } from 'vite-plus';
 
 // laravel-vite-plugin refuses to start a server where CI, Forge, Vapor or Envoyer set their variables, and the tests
@@ -83,6 +83,44 @@ function onlyWoff2(): Plugin {
     };
 }
 
+/**
+ * "virtual:narvi-preview" is the text of blocks/preview-runtime.tsx and of all that it imports, as one file: the frame that shows a block with code
+ * has no network to read a second one.
+ */
+function previewRuntime(): Plugin {
+    const scripts = `${import.meta.dirname}/resources/js`;
+
+    return {
+        name: 'narvi:preview-runtime',
+        resolveId: (id) =>
+            id === 'virtual:narvi-preview' ? `\0${id}` : undefined,
+        async load(id) {
+            if (id !== '\0virtual:narvi-preview') {
+                return;
+            }
+
+            const result = await build({
+                configFile: false,
+                logLevel: 'error',
+                publicDir: false,
+                resolve: { alias: { '@': scripts } },
+                build: {
+                    write: false,
+                    rollupOptions: {
+                        input: `${scripts}/blocks/preview-runtime.tsx`,
+                        output: { codeSplitting: false },
+                    },
+                },
+            });
+            const [{ output }] = [result].flat() as {
+                output: { code?: string }[];
+            }[];
+
+            return `export default ${JSON.stringify(output[0].code)}`;
+        },
+    };
+}
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -90,43 +128,48 @@ export default defineConfig({
             // A release builds in build/<version>: see App\Narvi::buildDirectory().
             buildDirectory: process.env.NARVI_BUILD_DIRECTORY ?? 'build',
             refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
-                // The other fonts of App\Theme. Their alias is the name there: "Source Serif 4" is source-serif-4.
-                ...[
-                    'Inter',
-                    'Figtree',
-                    'Manrope',
-                    'Space Grotesk',
-                    'Fraunces',
-                    'Source Serif 4',
-                    'Playfair Display',
-                    'DM Sans',
-                    'Plus Jakarta Sans',
-                    'Outfit',
-                    'IBM Plex Sans',
-                    'Newsreader',
-                    'Lora',
-                    'Cormorant Garamond',
-                    'DM Serif Display',
-                    'JetBrains Mono',
-                ].map((family) =>
-                    fontsource(family, {
-                        weights:
-                            family === 'DM Serif Display'
-                                ? [400]
-                                : [400, 500, 600],
-                        subsets: ['latin', 'latin-ext'],
-                        // Only the pages that use one download it.
-                        preload: false,
-                        optimizedFallbacks: false,
-                    }),
-                ),
-            ],
+            // Not for the tests: when their server stops, the plugin deletes public/fonts-manifest.dev.json, which is that of the
+            // development server, and every page loses its fonts until that one starts again.
+            fonts: process.env.VITEST
+                ? []
+                : [
+                      bunny('Instrument Sans', {
+                          weights: [400, 500, 600],
+                      }),
+                      // The other fonts of App\Theme. Their alias is the name there: "Source Serif 4" is source-serif-4.
+                      ...[
+                          'Inter',
+                          'Figtree',
+                          'Manrope',
+                          'Space Grotesk',
+                          'Fraunces',
+                          'Source Serif 4',
+                          'Playfair Display',
+                          'DM Sans',
+                          'Plus Jakarta Sans',
+                          'Outfit',
+                          'IBM Plex Sans',
+                          'Newsreader',
+                          'Lora',
+                          'Cormorant Garamond',
+                          'DM Serif Display',
+                          'JetBrains Mono',
+                      ].map((family) =>
+                          fontsource(family, {
+                              weights:
+                                  family === 'DM Serif Display'
+                                      ? [400]
+                                      : [400, 500, 600],
+                              subsets: ['latin', 'latin-ext'],
+                              // Only the pages that use one download it.
+                              preload: false,
+                              optimizedFallbacks: false,
+                          }),
+                      ),
+                  ],
         }),
         onlyWoff2(),
+        previewRuntime(),
         // The renderer listens on every address by default, and whoever reaches it can stop it.
         inertia({ ssr: { host: '127.0.0.1' } }),
         react({ compiler: true }),

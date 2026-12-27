@@ -1,0 +1,50 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "children": [
+            {
+                "id": "card-tokyo",
+                "type": "site/city-card",
+                "version": 1,
+                "props": {
+                    "name": "Tokyo",
+                    "image": "/storage/media/tokyo.webp",
+                    "open": {
+                        "do": "open",
+                        "target": "tokyo"
+                    }
+                },
+                "children": []
+            },
+            {
+                "id": "card-kyoto",
+                "type": "site/city-card",
+                "version": 1,
+                "props": {
+                    "name": "Kyoto",
+                    "image": "/storage/media/kyoto.webp",
+                    "open": {
+                        "do": "open",
+                        "target": "kyoto"
+                    }
+                },
+                "children": []
+            },
+            {
+                "id": "card-nara",
+                "type": "site/city-card",
+                "version": 1,
+                "props": {
+                    "name": "Nara",
+                    "image": "/storage/media/nara.webp",
+                    "open": {
+                        "do": "open",
+                        "target": "nara"
+                    }
+                },
+                "children": []
+            }
+        ]
+    }
+]

@@ -2,18 +2,21 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "narvi://schemas/theme.json",
     "title": "Narvi site theme",
-    "description": "The look of the public site, always complete. The database leaves out a \"texture\" of \"none\". Whether its colours can be read is checked apart, by App\\Theme.",
+    "description": "The look of the public site, always complete. The database leaves out a \"texture\" of \"none\", and the \"background\", the \"text\" and the \"texture_image\" that say nothing. Whether its colours can be read is checked apart, by App\\Theme.",
     "type": "object",
     "additionalProperties": false,
     "required": [
         "primary",
         "band",
         "neutral",
+        "background",
+        "text",
         "font_heading",
         "font_body",
         "radius",
         "density",
-        "texture"
+        "texture",
+        "texture_image"
     ],
     "properties": {
         "primary": {
@@ -28,6 +31,14 @@
             "enum": ["warm", "cool", "plain"],
             "description": "The family of the backgrounds, texts and borders."
         },
+        "background": {
+            "$ref": "#/$defs/ownColour",
+            "description": "The background of the pages in place of that of \"neutral\". The cards, the borders and the muted texts follow it."
+        },
+        "text": {
+            "$ref": "#/$defs/ownColour",
+            "description": "The colour of the texts in place of that of \"neutral\"."
+        },
         "font_heading": { "$ref": "#/$defs/font" },
         "font_body": { "$ref": "#/$defs/font" },
         "radius": {
@@ -41,6 +52,16 @@
         "texture": {
             "enum": ["none", "paper"],
             "description": "What is drawn over the background of the pages."
+        },
+        "texture_image": {
+            "description": "An image of the media library, repeated at its own size over the background of the pages. In place of \"texture\" in each mode that names one.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["light", "dark"],
+            "properties": {
+                "light": { "$ref": "#/$defs/tile" },
+                "dark": { "$ref": "#/$defs/tile" }
+            }
         }
     },
     "$defs": {
@@ -53,6 +74,26 @@
                 "light": { "$ref": "#/$defs/hex" },
                 "dark": { "$ref": "#/$defs/hex" }
             }
+        },
+        "ownColour": {
+            "description": "A colour for each mode, or null where the family of \"neutral\" says it.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["light", "dark"],
+            "properties": {
+                "light": { "$ref": "#/$defs/hexOrNull" },
+                "dark": { "$ref": "#/$defs/hexOrNull" }
+            }
+        },
+        "hexOrNull": {
+            "type": ["string", "null"],
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "maxLength": 7
+        },
+        "tile": {
+            "type": ["string", "null"],
+            "pattern": "^/storage/media/[A-Za-z0-9_-]+\\.[a-z0-9]+$",
+            "maxLength": 200
         },
         "hex": {
             "description": "Six digits. The maximum length refuses the line break that a pattern ending with $ accepts.",

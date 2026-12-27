@@ -24,7 +24,7 @@ class GenerateMediaVariants extends Command
         $failed = [];
 
         foreach (Media::query()->lazyById(100) as $media) {
-            if ($media->variants !== null && $media->share !== null && array_all(MediaVariants::recorded($media), Storage::disk('public')->exists(...))) {
+            if ($media->variants !== null && $media->share !== null && ! MediaVariants::lacksTheLargest($media) && array_all(MediaVariants::recorded($media), Storage::disk('public')->exists(...))) {
                 $unchanged++;
 
                 continue;

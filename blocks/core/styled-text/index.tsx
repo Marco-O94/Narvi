@@ -1,3 +1,5 @@
+import { ActionButton } from '@/blocks/actions';
+import type { Action } from '@/blocks/actions';
 import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
 import { safeUrl } from '@/lib/safe-url';
@@ -53,6 +55,7 @@ type Props = {
     align?: keyof typeof aligns;
     direction?: 'horizontal' | 'vertical';
     href?: string;
+    action?: Action;
 };
 
 export default function StyledText({
@@ -66,6 +69,7 @@ export default function StyledText({
     align = 'start',
     direction = 'horizontal',
     href,
+    action,
 }: Props) {
     const Tag = level ? (`h${level}` as const) : 'p';
     const family = font ?? (level ? 'heading' : 'body');
@@ -79,11 +83,21 @@ export default function StyledText({
             <BlockText at="text" value={text} />
         );
 
+    const pressed = `inline-flex min-h-11 max-w-full items-center rounded-sm underline-offset-4 hover:underline hover:decoration-2 focus-visible:outline-2 focus-visible:outline-current ${family === 'body' ? 'underline decoration-1' : ''}`;
+    const inside = <span className="min-w-0 wrap-break-word">{words}</span>;
+
     return (
         <Tag
             className={`text-balance wrap-break-word ${own(sizes, size)} ${own(weights, weight)} ${own(tones, tone)} ${own(fonts, family)} ${own(spacings, spacing)} ${own(aligns, align)}`}
         >
-            {href ? (
+            {action ? (
+                <ActionButton
+                    does={action}
+                    className={`[text-align:inherit] text-balance ${pressed}`}
+                >
+                    {inside}
+                </ActionButton>
+            ) : href ? (
                 <a
                     href={
                         href.startsWith('mailto:')
@@ -92,9 +106,9 @@ export default function StyledText({
                               ? `tel:${href.slice(4)}`
                               : safeUrl(href)
                     }
-                    className={`inline-flex min-h-11 max-w-full items-center rounded-sm underline-offset-4 hover:underline hover:decoration-2 focus-visible:outline-2 focus-visible:outline-current ${family === 'body' ? 'underline decoration-1' : ''}`}
+                    className={pressed}
                 >
-                    <span className="min-w-0 wrap-break-word">{words}</span>
+                    {inside}
                 </a>
             ) : (
                 words

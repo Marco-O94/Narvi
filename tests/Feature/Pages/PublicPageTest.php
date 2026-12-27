@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Pages;
 
+use App\Installation\Checks;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\User;
@@ -235,6 +236,44 @@ class PublicPageTest extends TestCase
         $this->get('/login')->assertDontSee('html:root{', false);
     }
 
+    public function test_a_blank_page_can_have_a_theme_of_its_own(): void
+    {
+        $this->buildFonts(['instrument-sans', 'newsreader']);
+        $own = json_decode('{"background": {"light": "#fcf1e2", "dark": null}, "font_heading": "newsreader"}');
+        $page = Page::factory()->create(['path' => '/haru', 'layout' => 'blank', 'theme' => $own]);
+        Page::factory()->create(['path' => '/about']);
+
+        $this->get('/haru')->assertSee('--background:#fcf1e2;', false)->assertSee('"Newsreader"', false);
+        $this->get('/about')->assertDontSee('#fcf1e2', false)->assertDontSee('"Newsreader"', false);
+
+        // The header of the site is not drawn for it.
+        $page->update(['layout' => 'template']);
+        $this->get('/haru')->assertDontSee('#fcf1e2', false);
+
+        // It says nothing that a theme can be, such as after a downgrade.
+        $page->update(['layout' => 'blank', 'theme' => (object) ['colour' => 'red']]);
+        $this->get('/haru')->assertOk()->assertDontSee('html:root{', false);
+    }
+
+    public function test_the_doctor_says_when_the_fonts_are_not_served(): void
+    {
+        $theme = Theme::defaults();
+        $this->buildFonts(['instrument-sans']);
+        $this->assertSame('ok', Checks::fonts($theme)->status);
+        // The page that asked still writes them.
+        $this->assertStringContainsString('as="font"', (string) Vite::fonts());
+
+        $theme->font_heading = 'newsreader';
+        $this->assertSame('warning', Checks::fonts($theme)->status);
+
+        // A development server that lost its list: Laravel then writes nothing, without an error.
+        $this->buildFonts(['instrument-sans']);
+        File::delete(dirname(Vite::hotFile()).'/fonts-manifest.dev.json');
+        $check = Checks::fonts(Theme::defaults());
+        $this->assertSame('warning', $check->status);
+        $this->assertStringContainsString('start it again', (string) $check->fix);
+    }
+
     public function test_a_page_is_shown_when_the_build_does_not_have_the_font_of_the_theme(): void
     {
         $this->buildFonts(['instrument-sans']);
@@ -395,6 +434,7 @@ class PublicPageTest extends TestCase
         File::put("$directory/fonts-manifest.dev.json", (string) json_encode([
             'version' => 1,
             'families' => array_fill_keys($aliases, []),
+            'preloads' => array_map(fn (string $alias): array => ['alias' => $alias, 'url' => "/build/assets/$alias.woff2", 'type' => 'font/woff2'], $aliases),
             'style' => ['inline' => implode($styles), 'familyStyles' => $styles],
         ]));
         File::put("$directory/hot", 'http://localhost');

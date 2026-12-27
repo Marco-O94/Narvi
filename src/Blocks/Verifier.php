@@ -16,13 +16,18 @@ use Symfony\Component\Process\Process;
 final class Verifier
 {
     /** Parses the components with TypeScript, and never runs them. */
-    private const string SOURCE_RULES = 'resources/js/blocks/source-rules.mjs';
+    private const string SOURCE_RULES = 'resources/js/blocks/verify-source.mjs';
 
+    /**
+     * @param  string  $project  what the paths of the violations are relative to
+     * @param  string|null  $tools  the directory with the source rules and node_modules, when it is another one
+     */
     public function __construct(
         private readonly string $project,
         private readonly BlockLoader $loader = new BlockLoader,
         private readonly Filesystem $files = new Filesystem,
         private readonly int $timeout = 180,
+        private readonly ?string $tools = null,
     ) {}
 
     /**
@@ -102,7 +107,7 @@ final class Verifier
         $primitives = array_filter($definitions, fn (BlockDefinition $block): bool => $block->kind === 'primitive');
 
         if ($primitives !== []) {
-            $missing = (new ExecutableFinder)->find('node') === null || ! is_dir($this->project.'/node_modules/typescript');
+            $missing = ! self::readsSource($this->tools());
 
             if ($missing && ! $execute) {
                 $skipped[] = 'Component source: it needs Node and the Node dependencies.';
@@ -160,7 +165,7 @@ final class Verifier
     }
 
     /**
-     * What one block says about other blocks: fixture children and, for composites, the tree.
+     * What one block says about other blocks: fixture children, the tree of a composite and the fallback of a primitive.
      *
      * @return list<Violation>
      */
@@ -169,17 +174,32 @@ final class Verifier
         $violations = [];
 
         foreach ($block->fixtures as $index => $fixture) {
+            // A markup block has a part for each press.
+            if ($block->tree === null && $block->drawing === null) {
+                array_push($violations, ...Actions::ofProps($fixture->props, $block->props, BlockLoader::FIXTURES, "/$index/props"));
+            }
+
             foreach ($fixture->children ?? [] as $childIndex => $child) {
                 array_push($violations, ...$registry->check($child, BlockLoader::FIXTURES, "/$index/children/$childIndex"));
             }
         }
 
-        if ($block->tree === null) {
+        if ($block->inner() === null) {
             return $violations;
         }
 
+        $place = $block->tree === null ? '/fallback' : '/tree';
+
         if (($cycle = $registry->cycle($block->type)) !== []) {
-            return [...$violations, new Violation(BlockLoader::MANIFEST, '/tree', 'cycle', 'This composite contains itself: '.implode(' > ', $cycle).'.')];
+            return [...$violations, new Violation(BlockLoader::MANIFEST, $place, 'cycle', 'This block contains itself: '.implode(' > ', $cycle).'.')];
+        }
+
+        foreach ($block->fallback === null ? [] : BlockRegistry::places($block->fallback) as $path => $around) {
+            $holder = $registry->blocks[array_last($around)] ?? null;
+
+            if ($holder !== null && ! in_array('*', $holder->children, true) && array_diff($block->children, $holder->children) !== []) {
+                $violations[] = new Violation(BlockLoader::MANIFEST, "/fallback$path", 'children', "\"$holder->type\" does not accept each block that this one can hold. Accepted there: ".json_encode($holder->children, JSON_UNESCAPED_SLASHES).', and here: '.json_encode($block->children, JSON_UNESCAPED_SLASHES).'. Put {"$bind": "children"} in a block that does, such as a core/stack.');
+            }
         }
 
         // A tree is only as valid as what it becomes, so it is checked once per fixture.
@@ -190,13 +210,30 @@ final class Verifier
             $required = (object) array_intersect_key(get_object_vars($fixture->props), array_flip($block->props->required ?? []));
 
             foreach (["with fixture \"$fixture->name\"" => $fixture->props, "with fixture \"$fixture->name\" and no optional props" => $required] as $case => $props) {
-                foreach ($registry->check($registry->tree($block, $props), BlockLoader::MANIFEST, '/tree') as $violation) {
+                $found = $registry->check($registry->tree($block, $props), BlockLoader::MANIFEST, $place);
+
+                if ($found === []) {
+                    $instance = $block->tree === null
+                        ? $registry->tree($block, $props, '')
+                        : (object) ['id' => '', 'type' => $block->type, 'version' => $block->version, 'props' => $props, 'children' => []];
+                    $found = array_map(
+                        fn (Violation $violation): Violation => new Violation($violation->file, $place, $violation->rule, $violation->message, $violation->found),
+                        (new Actions($registry))->check([$instance], BlockLoader::MANIFEST, onlyInside: true),
+                    );
+                }
+
+                foreach ($found as $violation) {
                     if (! isset($seen[$violation->path.' '.$violation->rule])) {
                         $seen[$violation->path.' '.$violation->rule] = true;
                         $violations[] = new Violation($violation->file, $violation->path, $violation->rule, "$violation->message ($case)", $violation->found);
                     }
                 }
             }
+        }
+
+        // The page puts the block in a section, which is no place for another.
+        if ($violations === [] && $block->tree === null && $registry->expand($registry->tree($block, $block->fixtures[0]->props))->type === 'core/section') {
+            $violations[] = new Violation(BlockLoader::MANIFEST, '/fallback/type', 'section', 'A fallback stands inside the section that the page gives the block, so it cannot start with one. Start it with a core/stack or a core/box.', $block->fallback?->type);
         }
 
         return $violations;
@@ -217,7 +254,7 @@ final class Verifier
             $files[$block->directory.'/'.BlockLoader::COMPONENT] = $directories[$type].'/'.BlockLoader::COMPONENT;
         }
 
-        $process = $this->run(['node', $this->project.'/'.self::SOURCE_RULES, ...array_keys($files)]);
+        $process = $this->run(['node', $this->tools().'/'.self::SOURCE_RULES, ...array_keys($files)]);
         $found = $process?->isSuccessful() ? json_decode($process->getOutput()) : null;
 
         // No answer is not a pass.
@@ -429,7 +466,7 @@ final class Verifier
     private function run(array $command, array $environment = []): ?Process
     {
         // Timed here, not by Process: it stops the tool first, and its workers then belong to nobody.
-        $process = new Process($command, $this->project, $environment, timeout: null);
+        $process = new Process($command, $this->tools(), $environment, timeout: null);
         $process->start();
         $deadline = microtime(true) + $this->timeout;
 
@@ -472,6 +509,19 @@ final class Verifier
             fn (Violation $violation): Violation => new Violation($directory.'/'.$violation->file, $violation->path, $violation->rule, $violation->message, $violation->found),
             $violations,
         );
+    }
+
+    /**
+     * Whether there is Node with what the source rules need, in a directory that holds them.
+     */
+    public static function readsSource(string $tools): bool
+    {
+        return (new ExecutableFinder)->find('node') !== null && is_dir("$tools/node_modules/typescript");
+    }
+
+    private function tools(): string
+    {
+        return $this->tools ?? $this->project;
     }
 
     private function relative(string $path): string

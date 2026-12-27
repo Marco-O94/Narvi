@@ -57,6 +57,7 @@ class SiteController extends Controller
             'history' => Revision::listing($request, null),
             'crawlers' => Site::AI_CRAWLERS,
             'rendering' => Checks::renderingProblem(),
+            'fonts' => Checks::fontsProblem($site),
             'themeOptions' => Theme::options(),
             'defaultTheme' => Theme::defaults(),
         ]);
@@ -67,9 +68,14 @@ class SiteController extends Controller
         $site = Site::current();
         RevisionConflict::check('site', $request->integer('revision'), $site->revision);
 
+        $values = $request->site();
+        $pages = array_column($site->pagesNotReadableWith($values), 'found');
+
         // The editor stays open: what it sends next is based on this change, and not on one that came after it.
-        Inertia::flash('revision', $site->save($request->site()));
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Site saved.')]);
+        Inertia::flash('revision', $site->save($values));
+        Inertia::flash('toast', $pages === []
+            ? ['type' => 'success', 'message' => __('Site saved.')]
+            : ['type' => 'warning', 'message' => __('Site saved. These pages have colours of their own that no longer go with it, and are hard to read: :pages.', ['pages' => implode(', ', $pages)])]);
 
         return redirect()->route('admin.site.edit');
     }
@@ -97,7 +103,7 @@ class SiteController extends Controller
             'part' => ['name' => $part, 'language' => $language, 'blocks' => $frame->start($site, $part), 'revision' => $site->revision],
             'history' => Revision::listing($request, null),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of($site),
+            'frame' => $frame->of($site, runs: true),
         ]);
     }
 
@@ -175,10 +181,13 @@ class SiteController extends Controller
         }
 
         $changed = explode('/', Site::changedAfter($restore) ?? 'history');
+        $pages = array_column($site->pagesNotReadableWith($values), 'found');
 
-        Inertia::flash('toast', $site->save($values, "restored revision $restore") === $site->revision
-            ? ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and who may publish stay as they are.', ['revision' => $restore])]
-            : ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
+        Inertia::flash('toast', match (true) {
+            $site->save($values, "restored revision $restore") === $site->revision => ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and what agents may do stay as they are.', ['revision' => $restore])],
+            $pages === [] => ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])],
+            default => ['type' => 'warning', 'message' => __('Revision :revision restored. These pages have colours of their own that no longer go with the site, and are hard to read: :pages.', ['revision' => $restore, 'pages' => implode(', ', $pages)])],
+        });
 
         // Where the change was made that is undone now: the builder of a header or of a footer, their texts in another language, the dashboard, or
         // a section of the settings.

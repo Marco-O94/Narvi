@@ -64,7 +64,7 @@ test('the menu opens without JavaScript and shows the current language while it 
     const html = draw('menu');
 
     expect(html).toMatch(
-        /<details><summary>.*<span>Languages: <\/span><span lang="pt-BR">Português \(Brasil\)<\/span>.*<\/summary><ul role="list">/,
+        /<details[^>]*><summary>.*<span>Languages: <\/span><span lang="pt-BR">Português \(Brasil\)<\/span>.*<\/summary><ul role="list">/,
     );
     expect(html.match(/<a /g)).toHaveLength(2);
 });

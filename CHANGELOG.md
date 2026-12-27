@@ -7,6 +7,32 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- A phone downloads the first photo of a page once, and no longer a smaller copy before the sharp one, when a markup block draws it in a frame as tall as its style says, such as the whole window.
+- The fallback of a block with code can say where the blocks inside it go, so visitors and search engines get them also before the approval, without JavaScript and after an error, and the builder shows them there.
+- The builder shows a page as visitors see it: it runs the blocks with code that an administrator approved and that visitors get, draws their windows open to be written in, and shows a tablet and a phone at their own width also for blocks whose style asks for the width of the window.
+- A new skill for AI agents, narvi-import-page: how to rebuild on a site a page that exists already, such as a mockup, so that it looks the same. It compares the two at three widths, has a whole example, and says what is still different.
+- Before an administrator approves a block, its preview is as wide as on the page and has the colours of that page, also for a block with buttons. The builder shows the blocks inside one with code, to write in them, and the Page tab lists all that a page has of its own.
+- A menu can be drawn in a markup block, at any width and with any look. A markup block shows only images of the site.
+- The theme can have the page colour and the text colour of a design, and an image of the library that repeats behind the pages. A page without the header and the footer can have a theme of its own. A change of the theme of the site, also by going back to an old version, names the pages whose own colours no longer go with it.
+- A blank page lets the blocks that draw a design go from edge to edge, with no width, space or veil to turn off. It is also a choice of every section.
+- A window can be bare, for blocks that draw all of it, the pause button and the menu on a phone can be round icons, and a carousel can go round, show a whole slide on a phone and leave its arrows to the page.
+- One press can do more than one thing, such as close a window and open another. The menu on a phone closes with a press elsewhere, and the classes of a block with code reach the windows that it opens.
+- Images are sharper: one that is shown at its own width is no longer compressed twice, unless its file is much heavier than a copy, and large photos also get a copy 2560 pixels wide. Run php artisan narvi:media:variants for those that are there already.
+- The doctor, the dashboard and the theme say when the site does not serve the fonts of its theme.
+- A markup block can do more of what a design asks: parts that are pressed and open a window or act on another block, titles that unfold, several places for blocks, a picture of the library as a pattern or a mask, photos that melt into the page, a bar that stays at the top, and a movement that follows the scroll. In the builder, Place in the settings of a block says where it goes in the one around it.
+- A link to a part of a page glides there when it is pressed instead of jumping, unless the visitor asked for less movement or stopped it, and a part of a markup block can have a name for such links.
+- A photo that a markup block crops is sharp also in a tall and narrow frame, and the picture that a page loads first is no longer a pattern in the background.
+- A site can have blocks of a new kind, markup: a drawing or a layout in HTML, SVG and CSS that no other block has. Their texts, links and images are settings like those of any block, so people edit them in the builder and agents translate them. They hold no script, their style changes nothing around them or in the blocks inside them, and their movement stops with that of the page.
+- Visitors see a markup block that came in on a running site only after an administrator approves it, under Blocks, with the password. There they see it in a frame of its own, read its markup and its style, and see who sent it and when. The approval is for exactly that content: a block that is replaced waits again, and one can also be refused. A page that uses one can be published before, and shows nothing in its place. The menu and the dashboard say how many wait.
+- AI agents can send markup blocks where an administrator allows it, with Agents may send markup blocks under Site, Identity. It is off, and no agent can turn it on or approve a block.
+- A site can have blocks with code that came in while it was running, for behaviour or a drawing over time that no other block has. No visitor gets one because it came in: an administrator reads its source, sees its examples in a frame that cannot reach the panel, and approves exactly that content with the password, under Blocks. The checks on the source, the build and the examples run in the browser, so no site needs Node for them, and a block that does not pass cannot be approved.
+- While such a block is not approved, without JavaScript and after an error, visitors and search engines get its fallback, made of other blocks. An error in one block never breaks the page.
+- The page of such a block shows what changed since the version approved before and its fallback as visitors see it, keeps the last 10 approved versions, and goes back to one at once, after it shows what that would change. When an approved block does not pass the checks any more, the dashboard says so.
+- Run blocks with code, under Site, Identity, stops all of them at once for every visitor. The approvals stay.
+- AI agents can send blocks with code with the new tool submit_block, where an administrator allows it with Agents may send blocks with code, under Site, Identity. It is off, and no agent can turn it on, approve a block or change the switch. The agent reads what the checks found and corrects it.
+- A section and a box can appear with a short movement when they first come into view, with Reveal in their settings. Without JavaScript, and for visitors who asked for less movement, the content is there at once.
+- The new block Motion toggle is a button that stops and starts the movement of a page. Animated images, such as a GIF, go on. Put it in the footer of the site or in a page where much moves.
+- A press on a button, an image or a styled text can act on another block of the page: open or close a window, show a tab or a slide, or open the menu of a navigation. Choose it under Action in the settings of the block. A dialog can have no button of its own, so that only a photo or a text opens it.
 - The block Navigation can fold its links behind a menu button on a phone, with Fold in its settings. The text of the button is yours.
 - The block Image can grow a little under the pointer, inside its frame. It stays still for visitors who asked for less movement.
 - A page can always be light or always dark, whatever the visitor prefers, for a landing page with a design of its own. The choice is Colours, in the Page tab under Layout.
@@ -88,16 +114,22 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- A text of a markup block that moves with the scroll of the page is no longer hidden for good in a browser without that kind of movement, such as Safari before 26: it stands where it is without the movement.
+- The command narvi:starter says what to run when the database does not answer, also on a site where a block waits for an approval. There it stopped with the raw error of the database.
 - The panel in another language names a module that is off in that language too, in the history of the site and in the message after you turn it on or off.
 - Installing or removing a block asks for your password first, and then opens the window: what you chose is no longer lost. When the panel asks for the password after any other change, it says that nothing was changed yet.
+- For visitors who asked for less movement, or stopped that of the page, a movement that would start later no longer starts at all.
 - An address such as /admin/site#theme opens its section also when you type it on the open page, and those of the header and the footer lead to their builder in place of Identity.
 - When you add a redirect, Enter sends the form also from the box Gone for good.
 - In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.
 - Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
 - After a save that was refused, Checks counts only what there is to fix, and says each thing once.
+- On a server whose PHP has Imagick and not GD, an image is read only as the type that it has in the library, a GIF gets copies in its own size and no longer fills the disk when it holds many pictures, and a photo for print is measured in its own colours when it is chosen as the image behind the pages. An image that moves is refused there with either extension.
 
 ### Upgrade notes
 
+- The version before does not know markup blocks. If you go back to it by hand, it says so in its log and leaves them out, with the blocks inside them: the pages that use one are shown without it, and keep it for when you update again. It does not know the approvals either, and leaves them where they are: after the next update each block has the answer that it had.
+- The version before does not know blocks with code that came in at runtime. If you go back to it by hand, it says so in its log and leaves them out, approved or not, with the blocks inside them and without their fallback: the pages that use one are shown without it, and a public page or a header with one cannot be saved there. Their files, approvals and versions stay, and the next update brings back what visitors had. The files in storage/app/public/blocks stay on the disk meanwhile, and no page asks for them.
 - The version before does not know the texture Paper and the nine new fonts. If you go back to it by hand while the theme uses one of them, the site shows the default theme. Before you go back, choose None and a font from before in the theme.
 
 ## [0.3.0] - 2026-12-25

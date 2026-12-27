@@ -35,6 +35,7 @@ const drawn = vi.hoisted(() => ({
         violations: object[];
         warnings: object[];
         fields?: Record<string, string>;
+        tokens?: object;
     } | null,
     asked: null as unknown,
     refused: null as Record<string, string> | null,
@@ -259,6 +260,98 @@ const catalogue = [
             required: ['label'],
             properties: { label: { type: 'string' } },
         },
+    }),
+    type('drawing', {
+        kind: 'markup',
+        children: ['*'],
+        props: {
+            type: 'object',
+            required: ['title'],
+            properties: { title: text },
+        },
+        drawing: {
+            nodes: [
+                {
+                    tag: 'h2',
+                    attributes: {},
+                    children: [{ prop: 'title', format: 'inline' }],
+                },
+                { slot: true },
+            ],
+            style: '',
+        },
+    }),
+    type('places', {
+        kind: 'markup',
+        children: ['*'],
+        drawing: {
+            nodes: [{ slot: 'menu' }, { slot: true }],
+            style: '',
+            slots: ['menu', ''],
+        },
+    }),
+    type('turning', { children: ['*'], fallback: null, held: true }),
+    type('waiting', {
+        children: ['*'],
+        fallback: {
+            type: 'core/places',
+            props: {},
+            children: [
+                {
+                    type: 'core/text',
+                    props: { text: 'Beside' },
+                    children: [],
+                },
+                {
+                    $bind: 'children',
+                    slot: 'menu',
+                    type: '',
+                    props: {},
+                    children: [],
+                },
+            ],
+        },
+        held: true,
+    }),
+    type('running', {
+        children: ['*'],
+        props: {
+            type: 'object',
+            required: ['title'],
+            properties: { title: { type: 'string' } },
+        },
+        fallback: {
+            type: 'core/text',
+            props: { text: 'In its place' },
+            children: [],
+        },
+        held: false,
+        // As build-source.ts writes it.
+        file: `data:text/javascript,${encodeURIComponent(`
+            export const imports = ['react/jsx-runtime', '@/lib/block-text', '@/components/ui/dialog'];
+            export const style = '.wide { width: 50vw }';
+            export default (require, module) => {
+                const { jsx, jsxs } = require('react/jsx-runtime');
+                const { BlockText } = require('@/lib/block-text');
+                const { Dialog, DialogContent, DialogTitle, DialogTrigger } = require('@/components/ui/dialog');
+                module.exports.default = (props) => {
+                    if (props.title === 'fails') {
+                        throw new Error('It fails.');
+                    }
+
+                    return jsxs('div', {
+                        'data-props': Object.keys(props).join(),
+                        children: [
+                            jsx('h2', { children: jsx(BlockText, { at: 'title', value: props.title }) }),
+                            jsxs(Dialog, { children: [
+                                jsx(DialogTrigger, { children: 'More' }),
+                                jsx(DialogContent, { style: { width: 'min(90vw, 40rem)', position: 'absolute' }, children: jsx(DialogTitle, { children: jsx(BlockText, { at: 'title', value: props.title }) }) }),
+                            ] }),
+                            props.children,
+                        ],
+                    });
+                };
+            };`)}`,
     }),
     type('call', {
         kind: 'composite',
@@ -496,6 +589,235 @@ test('a text of a ready-made block is written in its own props, and a fixed one 
     // And it leads nowhere.
     expect(click(link).defaultPrevented).toBe(true);
     expect(host()).toBeNull();
+});
+
+test('a markup block is drawn from the catalogue, and its text and the blocks in it are written in place', () => {
+    open([
+        block('d', 'drawing', { title: 'Title' }, [
+            block('t', 'text', { text: 'one' }),
+        ]),
+    ]);
+    const title = on('d', 'h2');
+    click(on('d'));
+    click(on('d'));
+    write('Better');
+    // The same element, and not one that is new at each letter.
+    expect(on('d', 'h2')).toBe(title);
+    key('Escape');
+    click(on('t'));
+    click(on('t'));
+    write('two');
+    key('Escape');
+
+    // The builder has put a section around it.
+    const [drawing] = stored()[0].children;
+    expect(drawing.props).toEqual({ title: 'Better' });
+    expect(drawing.children[0].props).toEqual({ text: 'two' });
+});
+
+test('a block goes in the place of a markup block that is chosen for it', () => {
+    open([
+        block('p', 'places', {}, [
+            { ...block('a', 'text', { text: 'one' }), slot: 'menu' },
+            block('b', 'text', { text: 'two' }),
+        ]),
+    ]);
+    const place = (id: string) =>
+        on(id).closest('[data-markup-slot]')!.getAttribute('data-markup-slot');
+    expect([place('a'), place('b')]).toEqual(['menu', '']);
+
+    click(on('b'));
+    const field = document.querySelector('[data-path="/slot"]')!;
+    expect(field.textContent).toContain('Place');
+    // The first letter of the choice, as a person types it on the closed list.
+    act(
+        () =>
+            void field
+                .querySelector('[role=combobox]')!
+                .dispatchEvent(
+                    new KeyboardEvent('keydown', { key: 'm', bubbles: true }),
+                ),
+    );
+    expect(place('b')).toBe('menu');
+    expect(stored()[0].children[0].children[1].slot).toBe('menu');
+});
+
+test('the blocks inside one with code are written in place too', () => {
+    open([
+        block('s', 'section', {}, [
+            block('r', 'turning', {}, [block('a', 'text', { text: 'one' })]),
+        ]),
+    ]);
+    click(on('a'));
+    click(on('a'));
+    write('two');
+    key('Escape');
+
+    expect(stored()[0].children[0].children[0].props).toEqual({ text: 'two' });
+});
+
+test('a block with code that visitors get is drawn by its file, and is written, selected and saved as any other', async () => {
+    const page = (title: string) =>
+        block('s', 'section', {}, [
+            block('r', 'running', { title }, [
+                block('a', 'text', { text: 'one' }),
+            ]),
+        ]);
+    open([page('Turns')]);
+    await settle();
+    await settle();
+
+    const sent = () => container.querySelector('main [data-sent]')!;
+    expect(sent().textContent).toContain('TurnsMoreTurnsone');
+    expect(container.textContent).not.toContain('In its place');
+    // Its own props and the blocks in it: nothing of the builder.
+    expect(
+        sent().querySelector('[data-props]')!.getAttribute('data-props'),
+    ).toBe('title,children');
+    // It asks for the width of the page, not of the window.
+    expect(sent().querySelector('style')!.textContent).toMatch(
+        /\.wide \{ width: [\d.]+px \}/,
+    );
+
+    // Its window is closed on the page: here it stands open where the block is, and its texts are written too.
+    const window = sent().querySelector<HTMLElement>('[data-state=open]')!;
+    expect(window.style.position).toBe('relative');
+    expect(window.style.width).toMatch(/calc\(var\(--page-width\) \* 0\.9\)/);
+    click(window);
+    click(on('r', '[data-state=open] [data-text]'));
+    expect(host()!.textContent).toBe('Turns');
+    key('Escape');
+
+    click(on('a'));
+    click(on('a'));
+    write('two');
+    key('Escape');
+    click(on('r', 'h2 [data-text]'));
+    click(on('r', 'h2 [data-text]'));
+    write('Goes on');
+    key('Escape');
+    const [{ children }] = stored();
+    expect(children[0].props).toEqual({ title: 'Goes on' });
+    expect(children[0].children[0].props).toEqual({ text: 'two' });
+});
+
+test('an error in the code of a block leaves its fallback, and the blocks in it, until its values are others', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    open([
+        block('r', 'running', { title: 'fails' }, [
+            block('a', 'text', { text: 'one' }),
+        ]),
+        block('b', 'text', { text: 'after' }),
+    ]);
+    await settle();
+    await settle();
+
+    expect(container.querySelector('main')!.textContent).toContain(
+        'In its placeoneafter',
+    );
+    expect(quiet.mock.calls.flat().map(String).join()).toContain('It fails.');
+    quiet.mockRestore();
+
+    // From the path to what is selected.
+    click(on('a'));
+    click(button('running'));
+    const field = container.querySelector<HTMLInputElement>(
+        '[data-path="/props/title"] input, [data-path="/props/title"] textarea',
+    )!;
+    act(() => {
+        Object.getOwnPropertyDescriptor(
+            Object.getPrototypeOf(field) as object,
+            'value',
+        )!.set!.call(field, 'works');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(container.querySelector('main')!.textContent).toContain('worksMore');
+    expect(container.querySelector('main')!.textContent).not.toContain(
+        'In its place',
+    );
+});
+
+test('the blocks inside one that waits stand in the place that its fallback has for them, and are written there', () => {
+    open([
+        block('w', 'waiting', {}, [
+            block('a', 'text', { text: 'one' }),
+            block('b', 'text', { text: 'two' }),
+        ]),
+        block('e', 'waiting', {}),
+    ]);
+    const menu = container.querySelector('[data-markup-slot=menu]')!;
+    expect(menu.textContent).toBe('onetwo');
+    expect(container.querySelector('main')!.textContent).toContain(
+        'onetwoBeside',
+    );
+    // An empty one takes its first block there.
+    expect(
+        container.querySelectorAll('[data-markup-slot=menu]')[1].textContent,
+    ).toContain('Add a block');
+
+    click(on('a'));
+    click(on('a'));
+    write('three');
+    key('Escape');
+    const [{ children }] = stored();
+    expect(children[0].children[0].props).toEqual({ text: 'three' });
+});
+
+test('a blank page has colours of its own, which wait while it has the header of the site', () => {
+    const theme = { background: { light: '#fcf1e2', dark: null } };
+    drawn.found = {
+        violations: [],
+        warnings: [],
+        fields: {},
+        tokens: { light: { '--background': '#fcf1e2' }, dark: {} },
+    };
+    vi.useFakeTimers();
+    open([block('a', 'text', { text: 'one' })], false, {
+        page: {
+            id: 1,
+            title: 'A page',
+            path: '/a',
+            description: null,
+            seo_title: null,
+            share_image: null,
+            noindex: false,
+            layout: 'blank',
+            theme,
+            appearance: 'light',
+            published: false,
+            revision: 1,
+            blocks: [block('a', 'text', { text: 'one' })],
+        },
+    });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(
+        container.querySelector('main')!.closest('[style*="--background"]'),
+    ).not.toBeNull();
+
+    click(button('Page'));
+    click(button('Layout'));
+    const choose = (first: string) =>
+        act(
+            () =>
+                void document.querySelector('#layout')!.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: first,
+                        bubbles: true,
+                    }),
+                ),
+        );
+    const sent = () => {
+        stored();
+
+        return drawn.sent.at(-1) as { layout: string; theme: unknown };
+    };
+    choose('t');
+    expect(sent()).toMatchObject({ layout: 'template', theme: null });
+    // Two letters in a row are the start of one word.
+    act(() => void vi.advanceTimersByTime(2000));
+    choose('n');
+    expect(sent()).toMatchObject({ layout: 'blank', theme });
+    vi.useRealTimers();
 });
 
 test('Enter in a list adds an item, and in an empty one ends it', () => {

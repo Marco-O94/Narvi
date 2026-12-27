@@ -3,6 +3,7 @@
 namespace Narvi\Core\Pages;
 
 use Closure;
+use Narvi\Core\Blocks\Actions;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
@@ -29,6 +30,18 @@ final readonly class PageValidator
      */
     public function check(mixed $blocks): array
     {
+        // Whether a target is there, and what it can do, is known only of blocks that can be expanded.
+        return $this->violations($blocks) ?: (new Actions($this->registry))->check($blocks, 'page');
+    }
+
+    /**
+     * The same for the example of one block, whose actions are for blocks that only a page has.
+     *
+     * @param  mixed  $blocks  as in check()
+     * @return list<Violation> as in check()
+     */
+    public function checkExample(mixed $blocks): array
+    {
         return $this->violations($blocks);
     }
 
@@ -48,11 +61,12 @@ final readonly class PageValidator
      * The blocks of a page as they are stored, with a section around those that have none.
      *
      * @param  list<stdClass>  $blocks  that passed storable()
+     * @param  bool  $isBlank  as in Sections::wrap()
      * @return array{list<stdClass>, list<string>, list<Violation>} the blocks, the ids of the added sections, and what makes the result too big to store
      */
-    public function inSections(array $blocks): array
+    public function inSections(array $blocks, bool $isBlank = false): array
     {
-        [$wrapped, $added] = Sections::wrap($blocks, $this->registry);
+        [$wrapped, $added] = Sections::wrap($blocks, $this->registry, $isBlank);
 
         return [$wrapped, $added, $added === [] ? [] : $this->storable($wrapped)];
     }

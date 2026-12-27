@@ -335,8 +335,8 @@ class ModulesTest extends TestCase
         Proposal::query()->create(['page_id' => Page::factory()->create()->id, 'revision' => 1, 'content' => (object) [], 'keep_redirect' => false]);
 
         $this->get('/login')->assertInertia(fn (Assert $page) => $page->where('waiting', null));
-        $this->actingAs(User::factory()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting', ['pages' => 1, 'integrations' => 0, 'users' => 0]));
-        $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting', ['pages' => 1, 'integrations' => 1, 'users' => 1]));
+        $this->actingAs(User::factory()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting', ['pages' => 1, 'blocks' => 0, 'integrations' => 0, 'users' => 0]));
+        $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertInertia(fn (Assert $page) => $page->where('waiting', ['pages' => 1, 'blocks' => 0, 'integrations' => 1, 'users' => 1]));
     }
 
     public function test_a_module_adds_structured_data_and_cannot_break_the_page_with_it(): void

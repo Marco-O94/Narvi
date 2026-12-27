@@ -60,5 +60,15 @@
             "rounded": "md",
             "hover": "zoom"
         }
+    },
+    {
+        "name": "opens-a-window",
+        "props": {
+            "src": "/images/example.svg",
+            "alt": "See the oak table up close",
+            "aspect": "landscape",
+            "rounded": "md",
+            "action": { "do": "open", "target": "oak-table" }
+        }
     }
 ]

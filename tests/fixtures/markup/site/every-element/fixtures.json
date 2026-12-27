@@ -1,0 +1,9 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "words": "Hello",
+            "open": { "do": "open", "target": "window" }
+        }
+    }
+]

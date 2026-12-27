@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Image",
-    "description": "One image, with an optional caption. Use it for photos, illustrations, diagrams and logos. Do not use it for an image that is mostly text (write the text in core/text), or for a photo behind other blocks, which is \"backgroundImage\" of core/section or core/box.",
+    "description": "One image, with an optional caption. Use it for photos, illustrations, diagrams and logos. With \"action\" a press on it acts on another block of the page, such as a core/dialog that it opens. Do not use it for an image that is mostly text (write the text in core/text), or for a photo behind other blocks, which is \"backgroundImage\" of core/section or core/box.",
     "props": {
         "type": "object",
         "additionalProperties": false,
@@ -63,6 +63,60 @@
                 ],
                 "default": "none",
                 "description": "What the image does under the pointer. \"zoom\" makes it slowly a little larger inside its frame, and nothing for visitors who asked for less movement or have no pointer. A decoration: use it for the photos of one group, not for logos or diagrams."
+            },
+            "action": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What a press does to another block of the page. The image is then a button, such as {\"do\": \"open\", \"target\": \"size-guide\"} for the core/dialog with that \"id\". \"actions\" of get_block says what each block can do. The \"alt\" is then the name of the button.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": ["open", "close", "toggle", "show", "next", "previous"],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    },
+                    "next": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "description": "What the same press does next, in this order. A button in a window can close it and then open another: [{\"do\": \"open\", \"target\": \"route\"}] after \"do\": \"close\".",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["do", "target"],
+                            "properties": {
+                                "do": {
+                                    "type": "string",
+                                    "enum": ["open", "close", "toggle", "show", "next", "previous"],
+                                    "description": "As \"do\" above."
+                                },
+                                "target": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "description": "The \"id\" of the block, in the same page, header or footer."
+                                },
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200,
+                                    "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                                }
+                            }
+                        }
+                    }
+                }
             },
             "showCredit": {
                 "type": "boolean",

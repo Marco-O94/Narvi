@@ -43,9 +43,9 @@ class ValidatePage extends NarviTool
         $blocks = $request->get('blocks');
         $wrapped = [];
         $warnings = [];
-        $inspect = function (BlockRegistry $future) use ($blocks, &$wrapped, &$warnings): array {
+        $inspect = function (BlockRegistry $future) use ($blocks, $install, $registry, &$wrapped, &$warnings): array {
             [, $wrapped, $violations] = (new PageValidator($future))->inSections($blocks);
-            $warnings = $violations === [] ? PageWarnings::for($blocks, $future) : [];
+            $warnings = $violations === [] ? [...PageWarnings::for($blocks, $future), ...self::lost(array_keys($install), $future, $registry)] : [];
 
             return $violations;
         };

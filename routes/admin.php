@@ -66,6 +66,15 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::get('blocks/{namespace}/{name}', [BlockController::class, 'show'])->name('blocks.show');
     Route::get('blocks/{namespace}/{name}/package', [BlockController::class, 'download'])->name('blocks.download');
 
+    Route::middleware('can:administer')->group(function () {
+        // It draws what nobody approved yet.
+        Route::get('blocks/{namespace}/{name}/example', [BlockController::class, 'example'])->name('blocks.example');
+        // Without the password, which only an approval asks for: it takes a block away from visitors.
+        Route::delete('blocks/{namespace}/{name}/review/{hash}', [BlockController::class, 'refuseReview'])->name('blocks.refuse');
+        // What the browser found in a block with code. It approves nothing.
+        Route::put('blocks/{namespace}/{name}/review/{hash}/checks', [BlockController::class, 'check'])->name('blocks.check');
+    });
+
     Route::get('ai', AiController::class)->name('ai');
 
     Route::middleware('can:administer')->group(function () {
@@ -108,6 +117,9 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::get('blocks-unlock/{namespace?}/{name?}', [BlockController::class, 'unlock'])->name('blocks.unlock');
         Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
         Route::delete('blocks/{namespace}/{name}', [BlockController::class, 'destroy'])->name('blocks.destroy');
+        Route::post('blocks/{namespace}/{name}/review/{hash}', [BlockController::class, 'approve'])->name('blocks.approve');
+        // Up to 18 digits: a longer id does not fit the column.
+        Route::post('blocks/{namespace}/{name}/versions/{version}', [BlockController::class, 'goBack'])->where('version', '[0-9]{1,18}')->name('blocks.go-back');
     });
 
     // A module can change what visitors see, who may register and what an agent may do.

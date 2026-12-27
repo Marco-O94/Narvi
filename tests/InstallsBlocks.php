@@ -45,6 +45,54 @@ trait InstallsBlocks
     }
 
     /**
+     * The markup block of tests/fixtures/markup.
+     *
+     * @param  array<string, mixed>  $manifest  what to change in it
+     * @return array{'block.json': string, 'fixtures.json': string}
+     */
+    private static function markup(array $manifest = []): array
+    {
+        $directory = base_path('tests/fixtures/markup/site/growth-ring');
+
+        return [
+            'block.json' => (string) json_encode([...(array) json_decode((string) file_get_contents("$directory/block.json")), ...$manifest]),
+            'fixtures.json' => (string) file_get_contents("$directory/fixtures.json"),
+        ];
+    }
+
+    /**
+     * A markup block of tests/fixtures/markup with a button, an image of its style and two places for blocks.
+     *
+     * @return array{'block.json': string, 'fixtures.json': string}
+     */
+    private static function cover(): array
+    {
+        $directory = base_path('tests/fixtures/markup/site/photo-cover');
+
+        return [
+            'block.json' => (string) file_get_contents("$directory/block.json"),
+            'fixtures.json' => (string) file_get_contents("$directory/fixtures.json"),
+        ];
+    }
+
+    /**
+     * The block with code of tests/fixtures/sent.
+     *
+     * @param  array<string, mixed>  $manifest  what to change in it
+     * @return array{'block.json': string, 'fixtures.json': string, 'index.tsx': string}
+     */
+    private static function code(array $manifest = [], ?string $code = null): array
+    {
+        $directory = base_path('tests/fixtures/sent/site/counter');
+
+        return [
+            'block.json' => (string) json_encode([...(array) json_decode((string) file_get_contents("$directory/block.json")), ...$manifest]),
+            'fixtures.json' => (string) file_get_contents("$directory/fixtures.json"),
+            'index.tsx' => $code ?? (string) file_get_contents("$directory/index.tsx"),
+        ];
+    }
+
+    /**
      * A composite around core/heading, with one required prop "text".
      *
      * @param  array<string, mixed>  $manifest
@@ -86,9 +134,10 @@ trait InstallsBlocks
 
     /**
      * @param  array<string, mixed>  $props
+     * @param  list<object>  $children
      */
-    private static function pageBlock(string $type, array $props = ['text' => 'Team']): object
+    private static function pageBlock(string $type, array $props = ['text' => 'Team'], array $children = []): object
     {
-        return (object) ['id' => 'a', 'type' => $type, 'version' => 1, 'props' => (object) $props, 'children' => []];
+        return (object) ['id' => 'a', 'type' => $type, 'version' => 1, 'props' => (object) $props, 'children' => $children];
     }
 }

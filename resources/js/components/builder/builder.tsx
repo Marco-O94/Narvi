@@ -14,6 +14,7 @@ import PageController from '@/actions/App/Http/Controllers/Admin/PageController'
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import type { BlockNode } from '@/blocks/render';
 import { ImageDialog } from '@/components/blocks/image-input';
+import { ActionTargetsContext } from '@/components/blocks/action-input';
 import { AnchorsContext } from '@/components/blocks/link-input';
 import { usePreviewWidth } from '@/components/blocks/preview';
 import type { Order } from '@/components/blocks/field';
@@ -26,6 +27,8 @@ import {
     trail,
     typeOf,
     walk,
+    inSlot,
+    replace,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { AddTab } from '@/components/builder/add-tab';
@@ -49,6 +52,7 @@ import {
     setProps,
     spotFor,
     startBlock,
+    targetsOf,
 } from '@/components/builder/document';
 import type { PageDocument, Spot } from '@/components/builder/document';
 import { beginDrag } from '@/components/builder/drag/drag';
@@ -122,6 +126,7 @@ export type BuilderProps = {
               noindex: boolean;
               layout: PageDocument['layout'];
               appearance: PageDocument['appearance'];
+              theme?: PageDocument['theme'];
               blocks: BlockInstance[];
           })
         | null;
@@ -191,6 +196,7 @@ export function Builder({
         noindex: page?.noindex ?? false,
         layout: page?.layout ?? 'template',
         appearance: page?.appearance ?? 'auto',
+        theme: page?.theme ?? null,
         ...((site?.languages?.length ?? 0) > 1 && {
             language: page?.language ?? site!.languages![0],
             translation_of: page?.versions?.[0]?.path ?? '',
@@ -200,7 +206,15 @@ export function Builder({
     const builder = useBuilder(
         // As the server stores them, so that the places of its messages are the ones on the screen. A page from before that
         // rule counts as changed: until it is saved, visitors have another one.
-        { ...stored, blocks: inSections(stored.blocks, catalogue, root) },
+        {
+            ...stored,
+            blocks: inSections(
+                stored.blocks,
+                catalogue,
+                root,
+                stored.layout === 'blank',
+            ),
+        },
         stored,
     );
     const { doc, selected, change, select, jump } = builder;
@@ -624,6 +638,7 @@ export function Builder({
                                 spot,
                                 catalogue,
                                 root,
+                                doc.layout === 'blank',
                             ),
                         }),
                         { select: block.id },
@@ -636,8 +651,15 @@ export function Builder({
                 }
 
                 const { id } = source;
-                const { blocks } = latest.current;
-                const moved = moveTo(blocks, id, spot, catalogue, root);
+                const { blocks, layout } = latest.current;
+                const moved = moveTo(
+                    blocks,
+                    id,
+                    spot,
+                    catalogue,
+                    root,
+                    layout === 'blank',
+                );
                 change(
                     t('Move :title', { title: type?.title ?? source.type }),
                     (doc) => ({ ...doc, blocks: moved }),
@@ -1042,6 +1064,11 @@ export function Builder({
             t('Add :title', { title: type.title }),
         );
 
+    const targets = useMemo(
+        () => targetsOf(blocks, catalogue, selected ?? ''),
+        [blocks, catalogue, selected],
+    );
+
     // The anchors of a header or a footer have the address of whichever page is open.
     const anchors = {
         path: sitePart ? null : doc.path,
@@ -1255,71 +1282,110 @@ export function Builder({
                                         )}
                                         {tab === 'edit' &&
                                             (located && block ? (
-                                                <EditTab
-                                                    block={block}
-                                                    parent={located.parent}
-                                                    type={typeOf(
-                                                        catalogue,
-                                                        block.type,
-                                                    )}
-                                                    errors={
-                                                        errors[block.id] ?? {}
-                                                    }
-                                                    part={part}
-                                                    onPart={setPart}
-                                                    onSelect={go}
-                                                    onAddInside={() =>
-                                                        openTab('add')
-                                                    }
-                                                    catalogue={catalogue}
-                                                    onMenu={(button) =>
-                                                        setOpen({
-                                                            what: 'menu',
-                                                            at: button.getBoundingClientRect(),
-                                                        })
-                                                    }
-                                                    onDuplicate={
-                                                        actions.duplicate
-                                                    }
-                                                    onDelete={removeBlock}
-                                                    onChange={(props, list) => {
-                                                        if (list) {
-                                                            arrangeList(
-                                                                block,
-                                                                props,
-                                                                list,
-                                                            );
-
-                                                            return;
+                                                <ActionTargetsContext
+                                                    value={targets}
+                                                >
+                                                    <EditTab
+                                                        block={block}
+                                                        parent={located.parent}
+                                                        type={typeOf(
+                                                            catalogue,
+                                                            block.type,
+                                                        )}
+                                                        errors={
+                                                            errors[block.id] ??
+                                                            {}
                                                         }
-
-                                                        const path =
-                                                            changedPath(
-                                                                block.props,
-                                                                props,
-                                                            );
-                                                        change(
-                                                            t('Change :title', {
-                                                                title: titleOf(
+                                                        part={part}
+                                                        onPart={setPart}
+                                                        onSelect={go}
+                                                        onAddInside={() =>
+                                                            openTab('add')
+                                                        }
+                                                        catalogue={catalogue}
+                                                        onMenu={(button) =>
+                                                            setOpen({
+                                                                what: 'menu',
+                                                                at: button.getBoundingClientRect(),
+                                                            })
+                                                        }
+                                                        onDuplicate={
+                                                            actions.duplicate
+                                                        }
+                                                        onDelete={removeBlock}
+                                                        onSlot={(slot) =>
+                                                            change(
+                                                                t(
+                                                                    'Change :title',
+                                                                    {
+                                                                        title: titleOf(
+                                                                            block,
+                                                                        ),
+                                                                    },
+                                                                ),
+                                                                (doc) => ({
+                                                                    ...doc,
+                                                                    blocks: replace(
+                                                                        doc.blocks,
+                                                                        inSlot(
+                                                                            locate(
+                                                                                doc.blocks,
+                                                                                block.id,
+                                                                            )
+                                                                                ?.block ??
+                                                                                block,
+                                                                            slot,
+                                                                        ),
+                                                                    ),
+                                                                }),
+                                                            )
+                                                        }
+                                                        onChange={(
+                                                            props,
+                                                            list,
+                                                        ) => {
+                                                            if (list) {
+                                                                arrangeList(
                                                                     block,
+                                                                    props,
+                                                                    list,
+                                                                );
+
+                                                                return;
+                                                            }
+
+                                                            const path =
+                                                                changedPath(
+                                                                    block.props,
+                                                                    props,
+                                                                );
+                                                            change(
+                                                                t(
+                                                                    'Change :title',
+                                                                    {
+                                                                        title: titleOf(
+                                                                            block,
+                                                                        ),
+                                                                    },
                                                                 ),
-                                                            }),
-                                                            (doc) => ({
-                                                                ...doc,
-                                                                blocks: setProps(
-                                                                    doc.blocks,
-                                                                    block.id,
-                                                                    () => props,
-                                                                ),
-                                                            }),
-                                                            {
-                                                                key:
-                                                                    path &&
-                                                                    `props/${block.id}/${path}`,
-                                                            },
-                                                        );
-                                                    }}
-                                                />
+                                                                (doc) => ({
+                                                                    ...doc,
+                                                                    blocks: setProps(
+                                                                        doc.blocks,
+                                                                        block.id,
+                                                                        () =>
+                                                                            props,
+                                                                    ),
+                                                                }),
+                                                                {
+                                                                    key:
+                                                                        path &&
+                                                                        `props/${block.id}/${path}`,
+                                                                },
+                                                            );
+                                                        }}
+                                                    />
+                                                </ActionTargetsContext>
                                             ) : (
                                                 <p className="p-4 text-sm/6 text-pretty text-muted-foreground">
                                                     {t(
@@ -1339,6 +1405,10 @@ export function Builder({
                                                     page={page}
                                                     isDirty={builder.dirty}
                                                     errors={pageErrors}
+                                                    tokens={
+                                                        checks.tokens ??
+                                                        siteTheme
+                                                    }
                                                     redirect={
                                                         page && saving.moves
                                                             ? {
@@ -1427,7 +1497,9 @@ export function Builder({
                                                 ? null
                                                 : frame
                                         }
-                                        theme={siteTheme?.[look]}
+                                        theme={
+                                            (checks.tokens ?? siteTheme)?.[look]
+                                        }
                                         width={width}
                                         zoom={zoom}
                                         isPreview={isPreview}

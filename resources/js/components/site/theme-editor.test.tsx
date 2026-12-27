@@ -58,11 +58,14 @@ const saved: Theme = {
     primary: { dark: '#93c5fd', light: '#1d4ed8' },
     band: { dark: '#1a2a47', light: '#111f37' },
     neutral: 'cool',
+    background: { light: null, dark: null },
+    text: { light: null, dark: null },
     font_heading: 'inter',
     font_body: 'inter',
     radius: 'lg',
     density: 'compact',
     texture: 'none',
+    texture_image: { light: null, dark: null },
 };
 const defaults: Theme = {
     ...saved,
@@ -276,4 +279,12 @@ test('every control has a name', async () => {
     });
 
     expect(violations.map(({ id, nodes }) => [id, nodes[0].html])).toEqual([]);
+});
+
+test('the colour of the page can be left to the family again', () => {
+    act(() => type('background-light', '#fcf1e2'));
+    expect(current.background).toEqual({ light: '#fcf1e2', dark: null });
+
+    act(() => type('background-light', ''));
+    expect(current.background).toEqual({ light: null, dark: null });
 });

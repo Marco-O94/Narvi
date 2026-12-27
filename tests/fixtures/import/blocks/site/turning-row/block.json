@@ -1,0 +1,21 @@
+{
+    "contract": 1,
+    "type": "site/turning-row",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Turning row",
+    "description": "Cards side by side that take turns: three on a wide screen, two on a small tablet, one on a phone. The buttons of another block turn it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+    },
+    "children": ["*"],
+    "actions": ["next", "previous"],
+    "fallback": {
+        "type": "site/still-row",
+        "version": 1,
+        "props": {},
+        "children": [{ "$bind": "children" }]
+    }
+}

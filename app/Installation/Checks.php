@@ -7,14 +7,20 @@ use App\MediaVariants;
 use App\Models\Media;
 use App\Models\User;
 use App\Narvi;
+use App\Site;
+use App\Theme;
 use Closure;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Vite as ViteAssets;
+use Illuminate\Foundation\ViteException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Validation\ValidationException;
 use Inertia\Ssr\BundleDetector;
 use Inertia\Ssr\HttpGateway;
+use stdClass;
 use Symfony\Component\Finder\Finder;
 use Throwable;
 
@@ -50,6 +56,9 @@ final readonly class Checks
             $migrations,
             $run('storage_link', $this->storageLink(...)),
             $run('assets', $this->assets(...)),
+            $migrations->status === 'ok'
+                ? $run('fonts', fn (): Check => self::fonts(Site::current()->theme))
+                : new Check('fonts', 'skipped', 'Needs "migrations", which did not pass.'),
             $run('images', $this->images(...)),
             $run('uploads', fn (): Check => self::uploads(UploadedFile::getMaxFilesize())),
             $migrations->status === 'ok'
@@ -94,6 +103,35 @@ final readonly class Checks
     public static function renderingProblem(): ?Check
     {
         $check = self::rendering();
+
+        return $check->status === 'ok' ? null : $check;
+    }
+
+    /**
+     * Whether visitors get the fonts of a theme. Without them the pages show, with the fonts that each device has.
+     */
+    public static function fonts(stdClass $theme): Check
+    {
+        try {
+            // Laravel says nothing when there is no list of fonts, and the page then has none.
+            // A copy, because Vite writes a font only once: the page that shows this would then not preload its own.
+            $areServed = (string) (clone app(ViteAssets::class))->fonts(Theme::fonts($theme)) !== '';
+        } catch (ViteException) {
+            $areServed = false;
+        }
+
+        return $areServed
+            ? new Check('fonts', 'ok', 'The fonts of the theme are served.')
+            : new Check('fonts', 'warning', __('The site does not serve the fonts of its theme (:fonts), so visitors see the text in a font of their device.', ['fonts' => implode(', ', Theme::fonts($theme))]), match (true) {
+                Vite::isRunningHot() => __('The development server has lost the list of the fonts, or started before a font was added. Stop it and start it again.'),
+                Narvi::fromArchive() => __('Copy public/:directory from the archive of this version.', ['directory' => Narvi::buildDirectory()]),
+                default => __('The assets are older than the code. Run "npm run build".'),
+            });
+    }
+
+    public static function fontsProblem(Site $site): ?Check
+    {
+        $check = self::fonts($site->theme);
 
         return $check->status === 'ok' ? null : $check;
     }

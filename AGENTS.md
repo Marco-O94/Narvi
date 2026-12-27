@@ -4,18 +4,20 @@ Narvi is a Fair Source CMS for Laravel (FSL-1.1-MIT, see [LICENSE](LICENSE)), as
 of blocks, and a JSON Schema describes the props of each block. It is early work:
 the "Design" section of [README.md](README.md) says what is built and what is not.
 
-**The principle: nothing that AI wrote runs unchecked.** What an agent sends to a site is data that a fixed engine
+**The principle: nothing that AI wrote runs unchecked, and no look is out of reach.** What an agent sends to a site is data that a fixed engine
 of this repository reads. Code that executes, written by AI, runs for visitors only after the checks of `php artisan narvi:verify`
-passed and a person approved it.
+passed and a person approved it. Within that, an agent can rebuild a design so that a person finds it the same: a rule that stops a look
+and protects nobody is wrong, and is changed here, behind review.
 
-An agent builds with the first of these that is enough:
+A page written from nothing is built with the first of these that is enough. A page that exists already, such as a mockup, is rebuilt with
+those that give the same look, mostly one markup block for each section: see the skill [narvi-import-page](.ai/skills/narvi-import-page/SKILL.md) and its example in `tests/fixtures/import/`.
 
 | What it sends | How it gets in | Built |
 | --- | --- | --- |
-| Pages, the theme, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
-| Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | No |
-| Markup and style of its own, without script | The MCP server with a scope of its own, off until an administrator turns it on. Filtered, kept inside its block | No |
-| A block with code | A package that waits where no visitor sees it. The source rules check it, and an administrator who saw its source and its preview turns it on | No |
+| Pages, the theme of the site or of one blank page, with the page colour, the text colour and the paper of a design, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
+| Behaviour: directives from a closed list, such as "close this window, then open that one" | The same, as props of blocks. An engine of the repository runs them | In part: the [actions between blocks](docs/blocks.md#actions-between-blocks), also from a `<button>` of a markup block |
+| Markup and style of its own, without script: any layout, movement and overlap inside the block, images of the media library also in its style, buttons with those directives, named places for other blocks | Blocks of kind `markup` through the MCP server, with the scope `admin`, off until an administrator turns it on in the panel. Filtered, kept inside its block, and shown to visitors once an administrator approved exactly that content | Yes |
+| A block with code | `submit_block` of the MCP server, with the scope `admin`, off until an administrator turns it on in the panel, or a package in the panel. Held where no visitor gets it: the source rules check it, and it runs for visitors once an administrator, who saw its source and its preview, approved exactly that content | Yes |
 | Anything else | This repository, behind review and `narvi:verify` | Yes |
 
 A text that people read is always a prop, never part of markup or code: the builder edits it and `translate_page` translates it.
@@ -63,19 +65,19 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `docs/install.md`                                      | Installing and diagnosing a site, caches, and server-side rendering                                                                                                 |
 | `docs/pages.md`                                        | What a page holds, how it is validated, its path, its redirects, its language and its translations, how it is published, its revisions and history, the trash. Read it before writing one                        |
 | `docs/site.md`                                         | What every page shares: name, description, languages, share image, theme, header and footer, and what search engines get                                                       |
-| `docs/mcp.md`                                          | The MCP server through which an agent manages pages, the site settings and composite blocks: how to connect it locally or over HTTP, tokens and scopes, its tools, an example |
+| `docs/mcp.md`                                          | The MCP server through which an agent manages pages, the site settings, composite blocks, markup blocks and blocks with code: how to connect it locally or over HTTP, tokens and scopes, its tools, an example |
 | `docs/media.md`                                        | The media library: what is accepted, how it is stored and served, what is not built                                                                                           |
 | `docs/modules.md`                                      | Modules: packages that add blocks, pages, tools and more. Read it before adding an optional feature                                                                           |
 | `docs/blocks.md`                                       | The block contract. Read it before touching a block                                                                                                                           |
-| `schemas/`                                             | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, `page.json` for page content, `theme.json` for the theme of the site, `events.json`, the closed list of what a public page can measure, `languages.json`, the closed list of the languages that a site can choose, `language-own-names.json`, what each calls itself, and `currencies.json`, the currencies whose amounts do not have two decimals              |
-| `src/Blocks/`                                          | Loader, registry, verifier, and the installer and package reader for blocks added at runtime, in the `Narvi\Core\Blocks` namespace                                            |
+| `schemas/`                                             | JSON Schemas of the contract: `block.json`, `props.json`, `fixtures.json`, `node.json`, `page.json` for page content, `theme.json` for the theme of the site, `events.json`, the closed list of what a public page can measure, `languages.json`, the closed list of the languages that a site can choose, `language-own-names.json`, what each calls itself, `currencies.json`, the currencies whose amounts do not have two decimals, and `markup.json`, the elements and the attributes of a markup block              |
+| `src/Blocks/`                                          | Loader, registry, verifier, `MarkupFilter`, the one gate for the markup and the style of a block, and the installer and package reader for blocks added at runtime, in the `Narvi\Core\Blocks` namespace                                            |
 | `src/Modules/`                                         | `Modules`, the registry through which a module adds to Narvi, the publisher of its files, and the contracts on new accounts, measurement, consent and integrations                                                    |
 | `modules/<name>/`                                      | The first-party modules, each a Composer package with its tests. `modules/contact` is the example to copy, `modules/seo` helps to be found, and `modules/articles` makes a blog: who wrote a page and when, lists, categories and a feed. `modules/measurement` connects the tools for statistics and advertising, asks visitors for consent, and shows the results. `modules/shop` shows a catalogue: products with their variants and stock, prices with a history, a file of them for each sales channel, a cart, a checkout with delivery, VAT by country and discount codes, payments with Stripe and PayPal, orders with their refunds and mails, and customers, who are nobody of the panel. `modules/booking` takes bookings for rooms, tables, tours and appointments, with a calendar in the panel, pages where visitors book, blocks that lead there and tools that never say who booked. `modules/payments` is no module: it is what those that take money share, with one engine for payments and refunds                                                                     |
 | `src/Mails/`                                           | `WaitingMail`, a mail of a module that waits in a table of its own until the schedule sends it                                                                                |
 | `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer, `Sections`, which puts a section around the blocks outside one, and `Markdown`, which writes the blocks as text by the `role` of their props                                      |
 | `app/Site.php`                                         | The site settings, header and footer, also those of each language: how to read, check and store them. `in()` gives the site in the language of a page, and `languageOf()` the language of a path                                                                                                       |
 | `app/StructuredData.php`                               | What each public page tells search engines in the vocabulary of schema.org, and what the modules add to it                                                                    |
-| `app/Theme.php`                                        | The theme of the site: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
+| `app/Theme.php`                                        | The theme of the site, and what a blank page has in its place: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
 | `app/Dashboard.php`, `resources/js/components/dashboard/` | The dashboard of the panel: its closed list of components, the layout that administrators and agents change, and its one check |
 | `app/SiteFrame.php`                                    | The header and the footer as they are shown around a page, on the public site and in the builder                                                                              |
 | `app/BlockTexts.php` | The texts and the links in blocks: which there are, and the same blocks in another language, for a header and a footer that all the languages share |
@@ -94,10 +96,11 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/MediaVariants.php`                                | Makes the copies of an uploaded image: smaller ones, one for shared links and the icons. `Media::images()` gives the smaller ones to a page, and `BlockImage` shows them                                                            |
 | `app/MediaUses.php`                                    | Where each image of the library is used, in the core and in the modules, for its details, for a refusal to delete it and for the list of those that nothing uses                                                                                       |
 | `app/Models/Proposal.php`                              | The version of a public page that an agent proposes, until a person accepts or refuses it                                                                                     |
+| `app/Models/BlockReview.php` | Who sent a markup block or a block with code at runtime and what an administrator said of it, tied to a hash of the content. Of one with code also what the checks found, and the address of its built file, in `storage/app/public/blocks/` while visitors get it: `App\Models\BlockVersion` keeps that file and the source of the last 10 approvals. `BlockRegistry::expand()` leaves out a block that `isHeld()`, for every reader at once, and only `BlockController` answers |
 | `app/Models/Redirect.php`                              | The paths that lead to a page, or that are gone for good. `Page::save(['keep_redirect' => true])` makes one, and `Redirect::add()` one written by hand                                                   |
 | `app/Rules/PagePath.php`                               | Which paths a page may take. `RedirectPath.php` is for the source of a redirect                                                                                                                                                   |
 | `blocks/<namespace>/<name>/`                           | The blocks. `blocks/core/` holds Narvi's own                                                                                                                                  |
-| `storage/app/blocks/`                                  | The composites installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
+| `storage/app/blocks/`                                  | The composites, the markup blocks and the blocks with code installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
 | `storage/app/public/media/`                            | The uploaded images and their smaller copies, served at `/storage/media/`. Not in the repository: only `MediaUpload` and `MediaVariants` write there                      |
 | `resources/js/pages/modules/`, `resources/js/measurement/`, `blocks/<module>/`      | Copies made by `narvi:modules:publish`: edit the module, not these                                                                                                            |
 | `resources/js/components/motion.tsx`                   | Every movement of the panel but those of the builder, off for who asked for less. Not for blocks, layouts or the public site                                                   |
@@ -110,7 +113,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `lang/<language>/site.php`                             | The words that Narvi itself shows on the public site, such as those of the page for an address that does not exist and the errors of a form. In code: `PublicPage::words()`                                                            |
 | `app/Http/PanelErrorPage.php`                          | The error pages of the panel, in production only                                                                                                                              |
 | `routes/admin.php`                                     | The panel routes that manage content, under `/admin`                                                                                                                          |
-| `resources/js/blocks/`                                 | React renderer of a block tree, the components of the build, the source rules and the test that `narvi:verify` runs                                                           |
+| `resources/js/blocks/`                                 | React renderer of a block tree, `markup.tsx`, which draws a markup block, the actions between blocks, the components of the build, the source rules and the test that `narvi:verify` runs. Of a block whose code came in at runtime: `build-source.ts` builds it in a browser, `sent.tsx` loads it on a public page with the modules of `shared.ts`, and `preview-runtime.tsx` is what runs in its isolated frame. `page-width.ts` and `in-place.tsx` make the builder show it, and a markup block, at the width of the page, with its windows open                                                           |
 | `app/Mcp/`, `routes/ai.php`                            | The MCP server and its tools. A tool for administrators implements `App\Mcp\Administration`, and one that writes where visitors do not see says so in `changesPublicSite()`                                                                                   |
 | `app/Narvi.php` | The version, and where the site and its assets are, with git or from an archive. It uses no framework |
 | `app/Updates/` | The updates: the signature and the index, the checks, the steps and the way back. Only `Updater` writes to `releases/` and `current` |
@@ -119,6 +122,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/Console/Commands/`                                | The artisan commands                                                                                                                                                          |
 | `resources/js/`                                        | The panel: `pages`, `layouts`, `components`, `hooks`, `lib`                                                                                                                   |
 | `tests/Unit`, `tests/Feature`                          | The PHP tests                                                                                                                                                                 |
+| `tests/fixtures/import/` | A whole page with a design of its own, as an agent sends it: the worked example of the skill `narvi-import-page`, and a test. Its pictures are drawn for it |
 
 `resources/js/actions`, `resources/js/routes` and `resources/js/wayfinder` are generated: do not edit them.
 
@@ -128,17 +132,17 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md) to check and fix one.
 
 - Use a **composite** (a JSON tree of other blocks, no code) whenever existing blocks can express it.
-  Use a **primitive** (a React component) only when new markup or behaviour is needed.
+  Use a **markup** block (HTML, SVG and CSS from closed lists, no script) for a drawing or a layout that they cannot express, also one with parts that are pressed or places for other blocks, and a **primitive** (a React component) only when behaviour is needed. A design that has to look like a given one is markup blocks from the start.
 - A block directory holds `block.json`, `fixtures.json` and, for a primitive, `index.tsx`. Nothing else.
 - The type is `<namespace>/<name>` and matches the directory. `core` is for the blocks shipped with Narvi,
   which live in this repository, a site's own blocks use the `site` namespace, and the name of a module is for its blocks.
-- Only a composite can be installed at runtime, without a build. Every way in goes through
+- A composite, a markup block and, in the namespace `site`, a block with code can come in at runtime, without a build. The last two wait for an administrator. Every way in goes through
   `Narvi\Core\Blocks\Installer`: never write to `storage/app/blocks/` another way.
 - `contract` and `version` are both `1`: no other value is accepted yet.
 - `props` is a closed subset of JSON Schema: every object is closed, every array has `maxItems`,
   every top-level prop has a `description`, names are camelCase, and `key`, `ref` and `children` are taken.
 - `role` says what a prop is in the [Markdown of a page](docs/blocks.md#the-role-of-a-prop), such as `heading`, `text` or `link`. Give one to each prop of a primitive that holds content.
-- Style choices are enums. A block never takes CSS classes as data. Colours, fonts and corners come from the theme of the site.
+- Style choices are enums. A block never takes CSS classes as data. Colours, fonts and corners come from the theme of the site, or from that of a page with the layout `blank`, which can hold the page and text colour of a design. A markup block or a block with code of the site can also write its own.
 - A component renders its props: no raw HTML, network calls, dynamic imports or browser storage. It sends data only with
   `BlockForm` from `@/lib/block-form`, shows an image only with `BlockImage` from `@/lib/block-image`, and passes the address
   of a link through `safeUrl` from `@/lib/safe-url`. It shows a text that people edit with `BlockText` from `@/lib/block-text`. It reads a constant object by a prop with `own(sizes, size)` from
@@ -181,7 +185,7 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Where a Boost guideline and this file differ, this file wins. In particular the PHP tests are PHPUnit classes, so do not
   create them with `--pest`.
 - The skills of Narvi live in `.ai/skills/`, where Boost reads the skills of a project and copies them to each agent.
-  Edit them there, then run `php artisan boost:update`. `narvi-build-page`, `narvi-fill-catalogue`, `narvi-run-shop` and `narvi-run-bookings` are for an
+  Edit them there, then run `php artisan boost:update`. `narvi-build-page`, `narvi-import-page`, `narvi-fill-catalogue`, `narvi-run-shop` and `narvi-run-bookings` are for an
   agent that works on a site through the MCP server: a tool that changes needs them changed too.
 - `CLAUDE.md` only imports this file. `boost:update` writes its guidelines there too: put the one line back.
 
@@ -190,8 +194,9 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Push, or write to a production repository or database.
 - Weaken, skip or bypass `narvi:verify`. When it fails, fix the block, not the verifier.
 - Let code that AI wrote run for visitors before the checks passed and an administrator approved it. No tool of the MCP server approves a block or turns one on.
-- Run code that AI wrote on the server, or in a page of the panel outside a frame that is isolated from it.
-- Accept markup or style from an agent that can run script, load from another address, cover the rest of the page or send a form.
+- Run code that AI wrote on the server. In the panel, code that waits for approval runs only in the preview frame, which is isolated from it. Code that an administrator approved, and that visitors get now, also runs in the builder, and gets its own props and the blocks in it, and nothing of the panel.
+- Give a tool of the MCP server a way to approve a markup block, or to change a setting of `Site::FOR_A_PERSON`.
+- Accept markup or style from an agent that can run script, send a form, load from an address outside the site, also when a prop gives it, or cover what is outside its block. What it draws inside its block, and what a button of it does from the closed list, is free.
 - Put a text that people read inside markup or code, where the builder and the translation do not reach it.
 - Let anything but a release signed by the project replace the code of Narvi: no setting, variable, option or tool for another address or key, or to skip the signature.
 - Run an update against this checkout, or make a release key, a tag or a release, unless the owner asks.

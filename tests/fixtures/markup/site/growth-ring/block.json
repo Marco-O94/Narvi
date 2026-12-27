@@ -1,0 +1,25 @@
+{
+    "contract": 1,
+    "type": "site/growth-ring",
+    "version": 1,
+    "kind": "markup",
+    "title": "Growth ring",
+    "description": "A ring in the main colour of the site with a few words under it, drawn when the page opens.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label"],
+        "properties": {
+            "label": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "A few words under the ring."
+            }
+        }
+    },
+    "children": [],
+    "markup": "<figure class=\"ring\">\n    <svg viewBox=\"0 0 120 120\" aria-hidden=\"true\">\n        <defs>\n            <linearGradient id=\"fade\">\n                <stop offset=\"0\" stop-color=\"var(--primary)\" />\n                <stop offset=\"1\" stop-color=\"var(--highlight)\" />\n            </linearGradient>\n        </defs>\n        <circle cx=\"60\" cy=\"60\" r=\"50\" pathLength=\"100\" fill=\"none\" stroke=\"url(#fade)\" stroke-width=\"8\" stroke-linecap=\"round\" />\n    </svg>\n    <figcaption>{{label}}</figcaption>\n</figure>",
+    "style": ".ring {\n    display: grid;\n    justify-items: center;\n    gap: 0.75rem;\n    color: var(--foreground);\n}\n\nsvg {\n    width: min(100%, 12rem);\n}\n\ncircle {\n    stroke-dasharray: 100;\n    animation: draw 1.2s ease-out both;\n}\n\n@keyframes draw {\n    from {\n        stroke-dashoffset: 100;\n    }\n}\n\n@container (width >= 42rem) {\n    svg {\n        width: 16rem;\n    }\n}"
+}

@@ -31,6 +31,7 @@ final class BlockLoader
         'label' => ['string'],
         'image' => ['string'],
         'alt' => ['string'],
+        'action' => ['object'],
     ];
 
     /**
@@ -51,14 +52,16 @@ final class BlockLoader
     {
         [$manifest, $violations] = $this->read($directory, self::MANIFEST, 'block.json');
 
-        // What is installed at runtime is configuration: code enters only through the repository. Alone, because to fix whatever else is wrong with it would lead nowhere.
-        if ($installed && ($manifest->kind ?? null) === 'primitive') {
-            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind)]);
+        // Whoever sends only the JSON of a primitive took a way in that is not for code. Alone, because to fix whatever else is wrong with it would lead nowhere.
+        if ($installed && ($manifest->kind ?? null) === 'primitive' && ! file_exists($directory.'/'.self::COMPONENT)) {
+            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite or a markup block can be installed in this way. A primitive is code, and its index.tsx is missing: an agent sends the three files together with submit_block, and a package holds all three.', $manifest->kind)]);
         }
 
         [$fixtures, $fixtureViolations] = $this->read($directory, self::FIXTURES, 'fixtures.json');
 
         $violations = [...$violations, ...$fixtureViolations];
+        $drawing = null;
+        $code = null;
 
         // The checks below read fields the schemas guarantee, so they need both files valid.
         if ($violations === [] && $installed) {
@@ -69,17 +72,24 @@ final class BlockLoader
         if ($violations === []) {
             /** @var stdClass $manifest */
             /** @var list<stdClass> $fixtures */
+            [$drawing, $refused] = $manifest->kind === 'markup' ? MarkupFilter::read($manifest) : [null, []];
             $violations = [
                 ...$this->checkNamespace($manifest, $namespace),
                 ...$this->checkPropsSchema($manifest->props, '/props'),
                 ...$this->checkData($manifest),
                 ...$this->checkBindings($manifest),
+                ...$refused,
                 ...$this->checkFiles($manifest, $directory),
             ];
 
             // Fixtures are only worth validating against a props schema known to be sound.
             if ($violations === []) {
-                $violations = $this->checkFixtures($manifest, $fixtures);
+                $violations = $this->checkFixtures($manifest, $fixtures, $drawing);
+            }
+
+            if ($violations === [] && $installed && $manifest->kind === 'primitive') {
+                $code = (string) file_get_contents($directory.'/'.self::COMPONENT);
+                $violations = mb_check_encoding($code, 'UTF-8') ? [] : [new Violation(self::COMPONENT, '', 'file', 'The file is not text in UTF-8.')];
             }
         }
 
@@ -102,6 +112,17 @@ final class BlockLoader
             directory: $directory,
             installed: $installed,
             data: $manifest->data ?? null,
+            actions: $manifest->actions ?? [],
+            written: match (true) {
+                $drawing !== null => (object) ['markup' => $manifest->markup, 'style' => $manifest->style ?? ''],
+                $code !== null => (object) ['code' => $code],
+                default => null,
+            },
+            drawing: $drawing,
+            // Of what was read here, and not of the files again: another process may replace them.
+            hash: $drawing === null && $code === null ? null : hash('sha256', json_encode([$manifest, $fixtures, ...$code === null ? [] : [$code]], JSON_THROW_ON_ERROR)),
+            review: $installed && ($drawing !== null || $code !== null) ? 'waiting' : null,
+            fallback: $manifest->fallback ?? null,
         );
     }
 
@@ -158,8 +179,9 @@ final class BlockLoader
         $namespace = strstr($manifest->type, '/', before_needle: true);
 
         return match (true) {
-            $namespace === 'core' => [new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi.', $manifest->type)],
+            $namespace === 'core' => [new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi. Use "site".', $manifest->type)],
             in_array($namespace, $this->reserved, true) => [new Violation(self::MANIFEST, '/type', 'namespace', "The \"$namespace\" namespace is for the blocks of the module \"$namespace\".", $manifest->type)],
+            $manifest->kind === 'primitive' && $namespace !== 'site' => [new Violation(self::MANIFEST, '/type', 'namespace', 'A block with code that comes in at runtime is in the namespace "site".', $manifest->type)],
             default => [],
         };
     }
@@ -224,7 +246,9 @@ final class BlockLoader
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', "The role \"$role\" is for a prop of the type ".implode(' or ', self::ROLES[$role]).'.', $role);
             } elseif ($role === 'heading' && isset($property->items) && ($property->items->type !== 'string' || $path !== '/props')) {
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A list with the role "heading" holds the titles of the child blocks, so its items are texts and it is a prop of the block itself.', $role);
-            } elseif (isset($seen[$role]) && ! in_array($role, ['heading', 'text', 'quote', 'list'], true)) {
+            } elseif ($role === 'action' && ($path !== '/props' || ! Actions::isSchema($property))) {
+                $violations[] = new Violation(self::MANIFEST, $at, 'role', 'A prop with the role "action" is a prop of the block itself, with "do", an enum of some of '.implode(', ', Actions::ALL).', "target", a string with the pattern of an id, and when it can show one of several "index", an integer. Copy the one of core/button.', $role);
+            } elseif (isset($seen[$role]) && ! in_array($role, ['heading', 'text', 'quote', 'list', 'action'], true)) {
                 $violations[] = new Violation(self::MANIFEST, $at, 'role', "Another prop of this object has the role \"$role\", and only one can.", $role);
             }
 
@@ -261,7 +285,7 @@ final class BlockLoader
      * @param  list<stdClass>  $fixtures
      * @return list<Violation>
      */
-    private function checkFixtures(stdClass $manifest, array $fixtures): array
+    private function checkFixtures(stdClass $manifest, array $fixtures, ?stdClass $drawing): array
     {
         $violations = [];
         $names = [];
@@ -284,6 +308,8 @@ final class BlockLoader
             }
 
             foreach ($fixture->children ?? [] as $childIndex => $child) {
+                array_push($violations, ...BlockRegistry::checkPlace($child, $drawing, self::FIXTURES, "/$index/children/$childIndex/slot"));
+
                 if (! in_array('*', $manifest->children, true) && ! in_array($child->type, $manifest->children, true)) {
                     $violations[] = new Violation(
                         self::FIXTURES,
@@ -300,27 +326,53 @@ final class BlockLoader
     }
 
     /**
-     * In a composite tree, a prop value of {"$bind": "name"} takes the composite's own prop "name".
+     * In the tree of a composite and in a fallback, a prop value of {"$bind": "name"} takes the block's own prop "name".
+     * Among the children of a fallback {"$bind": "children"} is the place of the blocks inside, which BlockRegistry::filled() puts there.
      * Every other key starting with "$" is reserved, so a typo cannot pass as literal data.
      *
      * @return list<Violation>
      */
     private function checkBindings(stdClass $manifest): array
     {
-        if (! isset($manifest->tree)) {
+        $tree = $manifest->tree ?? $manifest->fallback ?? null;
+
+        if ($tree === null) {
             return [];
         }
 
+        $path = isset($manifest->tree) ? '/tree' : '/fallback';
         $declared = array_keys(get_object_vars($manifest->props->properties));
 
-        return $this->checkNodeBindings($manifest->tree, '/tree', $declared);
+        $ids = self::ids($tree);
+        $places = array_keys(BlockRegistry::places($tree));
+
+        return [
+            ...array_map(
+                fn (string $place): Violation => new Violation(self::MANIFEST, $path.$place, 'unique', 'The blocks inside this one have a place in the fallback already, and they cannot be there twice. Keep one {"$bind": "children"}.'),
+                array_slice($places, 1),
+            ),
+            ...$this->checkNodeBindings($tree, $path, $declared, isset($manifest->tree) || $manifest->children === []),
+            ...array_map(
+                fn (string $id): Violation => new Violation(self::MANIFEST, $path, 'unique', 'Two blocks of the tree have this id.', $id),
+                array_values(array_unique(array_diff_key($ids, array_unique($ids)))),
+            ),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function ids(stdClass $node): array
+    {
+        return array_merge(isset($node->id) ? [$node->id] : [], ...array_map(self::ids(...), array_values(BlockRegistry::blocksIn($node))));
     }
 
     /**
      * @param  list<string>  $declared
+     * @param  bool  $isClosed  a page puts no block inside this one, so there is none to give a place to
      * @return list<Violation>
      */
-    private function checkNodeBindings(stdClass $node, string $path, array $declared): array
+    private function checkNodeBindings(stdClass $node, string $path, array $declared, bool $isClosed): array
     {
         $violations = [];
 
@@ -338,7 +390,17 @@ final class BlockLoader
         }
 
         foreach ($node->children as $index => $child) {
-            array_push($violations, ...$this->checkNodeBindings($child, "$path/children/$index", $declared));
+            if (BlockRegistry::isPlace($child)) {
+                array_push($violations, ...match (true) {
+                    $child->{'$bind'} !== 'children' => [new Violation(self::MANIFEST, "$path/children/$index", 'bind', 'Among the children only {"$bind": "children"} can stand for blocks: the place of those that a page puts inside this one. A block that holds blocks in one place has no other. For a place of the markup block around it add its name as "slot".', $child->{'$bind'})],
+                    $isClosed => [new Violation(self::MANIFEST, "$path/children/$index", 'bind', 'A page puts no blocks inside this one, so they have no place here. Remove {"$bind": "children"}, or, in a block with code, say in "children" of block.json which blocks go inside.', $child->{'$bind'})],
+                    default => [],
+                });
+
+                continue;
+            }
+
+            array_push($violations, ...$this->checkNodeBindings($child, "$path/children/$index", $declared, $isClosed));
         }
 
         return $violations;
@@ -399,7 +461,7 @@ final class BlockLoader
 
             if (! in_array($entry, $expected, true)) {
                 $violations[] = new Violation($entry, '', 'file', $entry === self::COMPONENT
-                    ? 'A composite block has no code: remove index.tsx.'
+                    ? 'Only a primitive block has code: remove index.tsx.'
                     : 'Unexpected entry. A block directory holds only: '.implode(', ', $expected).'.');
             } elseif (is_link($path) || ! is_file($path)) {
                 $violations[] = new Violation($entry, '', 'file', 'The file is missing or is not a regular file.');

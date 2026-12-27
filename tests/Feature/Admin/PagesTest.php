@@ -102,7 +102,7 @@ class PagesTest extends TestCase
             ->component('admin/pages/edit')
             ->where('page.id', $page->id)
             ->where('page.blocks.0.type', 'core/section')
-            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
+            ->has('catalogue', count($this->app->make(BlockRegistry::class)->catalogue()))
             ->has('catalogue.0', fn (Assert $block) => $block
                 ->hasAll(['type', 'version', 'kind', 'title', 'description', 'props', 'children', 'tree']))
             ->has('frame', fn (Assert $frame) => $frame->hasAll(['header', 'footer']))
@@ -176,6 +176,25 @@ class PagesTest extends TestCase
             ->assertOk()
             ->assertExactJson(['violations' => json_decode((string) json_encode($this->app->make(PageValidator::class)->check($broken)), true), 'warnings' => []]);
         $this->postJson(route('admin.pages.check'), [])->assertOk()->assertJsonCount(1, 'violations');
+    }
+
+    public function test_a_blank_page_is_saved_with_its_own_colours(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->create(['path' => '/haru', 'layout' => 'blank']);
+        $sent = ['title' => 'Haru', 'path' => '/haru', 'blocks' => [], 'revision' => 1, 'layout' => 'blank'];
+        $paper = ['background' => ['light' => '#fcf1e2', 'dark' => null]];
+        $faint = ['text' => ['light' => '#eeeeee', 'dark' => null]];
+
+        $this->postJson(route('admin.pages.check'), ['blocks' => [], 'fields' => [], 'layout' => 'blank', 'theme' => $paper])->assertOk()->assertJsonPath('tokens.light.--background', '#fcf1e2');
+        $this->postJson(route('admin.pages.check'), ['blocks' => [], 'fields' => [], 'layout' => 'blank', 'theme' => $faint])->assertOk()->assertJsonMissingPath('tokens')->assertJsonStructure(['fields' => ['theme/text/light']]);
+
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'theme' => $faint])->assertUnprocessable()->assertJsonStructure(['errors' => ['theme/text/light']]);
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'layout' => 'template', 'theme' => $paper])->assertUnprocessable()->assertJsonStructure(['errors' => ['theme']]);
+        // All that is wrong at once.
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'title' => '', 'language' => 'zz', 'theme' => $faint])->assertUnprocessable()->assertJsonStructure(['errors' => ['title', 'language', 'theme/text/light']]);
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'theme' => $paper])->assertRedirect();
+        $this->assertEquals($paper, json_decode((string) json_encode($page->refresh()->theme), true));
     }
 
     public function test_the_check_says_why_a_save_would_refuse_what_is_written_about_a_page(): void

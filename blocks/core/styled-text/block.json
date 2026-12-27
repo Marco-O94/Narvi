@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Styled text",
-    "description": "One short text in the size, weight, colour and font you choose. Use it for a label above a title, a price, a figure, or a title larger or smaller than its level. For the plain titles of a page use core/heading, and for paragraphs core/text.",
+    "description": "One short text in the size, weight, colour and font you choose. Use it for a label above a title, a price, a figure, or a title larger or smaller than its level. For the plain titles of a page use core/heading, and for paragraphs core/text. With \"href\" it is a link, and with \"action\" a press on it acts on another block of the page.",
     "props": {
         "type": "object",
         "additionalProperties": false,
@@ -111,6 +111,60 @@
                 "pattern": "^((https://[^\\s\\p{Z}\ufeff/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}\ufeff\\\\]*|mailto:[^\\s\\p{Z}\ufeff@?&/\\\\]+@[^\\s\\p{Z}\ufeff@?&/\\\\]+|tel:\\+?[0-9-]+)$",
                 "maxLength": 500,
                 "description": "Makes the text a link, such as /contact, https://example.com or mailto:info@example.com. A path of this site such as \"/\" or \"/about#team\", an address that starts with \"https://\" or \"mailto:\", or \"tel:+441234567890\". Use it for the name of the site in the header, a title, an email address or a phone number. A text in the font \"body\" is underlined, one in the font \"heading\" only under the pointer. For the main action use core/button."
+            },
+            "action": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What a press does to another block of the page. In place of \"href\", and never with it, such as {\"do\": \"open\", \"target\": \"size-guide\"} for the core/dialog with that \"id\". \"actions\" of get_block says what each block can do.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": ["open", "close", "toggle", "show", "next", "previous"],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    },
+                    "next": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "description": "What the same press does next, in this order. A button in a window can close it and then open another: [{\"do\": \"open\", \"target\": \"route\"}] after \"do\": \"close\".",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["do", "target"],
+                            "properties": {
+                                "do": {
+                                    "type": "string",
+                                    "enum": ["open", "close", "toggle", "show", "next", "previous"],
+                                    "description": "As \"do\" above."
+                                },
+                                "target": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "description": "The \"id\" of the block, in the same page, header or footer."
+                                },
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200,
+                                    "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     },

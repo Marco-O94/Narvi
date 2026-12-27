@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
-        <script>
+        <script @if (Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}" @endif>
             (function() {
                 const appearance = '{{ $appearance ?? "system" }}';
 
@@ -40,9 +40,13 @@
             @if ($lead['srcset'] === '')
                 <link rel="preload" as="image" href="{{ $lead['src'] }}" fetchpriority="high">
             @else
-                <link rel="preload" as="image" imagesrcset="{{ $lead['srcset'] }}" imagesizes="100vw" fetchpriority="high">
+                <link rel="preload" as="image" imagesrcset="{{ $lead['srcset'] }}" imagesizes="{{ $lead['sizes'] }}" fetchpriority="high">
             @endif
         @endif
+
+        @foreach ($code ?? [] as $file)
+            <link rel="modulepreload" href="{{ $file }}">
+        @endforeach
 
         @if (($icon ?? null) !== null)
             <link rel="icon" href="{{ App\MediaVariants::iconSrc($icon, 48) }}">
@@ -51,8 +55,8 @@
             <link rel="icon" href="/favicon.ico" sizes="any">
             <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         @endif
-        @foreach (array_filter($verification ?? [], is_string(...)) as $name => $code)
-            <meta name="{{ $name }}" content="{{ $code }}">
+        @foreach (array_filter($verification ?? [], is_string(...)) as $name => $value)
+            <meta name="{{ $name }}" content="{{ $value }}">
         @endforeach
 
         @isset($fonts)
@@ -77,8 +81,8 @@
         @endif
         @isset($share)
             <link rel="canonical" href="{{ $share['url'] }}">
-            @foreach ($alternates ?? [] as $code => $path)
-                <link rel="alternate" hreflang="{{ $code }}" href="{{ App\Site::url($path) }}">
+            @foreach ($alternates ?? [] as $tag => $path)
+                <link rel="alternate" hreflang="{{ $tag }}" href="{{ App\Site::url($path) }}">
             @endforeach
             @foreach ($head['feeds'] as $path => $name)
                 <link rel="alternate" type="application/rss+xml" title="{{ $name }}" href="{{ App\Site::url($path) }}">

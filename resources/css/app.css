@@ -8,6 +8,18 @@
 @custom-variant dark (&:is(.dark *));
 /* What goes to another place in the builder. Who asked for less movement sees it stay. */
 @custom-variant lively (:root:not([data-calm]) &);
+/* What moves in a page, unless the visitor asked for less movement or stopped it: see resources/js/blocks/movement.tsx. */
+@custom-variant moves {
+    @media (prefers-reduced-motion: no-preference) {
+        :root:not([data-movement='paused']) & {
+            @slot;
+        }
+    }
+
+    :root[data-movement='playing'] & {
+        @slot;
+    }
+}
 
 @theme {
     /* The curves of the builder, the same as in components/builder/motion.ts. "settle" goes a little past the end and back. */
@@ -188,6 +200,8 @@
 
 /* A surface with its own tokens, which everything inside follows. The panel and a site without a theme have the navy of the logo. */
 @utility band {
+    /* An image behind the pages is for their colour, not for this one. */
+    --texture: none;
     --background: var(--band-background);
     --foreground: var(--band-foreground);
     --card: var(--band-card);
@@ -224,6 +238,7 @@
 @layer utilities {
     .veil-light,
     .veil-dark {
+        --texture: none;
         --card-foreground: var(--foreground);
         --popover: var(--card);
         --popover-foreground: var(--foreground);
@@ -271,17 +286,116 @@
     }
 }
 
-/* For dialogs, menus and other movement written in CSS. components/motion.tsx does the same for the rest of the panel. */
+/*
+ * For dialogs, menus and other movement written in CSS. A transition of no time and not of a short one: without a "transition-property" of its own
+ * an element has "all", so a new width of the window would show every size that follows it one frame late. components/motion.tsx does the same for the rest of the panel. */
 @media (prefers-reduced-motion: reduce) {
-    :root:not([data-calm]),
-    :root:not([data-calm]) *,
-    :root:not([data-calm]) ::before,
-    :root:not([data-calm]) ::after {
+    :root:not([data-calm], [data-movement='playing']),
+    :root:not([data-calm], [data-movement='playing']) *,
+    :root:not([data-calm], [data-movement='playing']) ::before,
+    :root:not([data-calm], [data-movement='playing']) ::after {
         animation-duration: 0.01ms !important;
+        animation-delay: 0s !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
+        animation-timeline: auto !important;
+        transition-duration: 0s !important;
+        transition-delay: 0s !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* The same, for who stopped the movement of a page with core/motion-toggle. */
+:root[data-movement='paused'] *,
+:root[data-movement='paused'] ::before,
+:root[data-movement='paused'] ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+}
+
+/*
+ * A link to a part of a public page goes there without a jump, unless the visitor asked for less movement or stopped it. Only after a press on
+ * it, when frame.tsx sets "data-gliding": a page that opens, and one that comes back, is at its place at once.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-gliding]:not([data-movement='paused']) {
+        scroll-behavior: smooth;
+    }
+}
+
+:root[data-gliding][data-movement='playing'] {
+    scroll-behavior: smooth;
+}
+
+/* A markup block, whose style nobody of the project wrote: it stays in its place, and is cut off where that ends. No rule of it reaches this element. */
+[data-markup] {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    contain: content;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/*
+ * One with "mix-blend-mode" is no layer of its own, or it would mix with nothing under it. It is still cut off, and StyleFilter keeps its
+ * "z-index" under that of a menu that is open over it.
+ */
+[data-markup][data-blends] {
+    display: flow-root;
+    isolation: auto;
+    contain: style;
+}
+
+/* In the builder and in an example, where no block moves by itself. The end of each animation stays. */
+[data-markup='still'] *,
+[data-markup='still'] ::before,
+[data-markup='still'] ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    animation-timeline: auto !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+}
+
+/* What follows the scroll has no end to stop at: while it stands still it is where it is without the movement. StyleFilter reads this. */
+[data-markup='still'],
+:root[data-movement='paused'] [data-markup] {
+    --markup-fill: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root:not([data-calm], [data-movement='playing']) [data-markup] {
+        --markup-fill: none;
+    }
+}
+
+/* A browser without it, such as Safari before 26, has the whole movement at once, and its end could hide a text for good. */
+@supports not (animation-timeline: scroll()) {
+    [data-markup] {
+        --markup-fill: none;
+    }
+}
+
+/* The blocks that a page puts in a markup block. The style around them stops here, and so does what a text would inherit from it. */
+[data-markup-slot] {
+    all: initial;
+    display: contents;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-variant-numeric: lining-nums;
+    line-height: 1.5;
+    tab-size: 4;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* In the builder, where the system or its own menu asked for less movement: nothing travels, and what comes or goes still fades. */

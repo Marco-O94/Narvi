@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Models\Page;
 use App\Rules\LibraryImage;
 use App\Rules\PagePath;
+use App\StoredText;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 use Narvi\Core\Pages\PageValidator;
@@ -30,6 +31,7 @@ class PageRequest extends PageBlocksRequest
             'noindex' => ['boolean:strict'],
             'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
             'appearance' => ['sometimes', 'required', Rule::in(Page::APPEARANCES)],
+            'theme' => ['nullable', 'array'],
             'keep_redirect' => ['boolean:strict'],
             'language' => ['nullable', 'string'],
             'translation_of' => ['nullable', 'string', self::NO_NUL],
@@ -55,6 +57,14 @@ class PageRequest extends PageBlocksRequest
     public function after(PageValidator $pages): array
     {
         return [...parent::after($pages), function (Validator $validator): void {
+            $page = clone $this->target();
+            // Not safe(), which stops here when another field is wrong, and says nothing of what is checked below.
+            $page->fill([...in_array($layout = $this->input('layout'), Page::LAYOUTS, true) ? ['layout' => $layout] : [], ...$this->theme()]);
+
+            foreach ($page->themeViolations() as $violation) {
+                $validator->errors()->add($violation->file.$violation->path, StoredText::ofViolation($violation->message));
+            }
+
             if ($validator->errors()->hasAny(['language', 'translation_of'])) {
                 return;
             }
@@ -82,10 +92,20 @@ class PageRequest extends PageBlocksRequest
         $violations = $this->target()->blockViolations($blocks, $pages);
 
         if ($violations === []) {
-            [$this->stored, , $violations] = $pages->inSections($blocks);
+            [$this->stored, , $violations] = $pages->inSections($blocks, ($this->input('layout') ?? $this->target()->layout) === 'blank');
         }
 
         return $violations;
+    }
+
+    /**
+     * @return array{theme?: stdClass|null}
+     */
+    private function theme(): array
+    {
+        $theme = $this->blocks('theme');
+
+        return $this->has('theme') ? ['theme' => $theme instanceof stdClass ? $theme : null] : [];
     }
 
     /**
@@ -95,6 +115,6 @@ class PageRequest extends PageBlocksRequest
      */
     public function page(): array
     {
-        return [...$this->safe()->only(['title', 'seo_title', 'path', 'description', 'share_image', 'noindex', 'layout', 'appearance']), 'blocks' => $this->stored, ...$this->target()->only(['language', 'translation_group'])];
+        return [...$this->safe()->only(['title', 'seo_title', 'path', 'description', 'share_image', 'noindex', 'layout', 'appearance']), ...$this->theme(), 'blocks' => $this->stored, ...$this->target()->only(['language', 'translation_group'])];
     }
 }

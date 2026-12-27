@@ -1,0 +1,173 @@
+{
+    "contract": 1,
+    "type": "site/blossom-hero",
+    "version": 1,
+    "kind": "markup",
+    "title": "Blossom hero",
+    "description": "The opening of a page: a bar with links over a landscape, a tree in flower, a title of two lines and one link. On a phone a button opens the links. It has a place for what falls over the drawing and one for the button that stops the movement.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+            "anchor",
+            "brand",
+            "brandHref",
+            "linksName",
+            "menuName",
+            "link1",
+            "href1",
+            "link2",
+            "href2",
+            "link3",
+            "href3",
+            "link4",
+            "href4",
+            "titleStart",
+            "titleEnd",
+            "text",
+            "label",
+            "href",
+            "land",
+            "tree"
+        ],
+        "properties": {
+            "anchor": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": 60,
+                "description": "The name of this part of the page, for the links that lead to it."
+            },
+            "brand": {
+                "type": "string",
+                "role": "none",
+                "minLength": 1,
+                "maxLength": 30,
+                "description": "The name of the site."
+            },
+            "brandHref": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "Where the name leads."
+            },
+            "linksName": {
+                "type": "string",
+                "role": "none",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The name of the links for screen readers."
+            },
+            "menuName": {
+                "type": "string",
+                "role": "none",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The name of the button that opens the links on a phone, for screen readers."
+            },
+            "link1": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 30,
+                "description": "Words of link 1."
+            },
+            "href1": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "Where link 1 leads."
+            },
+            "link2": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 30,
+                "description": "Words of link 2."
+            },
+            "href2": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "Where link 2 leads."
+            },
+            "link3": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 30,
+                "description": "Words of link 3."
+            },
+            "href3": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "Where link 3 leads."
+            },
+            "link4": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 30,
+                "description": "Words of link 4."
+            },
+            "href4": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "Where link 4 leads."
+            },
+            "titleStart": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "First line of the title."
+            },
+            "titleEnd": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "Second line of the title."
+            },
+            "text": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "One sentence."
+            },
+            "label": {
+                "type": "string",
+                "role": "label",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "Words of the link."
+            },
+            "href": {
+                "type": "string",
+                "role": "link",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "Where the link leads."
+            },
+            "land": {
+                "type": "string",
+                "role": "none",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "The landscape."
+            },
+            "tree": {
+                "type": "string",
+                "role": "none",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "The tree, without a background."
+            }
+        }
+    },
+    "children": ["*"],
+    "markup": "<div class=\"hero\" id=\"{{anchor}}\"><header class=\"bar\"><a class=\"brand\" href=\"{{brandHref}}\"><svg class=\"flower\" viewBox=\"0 0 50 50\" aria-hidden=\"true\"><defs><path id=\"petal\" d=\"M25 24Q13 11 20 4Q22 2 24 1L25 6L27 1Q39 7 25 24Z\" /></defs><use href=\"#petal\" /><use href=\"#petal\" transform=\"rotate(72 25 25)\" /><use href=\"#petal\" transform=\"rotate(144 25 25)\" /><use href=\"#petal\" transform=\"rotate(216 25 25)\" /><use href=\"#petal\" transform=\"rotate(288 25 25)\" /><circle cx=\"25\" cy=\"25\" r=\"2.2\" /></svg>{{brand}}</a><nav class=\"links\" aria-label=\"{{linksName}}\"><a href=\"{{href1}}\">{{link1}}</a><a href=\"{{href2}}\">{{link2}}</a><a href=\"{{href3}}\">{{link3}}</a><a href=\"{{href4}}\">{{link4}}</a></nav><div class=\"controls\"><div class=\"motion\"><slot name=\"motion\"></slot></div><details class=\"menu\"><summary aria-label=\"{{menuName}}\"><svg class=\"icon bars\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 8h18M3 16h18\" /></svg><svg class=\"icon cross\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 5l14 14m0-14L5 19\" /></svg></summary><nav class=\"drop\" aria-label=\"{{linksName}}\"><a href=\"{{href1}}\">{{link1}}</a><a href=\"{{href2}}\">{{link2}}</a><a href=\"{{href3}}\">{{link3}}</a><a href=\"{{href4}}\">{{link4}}</a></nav></details></div></header><div class=\"scene\" aria-hidden=\"true\"><div class=\"lake\"></div><img class=\"tree\" src=\"{{tree}}\" alt=\"\" /></div><slot name=\"air\"></slot><section class=\"intro\" aria-labelledby=\"title\"><h1 id=\"title\">{{titleStart}}<br />{{titleEnd}}</h1><p>{{text}}</p><a class=\"press\" href=\"{{href}}\">{{label}} <svg class=\"icon down\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12h18m-8-8 8 8-8 8\" /></svg></a></section></div>",
+    "style": ".hero { --tall: max(660px, 60vw); position: relative; isolation: isolate; overflow: hidden; height: var(--tall); -webkit-font-smoothing: auto; color: #191412; font: 500 clamp(17px, 1.42vw, 25px)/1.52 var(--font-sans); }\nh1, h2, h3, p { margin: 0 }\nh1, h2 { font-family: var(--heading-font); font-weight: 400; letter-spacing: -.053em; text-wrap: balance }\nh2 { font-size: clamp(46px, 5.25vw, 124px); line-height: 1 }\np { max-width: 36ch; text-wrap: pretty }\n.brand { display: inline-flex; align-items: center; gap: .18em; padding-top: .12em; font-family: var(--heading-font); font-weight: 400; line-height: 1; letter-spacing: -.043em }\n.flower { display: block; flex: none; width: .98em; height: .98em; margin-top: -.15em }\n.icon { display: block; flex: none; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }\n.press { display: inline-flex; align-items: center; justify-content: center; gap: .85em; min-height: 48px; padding: .7em 1.18em; border-radius: 5px; line-height: 1.35; font-weight: 600; font-size: clamp(16px, 1.28vw, 28px); transition: background .22s, color .22s }\n.press .icon { transition: transform .25s }\na:focus-visible, summary:focus-visible { outline: 3px solid #166695; outline-offset: 5px }\n.bar { position: absolute; inset: 0 0 auto; z-index: 4; display: flex; align-items: center; justify-content: space-between; height: max(80px, 6.6vw); padding: 0 5vw }\n.brand { font-size: clamp(36px, 3.6vw, 78px) }\n.flower { fill: #b12a19 }\n.links { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 3.4vw; font-size: clamp(16px, 1.22vw, 26px); font-weight: 600 }\n.links a { padding: 10px 0; transition: color .22s }\n.controls { display: flex; align-items: center; gap: 12px }\n.motion { width: clamp(44px, 3.35vw, 48px); border-radius: 50%; background: #fcf0ddef }\n.menu { display: none }\n\n.menu summary { display: grid; place-items: center; width: 44px; aspect-ratio: 1; border: 1.5px solid; border-radius: 50%; list-style: none; cursor: pointer; transition: background .22s, color .22s, border-color .22s }\n\n.menu summary::-webkit-details-marker, .menu:not([open]) .cross, .menu[open] .bars { display: none }\n\n.drop { position: absolute; inset: 100% 0 auto; display: flex; flex-direction: column; padding: 0 6vw 16px; font-size: 16px; font-weight: 600; box-shadow: 0 14px 18px #30120414 }\n\n.drop, .bar:has([open]) { background: var(--background) var(--texture) }\n\n.drop a { border-top: 1px solid #452c222b; padding: 13px 0 }\n.scene { position: absolute; inset: 0; z-index: -1; pointer-events: none }\n.lake { position: absolute; inset: 0; background: url({{land}}) 67% bottom / auto 100% no-repeat; animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 var(--tall) }\n@keyframes drift { to { transform: translateY(13.5%) } }\n.tree { position: absolute; right: -3%; bottom: 0; width: 65%; max-width: none; height: 91% }\n.intro { position: absolute; top: 54%; left: 6.5vw; transform: translateY(-50%) }\nh1 { color: #120e0c; font-size: clamp(76px, 8.8vw, 200px); line-height: .88 }\n.intro p { max-width: none; margin: 1.05em 0 1.3em; font-size: clamp(17px, 1.46vw, 30px) }\n.press { background: #b12a19; color: #fff }\n.down { rotate: 90deg }\n@media (hover: hover) {\n  .links a:hover, .drop a:hover { color: #b12a19 }\n\n  .menu summary:hover { background: #231915; border-color: #231915; color: #fff }\n  .press:hover { background: #231915 }\n  .press:hover .icon { transform: translateY(3px) }\n}\n@media (max-width: 1000px) {\n  .tree { right: -7%; width: 63%; height: 87% }\n  .intro { left: 5vw }\n  .intro p { max-width: 22ch }\n  .lake { background-position: 55% bottom; background-size: 120% auto; mask-image: linear-gradient(transparent 8%, #000 29%) }\n}\n@media (max-width: 760px) {\n  .hero { --tall: clamp(680px, 140vw, 850px) }\n  .links { display: none }\n\n  .menu { display: block }\n\n  .bar { height: 74px; padding: 0 6vw }\n  .controls { gap: 9px }\n  .tree { right: -17%; width: 100%; height: 90% }\n  .lake { background-position: 49% bottom; background-size: 165% auto; mask-image: linear-gradient(transparent 28%, #000 42%) }\n  .intro { top: 64%; left: 6vw }\n  h1 { font-size: 12vw }\n  .intro p { max-width: 24ch; margin: .7em 0 1.1em }\n}\n@media (max-width: 540px) {\n  .hero { --tall: clamp(662px, 170vw, 810px) }\n  .tree { right: -18%; width: 105%; height: 89% }\n  .lake { background-position: 39% bottom; background-size: 170% auto; mask-image: linear-gradient(transparent 38%, #000 48%) }\n  h1 { font-size: 13.25vw }\n  .intro { top: 66% }\n  .intro p { max-width: 19ch; margin: .65em 0 .85em; font-size: 16px; line-height: 1.35 }\n}\n@media (max-width: 370px) {\n  .press { gap: 6px; padding: 10px 12px; font-size: 15px }\n  .lake { background-position: 34% bottom }\n}\n"
+}

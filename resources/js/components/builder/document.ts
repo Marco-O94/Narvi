@@ -1,3 +1,4 @@
+import type { ActionTarget } from '@/components/blocks/action-input';
 import {
     humanise,
     initialValue,
@@ -20,9 +21,11 @@ import {
     walk,
 } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
+import { expand } from '@/components/builder/expand';
 import { onRoot } from '@/components/builder/root';
 import type { Root } from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
+import type { PageTheme } from '@/components/site/theme-fields';
 import { plainText } from '@/lib/inline';
 import { t } from '@/lib/t';
 
@@ -37,6 +40,8 @@ export type PageDocument = {
     layout: 'template' | 'blank';
     /** The colours that visitors see: as their device asks, or always the same. */
     appearance: 'auto' | 'light' | 'dark';
+    /** What it has in place of the theme of the site, only with the layout "blank". */
+    theme: PageTheme | null;
     /** Only on a site with more than one language, and the path of a version in another one. */
     language?: string;
     translation_of?: string;
@@ -50,6 +55,8 @@ export const same = (a: PageDocument, b: PageDocument) =>
 const starts: Record<string, Props> = {
     'core/heading': { level: 2 },
     'core/video': { provider: 'youtube' },
+    // It has a button until the author takes its text away.
+    'core/dialog': { label: '' },
 };
 
 /** A new block with something to write in: a list that needs items starts with empty ones, and each tab with an empty content. */
@@ -293,6 +300,59 @@ export function textIn(
     return undefined;
 }
 
+/** The closest window around a block. */
+const windowAround = (blocks: BlockInstance[], id: string) =>
+    trail(blocks, id)
+        .slice(0, -1)
+        .findLast(({ type }) => type === 'core/dialog');
+
+/**
+ * The blocks that the action of one can have as its target. A composite is one when it starts with such a block. What is in another window,
+ * or under this one, is none: nobody would see what the press does.
+ */
+export const targetsOf = (
+    blocks: BlockInstance[],
+    catalogue: BlockType[],
+    pressed: string,
+): ActionTarget[] =>
+    walk(blocks).flatMap((block) => {
+        const shown = typeOf(catalogue, block.type)?.tree
+            ? expand(block, catalogue)
+            : block;
+        const type = shown ? typeOf(catalogue, shown.type) : undefined;
+
+        if (
+            !shown ||
+            !type?.actions ||
+            (type.type !== 'core/dialog' &&
+                windowAround(blocks, block.id) !==
+                    windowAround(blocks, pressed))
+        ) {
+            return [];
+        }
+
+        const { name } = whereabouts(blocks, block.id, catalogue)!;
+        const text = textIn(block, catalogue);
+        // Such as the labels of the tabs, one for each child block.
+        const titles = Object.entries(type.props.properties ?? {}).find(
+            ([, { role, items }]) => role === 'heading' && items,
+        )?.[0];
+        const items = titles
+            ? ((shown.props[titles] ?? []) as unknown[]).map(String)
+            : shown.children.map(
+                  (child) => textIn(child as BlockInstance, catalogue) ?? '',
+              );
+
+        return [
+            {
+                id: block.id,
+                name: text ? `${name}: ${text}` : name,
+                actions: type.actions,
+                items,
+            },
+        ];
+    });
+
 /** "items/4/question" becomes "Item 5 question". */
 export const labelOf = (path: string) =>
     path
@@ -323,17 +383,19 @@ export const place = (
     { parentId, index }: Spot,
     catalogue: BlockType[],
     root: Root = 'page',
+    isBlank = false,
 ) => {
     const [placed] =
         parentId === undefined &&
         blocks.every(({ type }) => isSection(type, catalogue))
-            ? inSections([block], catalogue)
+            ? inSections([block], catalogue, 'page', isBlank)
             : [block];
 
     return inSections(
         insertAt(blocks, parentId, index, placed),
         catalogue,
         root,
+        isBlank,
     );
 };
 
@@ -347,6 +409,7 @@ export function moveTo(
     spot: Spot,
     catalogue: BlockType[],
     root: Root = 'page',
+    isBlank = false,
 ): BlockInstance[] {
     const from = locate(blocks, id);
 
@@ -374,7 +437,7 @@ export function moveTo(
         spot.parentId === undefined &&
         !isSection(block.type, catalogue)
     ) {
-        return moveTo(blocks, holder.id, spot, catalogue);
+        return moveTo(blocks, holder.id, spot, catalogue, root, isBlank);
     }
 
     const isHere = spot.parentId === parent?.id;
@@ -392,12 +455,15 @@ export function moveTo(
     const isLeftEmpty =
         holder &&
         siblings.length === 1 &&
-        Object.keys(holder.props).length === 0;
+        Object.entries(holder.props).every(
+            ([name, value]) => name === 'width' && value === 'bleed',
+        );
 
     return inSections(
         isLeftEmpty ? remove(moved, holder.id) : moved,
         catalogue,
         root,
+        isBlank,
     );
 }
 
@@ -407,6 +473,7 @@ export function movesOf(
     id: string,
     catalogue: BlockType[],
     root: Root = 'page',
+    isBlank = false,
 ): Moves {
     const place = locate(blocks, id);
     const { block, parent, siblings = [], index = 0 } = place ?? {};
@@ -423,7 +490,14 @@ export function movesOf(
         (!target || accepts(typeOf(catalogue, target.type), block.type));
     const to = (isPossible: boolean, parentId?: string, at = 0) => {
         const moved = isPossible
-            ? moveTo(blocks, id, { parentId, index: at }, catalogue, root)
+            ? moveTo(
+                  blocks,
+                  id,
+                  { parentId, index: at },
+                  catalogue,
+                  root,
+                  isBlank,
+              )
             : blocks;
 
         return moved === blocks ? undefined : moved;

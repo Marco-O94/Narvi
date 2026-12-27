@@ -93,7 +93,7 @@ vi.mock('@inertiajs/react', () => ({
                     waiting: 2,
                 },
             ],
-            waiting: { pages: 1, integrations: 0, users: 0 },
+            waiting: { pages: 1, blocks: 0, integrations: 0, users: 0 },
             hasIntegrations: true,
         },
     }),

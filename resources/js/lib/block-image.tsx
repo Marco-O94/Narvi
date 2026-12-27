@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { ComponentProps } from 'react';
 import { safeUrl } from '@/lib/safe-url';
 
 /** What the server knows about the images of the media library that a page uses, by address. */
@@ -8,6 +9,8 @@ export type BlockImages = Record<
         width: number;
         height: number;
         variants: { src: string; width: number }[];
+        /** Of the first image of a page, when its block says how tall it is drawn: the "sizes" that the server preloads it with. */
+        sizes?: string;
         /** Missing where nobody wrote who made the image. */
         credit?: {
             text: string | null;
@@ -36,6 +39,8 @@ export function BlockImage({
     className,
     frame,
     opened = false,
+    sizes,
+    ...own
 }: {
     src: string;
     alt: string;
@@ -44,7 +49,19 @@ export function BlockImage({
     frame?: number;
     /** For an image that the visitor asked to see large, in a window that opens. */
     opened?: boolean;
-}) {
+    /** The width at which the image is drawn, for who knows it better than the browser. */
+    sizes?: string;
+} & Pick<
+    ComponentProps<'img'>,
+    | 'id'
+    | 'lang'
+    | 'ref'
+    | 'role'
+    | 'aria-hidden'
+    | 'aria-label'
+    | 'aria-labelledby'
+    | 'aria-describedby'
+>) {
     const images = useContext(BlockImagesContext);
     const isLead = useContext(LeadImageContext) === src;
     const image = Object.hasOwn(images, src) ? images[src] : undefined;
@@ -57,6 +74,7 @@ export function BlockImage({
 
     return (
         <img
+            {...own}
             {...(image?.variants.length && {
                 srcSet: image.variants
                     .map(
@@ -66,11 +84,14 @@ export function BlockImage({
                     .join(', '),
                 // The width the image has on the page, or that of the window in a browser without "auto". An opened image has
                 // no width of its own on the page: it takes the one written here.
-                sizes: opened
-                    ? `min(100vw, ${image.width}px)`
-                    : isLead
-                      ? '100vw'
-                      : 'auto, 100vw',
+                sizes:
+                    // The first image was chosen for the whole window: never a smaller one after it.
+                    (sizes && (isLead ? `max(100vw, ${sizes})` : sizes)) ??
+                    (opened
+                        ? `min(100vw, ${image.width}px)`
+                        : isLead
+                          ? (image.sizes ?? '100vw')
+                          : 'auto, 100vw'),
             })}
             // After "srcSet", or some browsers start to download the original.
             src={src}

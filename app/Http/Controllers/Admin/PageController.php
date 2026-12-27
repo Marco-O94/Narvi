@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\RevisionRequest;
 use App\Listing;
 use App\Models\Page;
 use App\Models\Revision;
+use App\PageWarnings;
 use App\RevisionConflict;
 use App\Rules\PagePath;
 use App\Site;
@@ -189,7 +190,7 @@ class PageController extends Controller
 
         // The editor stays open here too.
         Inertia::flash('revision', $page->revision);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':title is now public.', ['title' => $page->title])]);
+        self::announce($page, __(':title is now public.', ['title' => $page->title]));
 
         return back();
     }
@@ -290,11 +291,27 @@ class PageController extends Controller
     {
         if ($violations !== []) {
             throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
-                $errors[in_array($violation->rule, ['path', 'language'], true) ? $violation->rule : 'blocks'.$violation->path][] = StoredText::ofViolation($violation->message);
+                $errors[match (true) {
+                    $violation->file === 'theme' => "theme$violation->path",
+                    in_array($violation->rule, ['path', 'language'], true) => $violation->rule,
+                    default => "blocks$violation->path",
+                }][] = StoredText::ofViolation($violation->message);
 
                 return $errors;
             }, []));
         }
+    }
+
+    /**
+     * Say that a page is public, and what of it visitors do not see because no administrator approved it.
+     */
+    public static function announce(Page $page, string $message): void
+    {
+        $held = array_column(PageWarnings::held($page->blocks, app(BlockRegistry::class)), 'found');
+
+        Inertia::flash('toast', $held === []
+            ? ['type' => 'success', 'message' => $message]
+            : ['type' => 'warning', 'message' => $message.' '.__('Visitors do not see :held until an administrator approves it.', ['held' => implode(', ', $held)])]);
     }
 
     private function editor(Request $request, ?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
@@ -314,6 +331,7 @@ class PageController extends Controller
                 'noindex' => $page->noindex,
                 'layout' => $page->layout,
                 'appearance' => $page->appearance,
+                'theme' => $page->theme,
                 'language' => $site->language,
                 'versions' => $page->versions($main),
                 'blocks' => $page->blocks,
@@ -329,7 +347,7 @@ class PageController extends Controller
             ),
             'history' => $page === null ? null : Revision::listing($request, $page->id),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of($site, $page),
+            'frame' => $frame->of($site, $page, runs: true),
             // For the preview of what search engines and shared links show.
             'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search, 'languages' => $main->allLanguages()],
             'canEditSite' => Gate::allows('administer'),

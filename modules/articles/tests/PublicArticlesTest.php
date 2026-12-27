@@ -19,6 +19,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Narvi\Articles\Article;
 use Narvi\Articles\Author;
 use Narvi\Articles\Category;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 use Narvi\Seo\Audit;
 use RuntimeException;
@@ -90,6 +91,14 @@ class PublicArticlesTest extends TestCase
         $response = $this->get('/roses')->assertOk()->assertDontSee('article:published_time');
         $this->assertSame(['@type', '@id', 'mainEntityOfPage', 'headline', 'inLanguage'], array_keys(self::node($response, 'Article')));
         $response->assertDontSee('Anna');
+
+        // The image is part of the article when visitors get it, and not in a block that shows nothing.
+        $image = '/storage/media/rose.jpg';
+        $holds = fn (string $type): array => ['id' => 'a', 'type' => $type, 'version' => 1, 'props' => (object) ['src' => $image, 'alt' => ''], 'children' => []];
+        $page->update(['share_image' => $image, 'blocks' => [$holds('site/gone')]]);
+        $this->assertArrayNotHasKey('image', self::node($this->get('/roses'), 'Article') ?? []);
+        $page->update(['blocks' => [$holds('core/image')]]);
+        $this->assertStringEndsWith($image, self::node($this->get('/roses'), 'Article')['image']);
 
         // With all that is known of her on the page, all of it is in the markup.
         $page->update(['blocks' => [self::block('author')]]);
@@ -378,6 +387,8 @@ class PublicArticlesTest extends TestCase
         };
 
         $write(1, 5);
+        // Read once for the whole process, and it asks the database when a block of the site waits for an approval.
+        app(BlockRegistry::class);
         $few = $queries();
         $write(6, 30);
         $this->assertSame($few, $queries());

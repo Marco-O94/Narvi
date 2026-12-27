@@ -93,9 +93,12 @@ export function ConfirmDialog({
                 }}
                 onCloseAutoFocus={(event) => {
                     event.preventDefault();
-                    const last = returnTo.current?.isConnected
-                        ? returnTo
-                        : fallbackFocus;
+                    // Nothing had it before a dialog that is open from the start: then it was on the whole page.
+                    const last =
+                        returnTo.current?.isConnected &&
+                        returnTo.current !== document.body
+                            ? returnTo
+                            : fallbackFocus;
                     (focusAfter?.current ?? last?.current)?.focus();
                 }}
             >
@@ -111,7 +114,8 @@ export function ConfirmDialog({
                         setOpen(false);
                         form.onSuccess?.(page);
                     }}
-                    className="space-y-4"
+                    // What is wide in it, such as code, scrolls there.
+                    className="min-w-0 space-y-4"
                 >
                     {({ processing, errors }) => (
                         <>

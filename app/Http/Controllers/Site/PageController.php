@@ -108,7 +108,7 @@ class PageController extends Controller
 
         ['words' => $words, 'lang' => $lang] = $this->public->words($status === 410 ? 'gone' : 'not_found', $site);
         $title = "{$words['title']} · $site->name";
-        $blocks = $this->frame->of($site);
+        $blocks = $this->frame->of($site, runs: true);
 
         $response = Inertia::render('site/not-found', [
             'title' => $title,
@@ -118,7 +118,7 @@ class PageController extends Controller
             'skip' => $this->public->words('skip', $site),
             ...$blocks,
             'images' => (object) Media::images($blocks, $site->language),
-        ])->withViewData([...$this->public->look($site), 'title' => $title, 'language' => $site->language, 'noindex' => true])->toResponse($request);
+        ])->withViewData([...$this->public->look($site), 'title' => $title, 'language' => $site->language, 'noindex' => true, 'code' => PublicPage::code([...$blocks['header'], ...$blocks['footer']])])->toResponse($request);
 
         return $this->public->robots($response->setStatusCode($status), true);
     }

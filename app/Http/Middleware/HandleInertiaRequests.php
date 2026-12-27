@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
 use Inertia\Inertia;
 use Inertia\Middleware;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Modules\Modules;
 
 class HandleInertiaRequests extends Middleware
@@ -101,7 +102,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * How many of the core wait for a person, by the entry of the menu. Zeros on the public site, which shows no menu.
      *
-     * @return array{pages: int, integrations: int, users: int}
+     * @return array{pages: int, blocks: int, integrations: int, users: int}
      */
     private function waiting(User $user, bool $isPanel): array
     {
@@ -109,6 +110,7 @@ class HandleInertiaRequests extends Middleware
 
         return [
             'pages' => $isPanel ? Page::query()->whereHas('proposal')->count() : 0,
+            'blocks' => $isAdministrator ? app(BlockRegistry::class)->waiting() : 0,
             'integrations' => $isAdministrator ? app(Integrations::class)->waiting() : 0,
             'users' => $isAdministrator ? User::waiting()->count() : 0,
         ];

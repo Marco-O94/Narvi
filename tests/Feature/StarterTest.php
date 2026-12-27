@@ -8,13 +8,15 @@ use App\Site;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
+use Tests\InstallsBlocks;
 use Tests\TestCase;
 
 class StarterTest extends TestCase
 {
-    use RefreshDatabase;
+    use InstallsBlocks, RefreshDatabase;
 
     public function test_it_creates_a_header_a_footer_and_three_drafts_that_can_be_published(): void
     {
@@ -94,6 +96,8 @@ class StarterTest extends TestCase
 
     public function test_without_a_database_the_error_says_what_to_run_and_holds_no_sql(): void
     {
+        // Reading the blocks asks the database too, for the answer on this one.
+        $this->assertSame([], app(Installer::class)->install(['site/growth-ring' => self::markup()]));
         $default = config('database.default');
 
         try {

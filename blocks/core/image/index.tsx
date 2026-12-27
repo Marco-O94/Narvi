@@ -1,3 +1,5 @@
+import { ActionButton } from '@/blocks/actions';
+import type { Action } from '@/blocks/actions';
 import { BlockImage, ImageCredit } from '@/lib/block-image';
 import { BlockText } from '@/lib/block-text';
 import { own } from '@/lib/own';
@@ -25,7 +27,7 @@ const corners = {
 };
 
 const zoomed =
-    'transition-transform duration-500 ease-out motion-safe:hover:scale-105';
+    'transition-transform duration-500 ease-out moves:hover:scale-105';
 
 type Props = {
     src: string;
@@ -34,6 +36,7 @@ type Props = {
     aspect?: keyof typeof aspects;
     rounded?: keyof typeof corners;
     hover?: 'none' | 'zoom';
+    action?: Action;
     showCredit?: boolean;
 };
 
@@ -44,6 +47,7 @@ export default function Image({
     aspect = 'wide',
     rounded = 'none',
     hover = 'none',
+    action,
     showCredit = false,
 }: Props) {
     // Any other shape would make an ellipse.
@@ -60,15 +64,21 @@ export default function Image({
         />
     );
 
+    // Of what is around it. An original can be narrower than its place.
+    const frame = `${own(corners, rounded)} ${shape === 'original' ? 'w-fit max-w-full' : ''}`;
+
     return (
         <figure>
-            {zooms ? (
-                // It cuts what grows out of it. An original can be narrower than its place.
-                <div
-                    className={`overflow-hidden ${own(corners, rounded)} ${shape === 'original' ? 'w-fit max-w-full' : ''}`}
+            {action ? (
+                <ActionButton
+                    does={action}
+                    className={`block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${shape === 'original' ? '' : 'w-full'} ${zooms ? 'overflow-hidden' : ''} ${frame}`}
                 >
                     {image}
-                </div>
+                </ActionButton>
+            ) : zooms ? (
+                // It cuts what grows out of it.
+                <div className={`overflow-hidden ${frame}`}>{image}</div>
             ) : (
                 image
             )}

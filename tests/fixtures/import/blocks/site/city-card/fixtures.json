@@ -1,0 +1,13 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "name": "Tokyo",
+            "image": "/storage/media/tokyo.webp",
+            "open": {
+                "do": "open",
+                "target": "tokyo"
+            }
+        }
+    }
+]

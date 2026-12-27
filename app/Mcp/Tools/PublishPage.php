@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Page;
+use App\PageWarnings;
 use App\RevisionConflict;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -14,10 +15,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('publish_page')]
-#[Description('Make a page public, or turn it back into a draft, which visitors cannot open. The content does not change. Publishing is refused while the saved page has violations: a draft is unfinished, a block was changed or removed, or the application now uses its path (rule "path"). Fix them with save_page.')]
+#[Description('Make a page public, or turn it back into a draft, which visitors cannot open. The content does not change. Publishing is refused while the saved page has violations: a draft is unfinished, a block was changed or removed, or the application now uses its path (rule "path"). Fix them with save_page. "warnings" names the blocks of the page that visitors do not see yet, because an administrator has to approve them.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsIdempotent]
@@ -34,7 +36,7 @@ class PublishPage extends NarviTool
         ];
     }
 
-    public function run(Request $request, PageValidator $validator): ResponseFactory
+    public function run(Request $request, PageValidator $validator, BlockRegistry $registry): ResponseFactory
     {
         $violations = $this->check($request, [
             'id' => ['required', 'integer:strict'],
@@ -73,6 +75,7 @@ class PublishPage extends NarviTool
             'dry_run' => $dryRun,
             'action' => $published ? 'publish' : 'unpublish',
             ...$this->written($page),
+            'warnings' => $published ? PageWarnings::held($page->blocks, $registry) : [],
         ]);
     }
 }

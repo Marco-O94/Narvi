@@ -170,6 +170,33 @@ const rules: [RegExp, (found: string[], ask: string) => string][] = [
             t('The page is public: to save it unfinished, unpublish it first.'),
     ],
     [
+        /^A press does one thing:/,
+        () =>
+            t(
+                'A press does one thing: keep the link or the action, and remove the other.',
+            ),
+    ],
+    [
+        /^Nothing happens on a press\./,
+        () => t('Write where the press leads, or choose what it acts on.'),
+    ],
+    [
+        /^The image is pressed as a button,/,
+        () =>
+            t(
+                'Write what the press does: it is the name of the button for people who cannot see the image.',
+            ),
+    ],
+    [
+        /^No block here has the id /,
+        () =>
+            t('The block that the press acts on is gone: choose another one.'),
+    ],
+    [
+        /, which cannot do "|^"show" needs an "index" |^Only "show" has /,
+        () => t('The block cannot do this any more: choose from the list.'),
+    ],
+    [
         / field format is invalid\.$|^The text does not have the expected form\. The string should match pattern/,
         () => t('This does not have the expected form.'),
     ],

@@ -1,0 +1,93 @@
+{
+    "contract": 1,
+    "type": "site/photo-cover",
+    "version": 1,
+    "kind": "markup",
+    "title": "Photo cover",
+    "description": "The top of a page on a paper of its own: a bar that stays, a photo that is one button with its name over it, and more below.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "photo", "open"],
+        "properties": {
+            "title": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 60,
+                "description": "The name over the photo."
+            },
+            "photo": {
+                "type": "string",
+                "role": "image",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "The photo, cropped to the frame."
+            },
+            "photoAlt": {
+                "type": "string",
+                "role": "alt",
+                "maxLength": 200,
+                "default": "",
+                "description": "What the photo shows, for people who cannot see it."
+            },
+            "paper": {
+                "type": "string",
+                "role": "none",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "The picture that repeats behind everything. Without one the ground is plain."
+            },
+            "open": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What a press on the photo does, such as opening the window with the whole story.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "close",
+                            "toggle",
+                            "show",
+                            "next",
+                            "previous"
+                        ],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    }
+                }
+            },
+            "more": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 60,
+                "default": "Details",
+                "description": "The title of what unfolds."
+            },
+            "place": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": 60,
+                "description": "A name for this place of the page, such as \"cover\", for the links to it."
+            }
+        }
+    },
+    "children": ["*"],
+    "markup": "<section class=\"cover\" id=\"{{place}}\">\n    <header class=\"bar\"><slot name=\"menu\"></slot></header>\n    <button class=\"tile\" action=\"{{open}}\">\n        <img class=\"photo\" src=\"{{photo}}\" alt=\"{{photoAlt}}\" />\n        <strong class=\"name\">{{title}}</strong>\n    </button>\n    <details class=\"more\">\n        <summary>{{more}}</summary>\n        <slot></slot>\n    </details>\n</section>",
+    "style": ".cover {\n    container: cover / inline-size;\n    background: url({{paper}}) 0 0 / 240px repeat, var(--card);\n    color: var(--card-foreground);\n}\n\n.bar {\n    position: sticky;\n    top: 0;\n    z-index: 1;\n}\n\n.tile {\n    position: relative;\n    display: block;\n    width: 100%;\n    aspect-ratio: 4 / 5;\n    overflow: clip;\n    color: #fff;\n}\n\n.tile::after {\n    content: \"\";\n    position: absolute;\n    inset: 50% 0 0;\n    background: linear-gradient(transparent, rgb(0 0 0 / 0.75));\n}\n\n.tile:focus-visible {\n    outline: 3px solid var(--ring);\n    outline-offset: -6px;\n}\n\n.photo {\n    width: 100%;\n    height: 100%;\n    object-fit: cover;\n    mix-blend-mode: multiply;\n    transition: scale 0.7s;\n}\n\n.tile:hover .photo {\n    scale: 1.04;\n}\n\n.name {\n    position: absolute;\n    inset: auto 1.5rem 1.5rem;\n    z-index: 1;\n    font-family: var(--heading-font);\n    font-size: clamp(2rem, 8cqw, 4rem);\n    text-align: start;\n}\n\n.more[open] summary {\n    text-decoration: underline;\n}\n\n@container cover (width >= 42rem) {\n    .tile {\n        aspect-ratio: 16 / 9;\n    }\n}"
+}

@@ -4,12 +4,11 @@
     "version": 1,
     "kind": "primitive",
     "title": "Dialog",
-    "description": "A button that opens a window over the page, with the blocks inside it. Use it for details that some visitors want and that would interrupt the others, such as a size guide, the full terms or a form. What everybody must read does not belong in it: many never open it. For questions with answers use core/faq, and for alternatives core/tabs. Put it inside a core/section, and no core/section inside it.",
+    "description": "A button that opens a window over the page, with the blocks inside it. Without a \"label\" it has no button, and the \"action\" of another block opens it. Use it for details that some visitors want and that would interrupt the others, such as a size guide, the full terms or a form. What everybody must read does not belong in it: many never open it. For questions with answers use core/faq, and for alternatives core/tabs. Put it inside a core/section, and no core/section inside it.",
     "props": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-            "label",
             "title"
         ],
         "properties": {
@@ -18,7 +17,7 @@
                 "role": "none",
                 "pattern": "\\S",
                 "maxLength": 60,
-                "description": "The text of the button, not blank. Two to four words that say what opens, such as \"See the opening hours\"."
+                "description": "The text of the button, not blank. Two to four words that say what opens, such as \"See the opening hours\". Leave it out for a window without a button of its own: then the \"action\" of a core/button, a core/image or a core/styled-text must open it."
             },
             "title": {
                 "type": "string",
@@ -56,7 +55,25 @@
                     "lg"
                 ],
                 "default": "md",
-                "description": "The widest the window gets. \"sm\" is for a short text or a small form, \"md\" for text, \"lg\" for images or columns. On a phone each takes the screen, but for a margin."
+                "description": "The widest the window gets. \"sm\" is for a short text or a small form, \"md\" for text, \"lg\" for images or columns. On a phone each takes the screen, but for a margin. With the look \"bare\" they are 448, 640 and 1024 pixels, at most nine tenths of the screen, and no window is taller than 85% of it."
+            },
+            "look": {
+                "type": "string",
+                "enum": [
+                    "card",
+                    "bare"
+                ],
+                "default": "card",
+                "description": "\"card\" has a border, round corners, the title at the top and space around the blocks. \"bare\" is the plain background of the page and nothing else: the blocks inside reach the edges and draw all that is seen, such as a markup block with a photo and a large title. The \"title\" is then not shown and stays the name for screen readers, and the button that closes is round, in the corner."
+            },
+            "backdrop": {
+                "type": "string",
+                "enum": [
+                    "dark",
+                    "brand"
+                ],
+                "default": "dark",
+                "description": "What covers the page behind the window: \"dark\" is black and \"brand\" the colour \"band\" of the theme. Both let the page show through."
             },
             "closeLabel": {
                 "type": "string",
@@ -70,5 +87,6 @@
     },
     "children": [
         "*"
-    ]
+    ],
+    "actions": ["open", "close", "toggle"]
 }

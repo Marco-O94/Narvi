@@ -79,3 +79,21 @@ test('the menu closes with Escape, which gives the focus back, and when a link i
     act(() => link.click());
     expect(menu!.open).toBe(false);
 });
+
+test('a press elsewhere closes the menu, also on what takes no focus', () => {
+    const { page, menu } = show({ fold: 'phone', menuLook: 'icon' });
+    const press = (element: Element) =>
+        act(() => {
+            element.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        });
+
+    // The word is there for who does not see the lines.
+    expect(menu!.querySelector('summary')!.textContent).toBe('Menu');
+
+    menu!.open = true;
+    press(menu!.querySelector('ul')!);
+    expect(menu!.open).toBe(true);
+
+    press(page);
+    expect(menu!.open).toBe(false);
+});

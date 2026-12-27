@@ -1,0 +1,15 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "image": "/storage/media/night.webp",
+            "title": "Cinque giorni in fiore",
+            "stop1": "Giorni 1 e 2 · Tokyo",
+            "text1": "Dedica la prima mattina al parco di Ueno. Il giorno dopo passeggia lungo il Meguro fino al tramonto.",
+            "stop2": "Giorni 3 e 4 · Kyoto",
+            "text2": "Prendi lo Shinkansen per Kyoto. Visita Gion e il parco Maruyama, poi riserva la mattina successiva al Sentiero del filosofo.",
+            "stop3": "Giorno 5 · Nara",
+            "text3": "Da Kyoto raggiungi Nara in treno. Attraversa il parco a piedi e termina il viaggio al padiglione Ukimido sullo stagno di Sagiike."
+        }
+    }
+]

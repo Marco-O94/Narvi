@@ -22,6 +22,7 @@ use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
+use App\Mcp\Tools\SubmitBlock;
 use App\Mcp\Tools\TranslatePage;
 use App\Mcp\Tools\UploadMedia;
 use App\Models\Media;
@@ -40,14 +41,29 @@ class PersonPublishesTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
+    public function test_a_block_in_another_place_of_the_one_around_it_is_a_change(): void
+    {
+        $blocks = fn (string $slot): array => [self::block('cover', 'site/photo-cover', [], [(object) [...(array) self::block('nav', 'core/nav', []), 'slot' => $slot]])];
+        $page = Page::factory()->create(['blocks' => $blocks('menu')]);
+
+        foreach (['menu' => false, 'side' => true] as $slot => $isMoved) {
+            $proposal = new Proposal;
+            $proposal->content = (object) ['blocks' => $blocks($slot)];
+            $this->assertSame(['fields' => [], 'blocks' => [], 'moved' => $isMoved], $proposal->changes($page));
+        }
+    }
+
     public function test_no_tool_changes_what_visitors_see_while_a_person_publishes(): void
     {
         Site::current()->save(['name' => 'Oak', 'languages' => (object) ['it' => (object) []]]);
-        Site::current()->save(['person_publishes' => true]);
+        Site::current()->save(['person_publishes' => true, 'agents_send_code' => true]);
 
         $this->install('site/title');
         $this->install('site/outer', tree: 'site/title');
         $public = Page::factory()->create(['path' => '/about', 'blocks' => [self::block('outer', 'site/outer', ['text' => 'Now'])]]);
+        $code = fn (array $manifest): array => [...array_map(json_decode(...), ['block' => self::code($manifest)['block.json'], 'fixtures' => self::code()['fixtures.json']]), 'code' => self::code()['index.tsx']];
+        NarviServer::tool(SubmitBlock::class, $code(['type' => 'site/shown']))->assertOk();
+        Page::factory()->published()->create(['path' => '/count', 'blocks' => [self::block('count', 'site/shown', ['title' => 'Now'])]]);
         $draft = Page::factory()->draft()->create();
         $wasPublic = Page::factory()->create();
         $wasPublic->update(['published_at' => null]);
@@ -66,6 +82,7 @@ class PersonPublishesTest extends TestCase
             [RestoreDeletedPage::class, ['id' => $trashed->id, 'revision' => 2]],
             [RestorePageRevision::class, ['id' => $wasPublic->id, 'restore' => 1, 'revision' => 2]],
             [InstallBlock::class, (array) self::sent('site/title')],
+            [SubmitBlock::class, $code(['type' => 'site/shown', 'title' => 'New'])],
             [SaveSite::class, ['revision' => 2, 'name' => 'Elm']],
             [SaveTheme::class, ['revision' => 2, 'radius' => 'lg']],
             [RestoreSiteRevision::class, ['restore' => 0, 'revision' => 2]],
@@ -99,6 +116,7 @@ class PersonPublishesTest extends TestCase
             [RestorePageRevision::class, ['id' => $draft->id, 'restore' => 1, 'revision' => 4]],
             [PurgeDeletedPage::class, ['id' => $trashed->id, 'revision' => 2]],
             [InstallBlock::class, (array) self::sent('site/other')],
+            [SubmitBlock::class, $code([])],
             [RemoveBlock::class, ['type' => 'site/other']],
             // The text that a block gets when a person adds the image later.
             [DescribeMedia::class, ['id' => $image->id, 'alt' => 'An oak chair']],

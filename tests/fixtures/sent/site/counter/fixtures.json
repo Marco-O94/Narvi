@@ -1,0 +1,16 @@
+[
+    { "name": "default", "props": { "title": "Pressed" } },
+    {
+        "name": "with-a-block",
+        "props": { "title": "Pressed" },
+        "children": [
+            {
+                "id": "inside",
+                "type": "core/text",
+                "version": 1,
+                "props": { "text": "Inside" },
+                "children": []
+            }
+        ]
+    }
+]

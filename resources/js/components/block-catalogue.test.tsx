@@ -25,11 +25,18 @@ vi.mock('@inertiajs/react', async () => {
             <a href={href}>{children}</a>
         ),
         // The server refuses whatever is sent.
-        Form: ({ children }: { children: (state: object) => ReactNode }) => {
+        Form: ({
+            action,
+            children,
+        }: {
+            action?: string;
+            children: (state: object) => ReactNode;
+        }) => {
             const [errors, setErrors] = useState({});
 
             return (
                 <form
+                    action={action}
                     onSubmit={(event) => {
                         event.preventDefault();
                         setErrors(refused);
@@ -61,12 +68,26 @@ vi.mock('@/routes/admin/blocks', () => ({
             `/blocks?${new URLSearchParams(query)}`,
     }),
     show: () => '/block',
-    unlock: () => '/unlock',
+    unlock: (_?: object, options?: { query: { approve: string } }) =>
+        options ? `/unlock?approve=${options.query.approve}` : '/unlock',
     download: { url: () => '' },
     downloadAll: { url: () => '' },
+    example: {
+        url: (_: object, { query }: { query: { example: string } }) =>
+            `/example?${new URLSearchParams(query)}`,
+    },
 }));
 vi.mock('@/actions/App/Http/Controllers/Admin/BlockController', () => ({
-    default: { store: { form: () => ({}) }, destroy: { form: () => ({}) } },
+    default: {
+        store: { form: () => ({}) },
+        destroy: { form: () => ({}) },
+        approve: {
+            form: ({ hash }: { hash: string }) => ({
+                action: `/approve/${hash}`,
+            }),
+        },
+        refuseReview: { form: () => ({}) },
+    },
 }));
 
 const example = (name: string) => ({
@@ -99,6 +120,11 @@ const heading = {
     children: ['*'],
     data: null,
     tree: null,
+    slots: [],
+    written: null,
+    fallback: null,
+    code: null,
+    review: null,
     fixtures: [example('minimal'), example('page-title')],
     props: {
         type: 'object',
@@ -129,6 +155,7 @@ test('the catalogue finds a block by its type, gives all of them back, and keeps
         type,
         title,
         source: 'shipped' as const,
+        review: null,
         description: 'What it is. How to use it.',
         fixtures: [example('default')],
     });
@@ -276,6 +303,164 @@ test('the password comes first, and then the dialog that needs it is open', () =
         expect(document.querySelector('[role=dialog]')).not.toBeNull();
         act(() => root.unmount());
     });
+});
+
+const sent = {
+    ...own,
+    fixtures: [{ name: 'default', tree: null }],
+    written: { markup: '<p>{{text}}</p>', style: 'p { color: red }' },
+    review: {
+        state: 'waiting' as const,
+        hash: 'abc',
+        user: 'Ada',
+        token: 'Agent',
+        local: false,
+        sentAt: '2026-12-27T10:00:00Z',
+        reviewer: null,
+        reviewedAt: null,
+        violations: null,
+    },
+};
+
+test('a markup block that waits is drawn in a frame of its own, with its source and who sent it', () => {
+    const container = render(
+        <BlockPage canManage isLocked parts={{}} usages={[]} block={sent} />,
+    );
+    const frame = container.querySelector('iframe')!;
+
+    expect(frame.getAttribute('src')).toBe('/example?example=default');
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-top');
+    expect(container.querySelector('[data-stage]')).toBeNull();
+    expect(
+        [...container.querySelectorAll('pre')].map((pre) => pre.textContent),
+    ).toEqual(['<p>{{text}}</p>', 'p { color: red }']);
+    expect(container.textContent).toContain('by Ada with the token “Agent”');
+
+    // The password comes first, and only for the approval.
+    expect(control('Approve')?.getAttribute('href')).toBe(
+        '/unlock?approve=abc',
+    );
+    act(() => control('Refuse')!.click());
+    expect(document.querySelector('[role=dialog]')).not.toBeNull();
+});
+
+test('after the password only the dialog that asked for it is open', () => {
+    page.flash = { unlocked: 'approve' };
+    render(
+        <BlockPage
+            canManage
+            isLocked={false}
+            parts={{}}
+            usages={[]}
+            block={sent}
+        />,
+    );
+
+    expect(document.querySelectorAll('[role=dialog]')).toHaveLength(1);
+    expect(document.querySelector('[role=dialog]')?.textContent).toContain(
+        'Approve this block?',
+    );
+});
+
+test('the dialog approves only the content that was on the screen when it opened', () => {
+    const screen = (hash: string) => (
+        <BlockPage
+            canManage
+            isLocked={false}
+            parts={{}}
+            usages={[]}
+            block={{ ...sent, review: { ...sent.review, hash } }}
+        />
+    );
+    const asked = () =>
+        document.querySelector('[role=dialog] form')!.getAttribute('action');
+
+    page.flash = {};
+    const container = render(screen('abc'));
+    const frame = container.querySelector('iframe');
+    act(() => control('Approve')!.click());
+
+    // The refusal brings the block that took its place. Another press is refused again.
+    act(() => root.render(screen('new')));
+    expect(asked()).toBe('/approve/abc');
+    expect(container.querySelector('iframe')).not.toBe(frame);
+
+    act(() => control('Cancel')!.click());
+    act(() => control('Approve')!.click());
+    expect(asked()).toBe('/approve/new');
+});
+
+test.each([
+    ['Approve', 'approved' as const, false],
+    ['Approve', 'approved' as const, true],
+    ['Refuse', 'refused' as const, false],
+])(
+    'after %s the focus stays where the answer is',
+    async (name, state, isOpen) => {
+        const screen = (state: 'waiting' | 'approved' | 'refused') => (
+            <BlockPage
+                canManage
+                isLocked={false}
+                parts={{}}
+                usages={[]}
+                block={{ ...sent, review: { ...sent.review, state } }}
+            />
+        );
+
+        // Open from the start after the password.
+        page.flash = isOpen ? { unlocked: 'approve' } : {};
+        render(screen('waiting'));
+
+        if (!isOpen) {
+            control(name)!.focus();
+            act(() => control(name)!.click());
+        }
+
+        act(() => root.render(screen(state)));
+
+        await vi.waitFor(() =>
+            expect(document.activeElement?.textContent).toMatch(
+                new RegExp(`^${state}`, 'i'),
+            ),
+        );
+        expect(document.activeElement).not.toBe(document.body);
+    },
+);
+
+test('who is not an administrator sees that a block waits, and neither its preview nor the buttons', () => {
+    const container = render(
+        <BlockPage
+            canManage={false}
+            isLocked
+            parts={{}}
+            usages={[]}
+            block={sent}
+        />,
+    );
+
+    expect(container.textContent).toContain('Waiting for approval');
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(control('Approve')).toBeUndefined();
+    expect(control('Refuse')).toBeUndefined();
+});
+
+test('the blocks that wait come first in the catalogue', () => {
+    const container = render(
+        <Catalogue
+            canManage
+            isLocked
+            blocks={[
+                { ...heading, review: null },
+                { ...sent, review: 'waiting' },
+            ]}
+        />,
+    );
+
+    expect(
+        [...container.querySelectorAll('h2, h3')].map(
+            ({ textContent }) => textContent,
+        ),
+    ).toEqual(['Waiting for approval', 'Page title', 'Text', 'Heading']);
 });
 
 test('a refusal leads to the page that uses the block since the dialog opened', async () => {

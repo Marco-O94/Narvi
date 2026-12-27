@@ -19,6 +19,11 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,64}$"
                 },
+                "slot": {
+                    "description": "The place of the markup block around it that it goes in, by its name: <slot name=\"menu\">. Left out, it goes in the place without a name, or else in the first.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
                 "type": {
                     "$ref": "#/$defs/type"
                 },
@@ -44,6 +49,16 @@
             "required": ["type", "version", "props", "children"],
             "additionalProperties": false,
             "properties": {
+                "id": {
+                    "description": "Only for a block that an action in the same tree has as its target.",
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                },
+                "slot": {
+                    "description": "The place of the markup block around it that it goes in, by its name: <slot name=\"menu\">. Left out, it goes in the place without a name, or else in the first.",
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                },
                 "type": {
                     "$ref": "#/$defs/type"
                 },
@@ -57,9 +72,32 @@
                 "children": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/$defs/template"
+                        "if": {
+                            "type": "object",
+                            "required": ["$bind"]
+                        },
+                        "then": {
+                            "$ref": "#/$defs/inside"
+                        },
+                        "else": {
+                            "$ref": "#/$defs/template"
+                        }
                     },
                     "maxItems": 200
+                }
+            }
+        },
+        "inside": {
+            "description": "Among the children of a node of a fallback, the place of the blocks that a page puts inside the block: {\"$bind\": \"children\"}. With \"slot\" they go in that place of the markup block around it.",
+            "type": "object",
+            "required": ["$bind"],
+            "additionalProperties": false,
+            "properties": {
+                "$bind": {
+                    "type": "string"
+                },
+                "slot": {
+                    "$ref": "#/$defs/template/properties/slot"
                 }
             }
         }

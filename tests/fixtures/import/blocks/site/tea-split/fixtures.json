@@ -1,0 +1,12 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "anchor": "rituali",
+            "title": "Il rito del tè",
+            "text": "Una ciotola di matcha e un dolce di stagione, all’ombra dei rami in fiore.",
+            "image": "/storage/media/tea.webp",
+            "imageText": "Ciotola di matcha, frustino di bambù e dolce a forma di fiore di ciliegio"
+        }
+    }
+]

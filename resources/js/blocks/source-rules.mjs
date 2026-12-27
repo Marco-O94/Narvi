@@ -1,11 +1,21 @@
-// Run by `php artisan narvi:verify` with the components to check. It parses them and never runs them. It prints the
-// violations as JSON. The rules list what a block may use: what is not listed is refused, not what looks dangerous.
+// The rules on the source of a component. They parse it and never run it, in Node for `php artisan narvi:verify` (verify-source.mjs) and in the
+// browser of an administrator. They list what a block may use: what is not listed is refused, not what looks dangerous.
 import ts from 'typescript';
 
 const K = ts.SyntaxKind;
 
-/** What may be imported, by name. A type can be imported from any of these modules. */
-const modules = [
+/** The components of the interface that a block may use. Not the sidebar, which writes a cookie and listens to the window. A test compares them with their files. */
+export const uiComponents =
+    'alert avatar backdrop badge block-button breadcrumb button calendar card carousel checkbox collapsible details-menu dialog dropdown-menu input input-otp label navigation-menu page-link popover select separator sheet skeleton sonner spinner switch tabs textarea toggle toggle-group tooltip'.split(
+        ' ',
+    );
+
+/**
+ * What may be imported, by name. A type can be imported from any of these modules.
+ *
+ * @type {[RegExp, RegExp, string][]}
+ */
+export const modules = [
     [
         /^react$/,
         /^(Fragment|useEffect|useId|useMemo|useReducer|useState)$/,
@@ -15,14 +25,23 @@ const modules = [
     [/^lucide-react$/, /^(?!Icon$)[A-Z]/, 'the icons'],
     [/^clsx$/, /^(clsx|default)$/, 'clsx'],
     [/^class-variance-authority$/, /^(cva|cx)$/, 'cva and cx'],
-    // The sidebar writes a cookie and listens to the window.
     [
-        // Lowercase only: "Sidebar" is the same file on macOS.
-        /^@\/components\/ui\/(?!sidebar$)[a-z-]+$/,
+        new RegExp(`^@/components/ui/(${uiComponents.join('|')})$`),
         /^[A-Z]|Variants$/,
         'the components and their variants',
     ],
     [/^@\/lib\/utils$/, /^cn$/, 'cn'],
+    [
+        /^@\/blocks\/actions$/,
+        /^(ActionButton|useTarget)$/,
+        'ActionButton and useTarget',
+    ],
+    [/^@\/blocks\/canvas$/, /^Canvas$/, 'Canvas'],
+    [
+        /^@\/blocks\/movement$/,
+        /^(Reveal|useMovement)$/,
+        'Reveal and useMovement',
+    ],
     [/^@\/lib\/block-form$/, /^BlockForm$/, 'BlockForm'],
     [
         /^@\/lib\/block-image$/,
@@ -47,6 +66,10 @@ const globals = new Set(
         ' ',
     ),
 );
+/** They get told what to use in their place. */
+const timers =
+    /^((request|cancel)AnimationFrame|(set|clear)(Interval|Timeout)|performance)$/;
+
 /** The others could copy an object or hand out what is inside a component. */
 const globalMembers = /^(Object\.(entries|hasOwn|keys|values)|JSON\.parse)$/;
 
@@ -170,29 +193,150 @@ const targets = /^_(blank|self|parent|top)$/;
 /** Handlers of the interface components that receive a value and not an event. */
 const valueHandlers = /^on(Open|Value|Checked|Pressed)Change$/;
 const eventMembers =
-    /^(preventDefault|stopPropagation|key|shiftKey|ctrlKey|altKey|metaKey|(currentTarget|target)\.(value|checked|open))$/;
+    /^(preventDefault|stopPropagation|key|shiftKey|ctrlKey|altKey|metaKey|client[XY]|pointerType|(currentTarget|target)\.(value|checked|open))$/;
 
-const files = process.argv.slice(2);
-const program = ts.createProgram(files, {
-    noLib: true,
-    noResolve: true,
-    types: [],
-    jsx: ts.JsxEmit.Preserve,
-    target: ts.ScriptTarget.ESNext,
-    moduleDetection: ts.ModuleDetectionKind.Force,
-});
-const checker = program.getTypeChecker();
+/** The components of the interface that run actions by themselves. A test compares them with their files. */
+export const targetComponents = ['carousel', 'details-menu', 'tabs'];
 
-process.stdout.write(
-    JSON.stringify(files.flatMap((path) => check(path, program))),
-);
+const fileName = 'index.tsx';
+
+/** A program of one file that knows nothing else, so that the answer is the same wherever it runs. */
+function parse(source) {
+    const options = {
+        noLib: true,
+        noResolve: true,
+        types: [],
+        jsx: ts.JsxEmit.Preserve,
+        target: ts.ScriptTarget.ESNext,
+        moduleDetection: ts.ModuleDetectionKind.Force,
+    };
+    const host = {
+        getSourceFile: (path, target) =>
+            path === fileName
+                ? ts.createSourceFile(path, source, target)
+                : undefined,
+        fileExists: (path) => path === fileName,
+        readFile: (path) => (path === fileName ? source : undefined),
+        getDefaultLibFileName: () => 'lib.d.ts',
+        getCurrentDirectory: () => '',
+        getCanonicalFileName: (path) => path,
+        useCaseSensitiveFileNames: () => true,
+        getNewLine: () => '\n',
+        writeFile: () => {},
+    };
+
+    return ts.createProgram([fileName], options, host);
+}
 
 /**
- * @param {string} path
- * @param {ts.Program} program
+ * Build a source that checkSource() accepts, with the parser that read it there: what was checked and what runs are then the same reading of the
+ * text. A second compiler could read a part of it in another way, and that part would run unchecked.
+ *
+ * @param {string} source the content of index.tsx
+ * @returns {{ code: string, imports: string[], errors: { text: string, location: { line: number, column: number } | null }[] }}
  */
-function check(path, program) {
-    const file = program.getSourceFile(path);
+export function emitSource(source) {
+    const { outputText, diagnostics = [] } = ts.transpileModule(source, {
+        fileName,
+        reportDiagnostics: true,
+        compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2022,
+            jsx: ts.JsxEmit.ReactJSX,
+            removeComments: true,
+            newLine: ts.NewLineKind.LineFeed,
+        },
+    });
+    const refused = [];
+    /**
+     * The built code says "exports", "require" and "module" for what the page gives it, and turns a name that the file exports into a member of
+     * "exports". With a name of the block for one of the three, it would write to an object of the block instead, unchecked.
+     *
+     * @param {ts.Node} node
+     */
+    const reserved = (node) => {
+        const isExport =
+            (ts.isExportDeclaration(node) && !node.isTypeOnly) ||
+            (ts.canHaveModifiers(node) &&
+                !ts.isTypeAliasDeclaration(node) &&
+                !ts.isInterfaceDeclaration(node) &&
+                ts
+                    .getModifiers(node)
+                    ?.some(
+                        ({ kind }) => kind === ts.SyntaxKind.ExportKeyword,
+                    ) &&
+                !ts
+                    .getModifiers(node)
+                    ?.some(
+                        ({ kind }) => kind === ts.SyntaxKind.DefaultKeyword,
+                    ));
+        const text = isExport
+            ? 'A block that comes in at runtime exports its component alone, with "export default".'
+            : ts.isIdentifier(node) &&
+                /^(exports|require|module)$/.test(node.text)
+              ? `A block that comes in at runtime does not use the name "${node.text}". Choose another.`
+              : null;
+
+        if (text) {
+            const at = node
+                .getSourceFile()
+                .getLineAndCharacterOfPosition(node.getStart());
+            refused.push({
+                text,
+                location: { line: at.line + 1, column: at.character },
+            });
+        }
+
+        ts.forEachChild(node, reserved);
+    };
+    reserved(
+        ts.createSourceFile(fileName, source, ts.ScriptTarget.ESNext, true),
+    );
+
+    const imports = new Set();
+    /** @param {ts.Node} node */
+    const visit = (node) => {
+        if (
+            ts.isCallExpression(node) &&
+            ts.isIdentifier(node.expression) &&
+            node.expression.text === 'require' &&
+            ts.isStringLiteralLike(node.arguments[0])
+        ) {
+            imports.add(node.arguments[0].text);
+        }
+
+        ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile('index.js', outputText, ts.ScriptTarget.ES2022));
+
+    return {
+        code: outputText,
+        imports: [...imports],
+        errors: refused.concat(
+            diagnostics.map(({ file, start, messageText }) => {
+                const at =
+                    file && start !== undefined
+                        ? file.getLineAndCharacterOfPosition(start)
+                        : null;
+
+                return {
+                    text: ts.flattenDiagnosticMessageText(messageText, ' '),
+                    location: at && { line: at.line + 1, column: at.character },
+                };
+            }),
+        ),
+    };
+}
+
+/**
+ * @param {string} source the content of index.tsx
+ * @param {{ props: { properties: Record<string, { role?: string }> }, actions?: string[] }} block the content of block.json, after PHP checked it
+ * @returns {{ path: string, rule: string, message: string, found: string | null }[]}
+ */
+export function checkSource(source, block) {
+    const program = parse(source);
+    const checker = program.getTypeChecker();
+    const file = program.getSourceFile(fileName);
     const violations = [];
 
     /** @param {ts.Node | number} at */
@@ -202,7 +346,6 @@ function check(path, program) {
         const found =
             typeof at === 'number' ? null : at.getText(file).slice(0, 200);
         violations.push({
-            file: path,
             path: `${line + 1}:${character + 1}`,
             rule,
             message,
@@ -236,9 +379,51 @@ function check(path, program) {
         refuse(index, 'syntax', 'A comment must not turn off the type check.');
     }
 
+    /** What the component uses of other modules: the module of each name. */
+    const used = new Map();
+
     ts.forEachChild(file, visit);
+    actions();
 
     return violations;
+
+    /** What a press does is data that PHP checks, and it knows only what block.json says of it. */
+    function actions() {
+        const { props, actions } = block;
+
+        if (
+            used.has('ActionButton') &&
+            !Object.values(props.properties).some(
+                ({ role }) => role === 'action',
+            )
+        ) {
+            refuse(
+                0,
+                'role',
+                'ActionButton runs the prop with the role "action", and block.json has none: without the role nobody checks what it does. Copy the prop "action" of core/button.',
+            );
+        }
+
+        if (used.has('useTarget') && !actions) {
+            refuse(
+                0,
+                'action',
+                'The component calls useTarget, so its block.json lists in "actions" what it can do.',
+            );
+        }
+
+        if (
+            actions &&
+            !used.has('useTarget') &&
+            ![...used.values()].some(isTarget)
+        ) {
+            refuse(
+                0,
+                'action',
+                'block.json lists "actions", and nothing runs them. Call useTarget from "@/blocks/actions", use a component of the interface that does, or remove "actions".',
+            );
+        }
+    }
 
     /** The declaration in this file of what a name stands for, unless it exists only as a type. */
     function declarations(id) {
@@ -566,7 +751,7 @@ function check(path, program) {
                     at,
                     value,
                     eventMembers,
-                    'A handler is a function written in this file that takes from the event only preventDefault, stopPropagation, the key, or the value, checked and open of its target: onChange={(event) => setText(event.currentTarget.value)}.',
+                    'A handler is a function written in this file that takes from the event only preventDefault, stopPropagation, the key, clientX, clientY and pointerType, or the value, checked and open of its target: onChange={(event) => setText(event.currentTarget.value)}.',
                 );
             } else if (
                 addresses.test(name) &&
@@ -648,7 +833,7 @@ function check(path, program) {
             refuse(
                 node,
                 'import',
-                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/consent, @/lib/measure, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
+                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/ with ${uiComponents.join(', ')}, @/blocks/actions, @/blocks/canvas, @/blocks/movement, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/consent, @/lib/measure, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
             );
 
             return;
@@ -690,6 +875,13 @@ function check(path, program) {
 
         const source = declaration(node);
 
+        if (source && ts.isImportSpecifier(source)) {
+            used.set(
+                (source.propertyName ?? source.name).text,
+                source.parent.parent.parent.moduleSpecifier.text,
+            );
+        }
+
         // Declared twice, a name would pass for the global of the same name.
         if (declarations(node).length > 1) {
             refuse(
@@ -716,7 +908,7 @@ function check(path, program) {
                 refuse(
                     node,
                     'global',
-                    `"${node.text}" is not declared in this file. A block renders its props: it does not reach the page, the network, the storage or the timers of the browser.`,
+                    `"${node.text}" is not declared in this file. A block renders its props: it does not reach the page, the network, the storage or the timers of the browser.${timers.test(node.text) ? ' Use Canvas from "@/blocks/canvas" for a drawing over time, and useNow from "@/lib/use-now" for a clock.' : ''}`,
                 );
             } else if (
                 node.text === 'Array' &&
@@ -757,6 +949,16 @@ function check(path, program) {
                 node.parent,
                 'member',
                 'Call own directly, on a constant object written in this file: own(sizes, size).',
+            );
+        } else if (
+            ts.isImportSpecifier(source) &&
+            (source.propertyName ?? source.name).text === 'useTarget' &&
+            !isTargetCall(node.parent, node)
+        ) {
+            refuse(
+                node.parent,
+                'action',
+                'useTarget takes one function, which gets what a press asks for as a word, one of "actions" in block.json, and then the number of "show": useTarget((what) => setFirst(what === \'next\' ? first + 1 : first - 1)). What opens also says so: useTarget((what) => setOpen(what === \'open\'), { isOpen: open }).',
             );
         }
     }
@@ -945,6 +1147,24 @@ function check(path, program) {
         );
     }
 
+    /** Anything else would fail in the browser at the first press, and no check before it would say so. */
+    function isTargetCall(call, name) {
+        return (
+            ts.isCallExpression(call) &&
+            call.expression === name &&
+            [1, 2].includes(call.arguments.length) &&
+            values(call.arguments[0]).every(ts.isFunctionLike) &&
+            (call.arguments.length === 1 ||
+                values(call.arguments[1]).every(
+                    (state) =>
+                        isClosed(state) &&
+                        state.properties.every(({ name }) =>
+                            /^(isOpen|controls)$/.test(nameOf(name)),
+                        ),
+                ))
+        );
+    }
+
     function isCallTo(node, name, budget) {
         return (
             ts.isCallExpression(node) &&
@@ -956,6 +1176,9 @@ function check(path, program) {
         );
     }
 }
+
+const isTarget = (module) =>
+    targetComponents.some((name) => module === `@/components/ui/${name}`);
 
 /** TypeScript counts "fetch<string>" among the types, but it is a value. */
 function isType(node) {

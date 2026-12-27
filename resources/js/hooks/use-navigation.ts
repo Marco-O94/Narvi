@@ -74,7 +74,12 @@ export function useNavigation() {
         {
             label: t('Build'),
             entries: [
-                { title: t('Blocks'), href: blocks(), icon: Blocks },
+                {
+                    title: t('Blocks'),
+                    href: blocks(),
+                    icon: Blocks,
+                    waiting: waiting?.blocks,
+                },
                 { title: t('AI'), href: ai(), icon: Bot },
             ],
         },

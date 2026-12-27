@@ -3,6 +3,7 @@ import {
     ArrowRight,
     BadgeCheck,
     Bot,
+    CodeXml,
     CornerDownRight,
     History as HistoryIcon,
     IdCard,
@@ -23,6 +24,7 @@ import type { HistoryList } from '@/components/history';
 import { LanguageSelect } from '@/components/language-select';
 import { Appear } from '@/components/motion';
 import { CardGrid, Page, PageHeader } from '@/components/page';
+import type { Fonts } from '@/components/fonts-alert';
 import { RenderingAlert } from '@/components/rendering-alert';
 import type { Rendering } from '@/components/rendering-alert';
 import { SaveErrors } from '@/components/save-errors';
@@ -67,6 +69,9 @@ type Props = {
         allow_ai_search: boolean;
         allow_ai_training: boolean;
         person_publishes: boolean;
+        agents_send_markup: boolean;
+        agents_send_code: boolean;
+        runs_code_blocks: boolean;
         theme: Theme;
         revision: number;
     };
@@ -76,6 +81,7 @@ type Props = {
     /** The names in /robots.txt, by the setting that lets them in. */
     crawlers: Record<'allow_ai_search' | 'allow_ai_training', string[]>;
     rendering: Rendering | null;
+    fonts: Fonts | null;
     themeOptions: ThemeOptions;
     defaultTheme: Theme;
 };
@@ -97,6 +103,9 @@ const sections: Section[] = [
             'texts',
             'icon',
             'person_publishes',
+            'agents_send_markup',
+            'agents_send_code',
+            'runs_code_blocks',
         ],
     },
     { id: 'theme', title: msg('Theme'), icon: Palette, settings: ['theme'] },
@@ -148,6 +157,7 @@ export default function Site({
     history,
     crawlers,
     rendering,
+    fonts,
     themeOptions,
     defaultTheme,
 }: Props) {
@@ -164,6 +174,9 @@ export default function Site({
         allow_ai_search: site.allow_ai_search,
         allow_ai_training: site.allow_ai_training,
         person_publishes: site.person_publishes,
+        agents_send_markup: site.agents_send_markup,
+        agents_send_code: site.agents_send_code,
+        runs_code_blocks: site.runs_code_blocks,
     });
     // Not the prop: a refused save brings the site as it is now, and what is open here is still based on the old one.
     const [revision, setRevision] = useState(site.revision);
@@ -445,19 +458,80 @@ export default function Site({
                                             icon={Bot}
                                             title={t('AI agents')}
                                         >
+                                            <div className="space-y-5">
+                                                <CheckboxField
+                                                    label={t(
+                                                        'Only a person changes what visitors see',
+                                                    )}
+                                                    hint={t(
+                                                        'Agents can still save drafts and propose changes that you accept or refuse.',
+                                                    )}
+                                                    checked={
+                                                        form.data
+                                                            .person_publishes
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'person_publishes',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
+                                                <CheckboxField
+                                                    label={t(
+                                                        'Agents may send markup blocks',
+                                                    )}
+                                                    hint={t(
+                                                        'Drawings and layouts in HTML, SVG and CSS, without script. Visitors see each one only after you approve it under Blocks.',
+                                                    )}
+                                                    checked={
+                                                        form.data
+                                                            .agents_send_markup
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'agents_send_markup',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
+                                                <CheckboxField
+                                                    label={t(
+                                                        'Agents may send blocks with code',
+                                                    )}
+                                                    hint={t(
+                                                        'For behaviour that no other block has. The code of each one runs for visitors only after you read it and approve it under Blocks.',
+                                                    )}
+                                                    checked={
+                                                        form.data
+                                                            .agents_send_code
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'agents_send_code',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        </SectionCard>
+                                        <SectionCard
+                                            icon={CodeXml}
+                                            title={t('Blocks with code')}
+                                        >
                                             <CheckboxField
                                                 label={t(
-                                                    'Only a person changes what visitors see',
+                                                    'Run blocks with code',
                                                 )}
                                                 hint={t(
-                                                    'Agents can still save drafts and propose changes that you accept or refuse.',
+                                                    'Those that came in while the site was running and that you approved. Off stops all of them at once for every visitor, who sees their fallback, or nothing for one that has none.',
                                                 )}
                                                 checked={
-                                                    form.data.person_publishes
+                                                    form.data.runs_code_blocks
                                                 }
                                                 onChange={(checked) =>
                                                     form.setData(
-                                                        'person_publishes',
+                                                        'runs_code_blocks',
                                                         checked,
                                                     )
                                                 }
@@ -473,6 +547,7 @@ export default function Site({
                                     options={themeOptions}
                                     defaults={defaultTheme}
                                     preview={themePreview}
+                                    fonts={fonts}
                                     onChange={setTheme}
                                 />
                             )}

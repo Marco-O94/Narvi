@@ -86,7 +86,7 @@ class InstallTest extends TestCase
             $uploads = Checks::uploads(UploadedFile::getMaxFilesize())->status;
             $this->assertSame([
                 'php' => 'ok', 'app_key' => 'ok', 'storage' => 'ok', 'database' => 'ok', 'migrations' => 'ok', 'storage_link' => 'ok',
-                'assets' => 'ok', 'images' => 'ok', 'uploads' => $uploads, 'media_files' => 'ok', 'rendering' => 'warning', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'updates' => 'skipped', 'starter' => 'ok',
+                'assets' => 'ok', 'fonts' => 'warning', 'images' => 'ok', 'uploads' => $uploads, 'media_files' => 'ok', 'rendering' => 'warning', 'administrator' => 'ok', 'site_name' => 'ok', 'registration' => 'ok', 'updates' => 'skipped', 'starter' => 'ok',
             ], $report);
             $this->assertMatchesRegularExpression('/^APP_KEY=base64:.{44}$/m', $environment = File::get("$this->site/.env"));
             $this->assertSame(realpath("$this->site/storage/app/public"), realpath("$this->site/public/storage"));

@@ -93,6 +93,24 @@ class TranslatePageTest extends TestCase
         $this->assertSame(['Immer offen', 'Über uns'], array_map(fn (object $block): string => $block->props->text, Page::query()->where('language', 'de')->sole()->blocks[0]->children));
     }
 
+    public function test_the_blocks_of_a_composite_go_in_the_place_that_it_had(): void
+    {
+        $this->assertSame([], $this->app->make(Installer::class)->install([
+            'site/open' => self::composite('site/open', ['tree' => ['type' => 'core/heading', 'version' => 1, 'props' => ['text' => 'Aperti sempre', 'level' => 2], 'children' => []]]),
+            'site/growth-ring' => self::markup(),
+            'site/photo-cover' => self::cover(),
+        ]));
+        $open = self::block('open', 'site/open', ['text' => 'x']);
+        $open->slot = 'menu';
+        $props = json_decode(self::cover()['fixtures.json'])[0]->props;
+        $props->open->target = 'open';
+        $this->page->update(['published_at' => null, 'blocks' => [self::block('cover', 'site/photo-cover', (array) $props, [$open])]]);
+
+        $this->translate(['texts' => (object) ['Aperti sempre' => 'Always open']])->assertOk();
+        $moved = Page::query()->where('language', 'en')->sole()->blocks[0]->children[0];
+        $this->assertSame(['core/heading', 'menu', 'Always open'], [$moved->type, $moved->slot ?? null, $moved->props->text]);
+    }
+
     public function test_an_unfinished_draft_is_translated_and_says_what_is_missing(): void
     {
         $this->page->update(['published_at' => null, 'blocks' => [self::block('section', 'core/section', [], [self::block('title', 'core/heading', ['text' => 'Chi siamo'])])]]);

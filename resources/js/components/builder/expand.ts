@@ -1,14 +1,20 @@
+import { filled } from '@/blocks/inside';
+import type { Place } from '@/blocks/inside';
 import type { BlockNode } from '@/blocks/render';
 import { fits, schemaType } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
-import { typeOf } from '@/components/blocks/tree';
+import { retarget, typeOf } from '@/components/blocks/tree';
 import type { BlockType } from '@/components/blocks/tree';
 
-/** A part of a composite, ready to draw: a primitive. */
-export type Part = {
+/** A part of a composite or of a fallback, ready to draw: a primitive or a markup block. */
+export type Part = Place & {
+    /** Only of a block that an action can have as its target. */
+    id?: string;
     type: string;
     props: Props;
     children: Part[];
+    /** The place of the markup block around it that it goes in. */
+    slot?: string;
     /** The prop of the composite that each bound value comes from, by its path here: { "text": "title" }. */
     origins: Record<string, string>;
 };
@@ -29,15 +35,30 @@ export function originOf(
     return null;
 }
 
+/** The tree that stands for a block: that of a composite, or the fallback of one whose code does not run now. */
+const treeOf = (type: BlockType | undefined) =>
+    type?.tree ?? (type?.file ? undefined : type?.fallback);
+
 /**
  * Replace a composite by its tree, as BlockRegistry::expand() does on the server: tests/fixtures/expand.json holds the two
  * together. In the browser so that a letter written on the page is drawn at once. Null when a part is not installed.
  */
 export function expand(
-    node: { type: string; props: Props; children?: BlockNode[] },
+    node: {
+        id?: string;
+        slot?: string;
+        type: string;
+        props: Props;
+        /** Left out, the fallback keeps the place for them. */
+        children?: BlockNode[];
+    } & Place,
     catalogue: BlockType[],
     depth = 0,
 ): Part | null {
+    if (node.$bind) {
+        return placeOf(node);
+    }
+
     const definition = typeOf(catalogue, node.type);
 
     // As deep as the server allows: a composite may contain itself until the server refuses it.
@@ -45,27 +66,80 @@ export function expand(
         return null;
     }
 
-    if (!definition.tree) {
-        const children = (node.children ?? []).map((child) =>
-            expand(child, catalogue, depth + 1),
-        );
+    const tree = treeOf(definition);
+    const children = node.children?.map((child) =>
+        expand(child, catalogue, depth + 1),
+    );
 
-        return children.includes(null)
-            ? null
-            : {
-                  type: node.type,
-                  props: node.props,
-                  children: children as Part[],
-                  origins: {},
-              };
+    if (children?.includes(null)) {
+        return null;
     }
 
-    return bind(
-        definition.tree,
+    if (!tree) {
+        return {
+            ...(definition.actions && { id: node.id }),
+            ...(node.slot !== undefined && { slot: node.slot }),
+            type: node.type,
+            props: node.props,
+            children: (children ?? []) as Part[],
+            origins: {},
+        };
+    }
+
+    const bound = bind(
+        scoped(tree, node.id ?? ''),
         { ...defaultsOf(definition), ...node.props },
         catalogue,
         depth + 1,
     );
+    const part = bound && children ? filled(bound, children as Part[]) : bound;
+
+    return part && node.slot !== undefined
+        ? { ...part, slot: node.slot }
+        : part;
+}
+
+/** The place of the blocks inside, in the tree of a fallback. */
+const placeOf = ({ $bind, slot }: Pick<Part, '$bind' | 'slot'>): Part => ({
+    $bind,
+    ...(slot !== undefined && { slot }),
+    type: '',
+    props: {},
+    children: [],
+    origins: {},
+});
+
+/** What the fallback of a block that runs draws in its place, while its file is on the way and after an error. */
+export function instead(
+    node: Pick<Part, 'id' | 'type' | 'props'> & Partial<Part>,
+    catalogue: BlockType[],
+): Part | null {
+    const part = expand(
+        { id: node.id, type: node.type, props: node.props },
+        catalogue.map((type) =>
+            type.type === node.type ? { ...type, file: null } : type,
+        ),
+    );
+
+    return part && node.origins ? through(part, node.origins) : part;
+}
+
+/** The tree with ids for one instance of the composite alone, as Actions::scoped() gives it on the server. */
+export function scoped(tree: BlockNode, scope: string): BlockNode {
+    const name = (id: string) => (id === tree.id ? scope : `${scope}/${id}`);
+    const node = (one: BlockNode, place: string): BlockNode =>
+        one.$bind
+            ? one
+            : {
+                  ...one,
+                  id: name(one.id ?? `#${place}`),
+                  props: retarget(one.props, name),
+                  children: one.children.map((child, index) =>
+                      node(child, `${place}.${index}`),
+                  ),
+              };
+
+    return { ...node(tree, ''), id: scope };
 }
 
 export const defaultsOf = ({ props }: BlockType): Props =>
@@ -81,29 +155,39 @@ function bind(
     catalogue: BlockType[],
     depth: number,
 ): Part | null {
-    const bound: Record<string, string> = {};
-    const props = resolve(node.props, given, '', bound) as Props;
-    const inner = typeOf(catalogue, node.type)?.tree;
-
-    if (inner) {
-        const part = expand({ type: node.type, props }, catalogue, depth + 1);
-
-        return part && through(part, bound);
+    if (node.$bind) {
+        return placeOf(node);
     }
 
+    const bound: Record<string, string> = {};
+    const props = resolve(node.props, given, '', bound) as Props;
+    const type = typeOf(catalogue, node.type);
     const children = node.children.map((child) =>
         bind(child, given, catalogue, depth + 1),
     );
-    const known = typeOf(catalogue, node.type) !== undefined;
 
-    return !known || depth > 64 || children.includes(null)
-        ? null
-        : {
-              type: node.type,
-              props,
-              children: children as Part[],
-              origins: bound,
-          };
+    if (!type || depth > 64 || children.includes(null)) {
+        return null;
+    }
+
+    if (treeOf(type)) {
+        const part = expand(
+            { id: node.id, slot: node.slot, type: node.type, props },
+            catalogue,
+            depth + 1,
+        );
+
+        return part && filled(through(part, bound), children as Part[]);
+    }
+
+    return {
+        ...(type.actions && { id: node.id }),
+        ...(node.slot !== undefined && { slot: node.slot }),
+        type: node.type,
+        props,
+        children: children as Part[],
+        origins: bound,
+    };
 }
 
 /** The parts of a composite inside another one, whose values come from the props of the outer one. */

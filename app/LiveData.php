@@ -28,11 +28,12 @@ final readonly class LiveData
      * @param  list<stdClass>  $blocks
      * @param  string  $language  that of the page, for the sources
      * @param  Page|null  $page  the one that shows the blocks, for the sources
+     * @param  bool  $runs  for a public page and for the builder: see BlockRegistry::expand()
      * @return list<stdClass>
      */
-    public function expand(array $blocks, string $language, ?Page $page = null): array
+    public function expand(array $blocks, string $language, ?Page $page = null, bool $runs = false): array
     {
-        $expanded = array_map(fn (stdClass $block): stdClass => $this->registry->answer($this->registry->expand($block), fn (BlockDefinition $block, stdClass $props): ?stdClass => $this->ask($block, $props, $language, $page)), $blocks);
+        $expanded = array_map(fn (stdClass $block): stdClass => $this->registry->answer($this->registry->expand($block, $runs), fn (BlockDefinition $block, stdClass $props): ?stdClass => $this->ask($block, $props, $language, $page)), $blocks);
 
         return array_values(array_filter($expanded, self::hasContent(...)));
     }

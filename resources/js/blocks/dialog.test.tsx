@@ -115,3 +115,27 @@ test('in a preview of the panel the window has the theme of the site', () => {
         '#123456',
     );
 });
+
+test('a bare window shows only what is in it, and keeps its name', () => {
+    document.body.innerHTML = '';
+    const page = document.body.appendChild(document.createElement('div'));
+    act(() =>
+        createRoot(page).render(
+            <RenderBlock
+                node={{
+                    type: 'core/dialog',
+                    props: { label: 'Tokyo', title: 'Tokyo', look: 'bare' },
+                    children: [],
+                }}
+                components={components}
+            />,
+        ),
+    );
+    act(() => page.querySelector('button')!.click());
+
+    expect([...opened()!.querySelector('h2')!.classList]).toContain('sr-only');
+    expect([...opened()!.classList]).toEqual(
+        expect.arrayContaining(['p-0', 'border-0', 'rounded-none']),
+    );
+    expect([...opened()!.classList]).not.toContain('p-6');
+});

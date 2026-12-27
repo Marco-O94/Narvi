@@ -1,3 +1,5 @@
+import type { What } from '@/blocks/actions';
+import type { Drawing } from '@/blocks/markup';
 import type { BlockNode } from '@/blocks/render';
 import { initialValue } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
@@ -9,21 +11,33 @@ export type BlockInstance = {
     version: number;
     props: Props;
     children: BlockInstance[];
+    /** The place of the block around it that it goes in, by its name: only a markup block has more than one. */
+    slot?: string;
 };
 
 /** An installed block. */
 export type BlockType = {
     type: string;
     version: number;
-    kind: 'primitive' | 'composite';
+    kind: 'primitive' | 'composite' | 'markup';
     title: string;
     description: string;
     props: PropSchema;
     children: string[];
-    /** What a composite is made of, with {"$bind": "prop"} where a prop goes. Null for a primitive. */
+    /** What a composite is made of, with {"$bind": "prop"} where a prop goes. Null for the others. */
     tree?: BlockNode | null;
+    /** Of a block whose code came in at runtime: the tree that stands in for it, or null when it has none. */
+    fallback?: BlockNode | null;
+    /** Of the same block: visitors do not get its code, so authors do not find it, and it stands where a page has it already. */
+    held?: boolean;
+    /** Of the same block: the file that visitors get, which the builder runs too. Null while the block is held. */
+    file?: string | null;
+    /** What a markup block draws. */
+    drawing?: Drawing;
     /** The function of a module that says what the block shows, on each view of the page. */
     data?: string;
+    /** What the action of another block can make it do. */
+    actions?: What[];
 };
 
 /** Messages of one block, by JSON Pointer inside it. "" is the block itself. */
@@ -115,7 +129,25 @@ export const replace = (
 export const remove = (blocks: BlockInstance[], id: string) =>
     editSiblings(blocks, id, (list, index) => list.toSpliced(index, 1));
 
-/** Put a block at a position of a parent, or of the page. */
+/** A block in one of the places of the block around it. Undefined for the one where a block goes that names none. */
+export function inSlot(
+    block: BlockInstance,
+    slot: string | undefined,
+): BlockInstance {
+    if (block.slot === slot) {
+        return block;
+    }
+
+    const moved = { ...block, slot };
+
+    if (slot === undefined) {
+        delete moved.slot;
+    }
+
+    return moved;
+}
+
+/** Put a block at a position of a parent, or of the page. It goes in the same place of the parent as the block before it. */
 export const insertAt = (
     blocks: BlockInstance[],
     parentId: string | undefined,
@@ -123,13 +155,16 @@ export const insertAt = (
     block: BlockInstance,
 ) =>
     parentId === undefined
-        ? blocks.toSpliced(index, 0, block)
-        : editSiblings(blocks, parentId, (list, at) =>
-              list.with(at, {
+        ? blocks.toSpliced(index, 0, inSlot(block, undefined))
+        : editSiblings(blocks, parentId, (list, at) => {
+              const { children } = list[at];
+              const { slot } = children[index - 1] ?? children[index] ?? {};
+
+              return list.with(at, {
                   ...list[at],
-                  children: list[at].children.toSpliced(index, 0, block),
-              }),
-          );
+                  children: children.toSpliced(index, 0, inSlot(block, slot)),
+              });
+          });
 
 /** The blocks after each move that a block can make. Undefined for one that is not possible. */
 export type Moves = Record<
@@ -137,12 +172,48 @@ export type Moves = Record<
     BlockInstance[] | undefined
 >;
 
-/** A copy of a block with new ids, for it and for all that is inside it. */
-export const copyOf = (block: BlockInstance): BlockInstance => ({
-    ...block,
-    id: crypto.randomUUID(),
-    children: block.children.map(copyOf),
-});
+/** The same props with another id for the target of each action, as Actions::retarget() does on the server. */
+export const retarget = (props: Props, rename: (id: string) => string): Props =>
+    Object.fromEntries(
+        Object.entries(props).map(([name, value]) => {
+            const { do: what, target, next } = (value ?? {}) as Props;
+
+            return [
+                name,
+                what !== undefined && typeof target === 'string'
+                    ? {
+                          ...(value as Props),
+                          target: rename(target),
+                          ...(Array.isArray(next) && {
+                              next: next.map(
+                                  (step) => retarget({ step }, rename).step,
+                              ),
+                          }),
+                      }
+                    : value,
+            ];
+        }),
+    );
+
+/** A copy of a block with new ids, for it and for all that is inside it. An action inside it acts on the copy of its target. */
+export function copyOf(block: BlockInstance): BlockInstance {
+    const ids = new Map(
+        walk([block]).map(({ id }) => [id, crypto.randomUUID() as string]),
+    );
+    const copy = ({
+        id,
+        props,
+        children,
+        ...rest
+    }: BlockInstance): BlockInstance => ({
+        ...rest,
+        id: ids.get(id)!,
+        props: retarget(props, (target) => ids.get(target) ?? target),
+        children: children.map(copy),
+    });
+
+    return copy(block);
+}
 
 /**
  * Turn the server's errors, keyed by position ("blocks/0/children/1/props/level"), into errors by block id,

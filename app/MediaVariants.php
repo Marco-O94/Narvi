@@ -17,7 +17,7 @@ use Throwable;
 final class MediaVariants
 {
     /** In pixels. An image narrower than the last one also gets a copy at its own width, when that is over the first. */
-    public const array WIDTHS = [480, 960, 1600];
+    public const array WIDTHS = [480, 960, 1600, 2560];
 
     /** In pixels, the sides of the PNG copies of the icon of the site: for the browser tab and search results, and for a phone. */
     public const array ICONS = [48, 180];
@@ -26,6 +26,9 @@ final class MediaVariants
     private const int SHARE_WIDTH = 1200;
 
     private const int QUALITY = 80;
+
+    /** Of the copy as wide as the image itself, which is drawn dot for dot: nothing hides what a stronger compression takes away. */
+    private const int OWN_QUALITY = 92;
 
     /**
      * Make the copies and record them. When that fails the image keeps the ones it had: they may be all that is left of
@@ -134,6 +137,16 @@ final class MediaVariants
     }
 
     /**
+     * Whether its copies come from a version that made none as wide as the last of WIDTHS. One without copies needs none.
+     */
+    public static function lacksTheLargest(Media $media): bool
+    {
+        $widths = array_column($media->variants ?? [], 'width');
+
+        return $widths !== [] && max($widths) < min($media->width, max(self::WIDTHS));
+    }
+
+    /**
      * Make the PNG copies of the icon of the site. They are not recorded: iconPath() tells where each one is.
      *
      * @throws Throwable
@@ -159,6 +172,54 @@ final class MediaVariants
                 throw new RuntimeException('Could not write ['.self::iconPath($media, $side).'].');
             }
         }
+    }
+
+    /**
+     * The colours of an image, as the averages of 16 by 16 parts of it. What is transparent has the colour given.
+     *
+     * @param  array{int, int, int}  $under
+     * @param  'gd'|'imagick'|null  $library  null for the one that library() gives
+     * @return list<array{int, int, int}>
+     *
+     * @throws Throwable
+     */
+    public static function shades(Media $media, array $under, ?string $library = null): array
+    {
+        // The smallest copy: what counts are large areas, and not the grain.
+        $copy = $media->variants[0]['path'] ?? null;
+        $mimeType = $copy === null ? $media->mime_type : 'image/webp';
+        $bytes = Storage::disk('public')->get($copy ?? $media->path) ?? throw new RuntimeException('The file is missing or cannot be read.');
+        $size = self::size($bytes);
+        $side = 16;
+
+        // Its first picture says nothing about the others. An AVIF that stays as uploaded may be one that is only turned.
+        if ($mimeType !== 'image/avif' && self::mustStayAsUploaded($mimeType, $bytes)) {
+            throw new RuntimeException('The image moves.');
+        }
+
+        if (($library ?? self::library($mimeType)) === 'imagick') {
+            $image = self::read($mimeType, $bytes);
+            $image->setImageBackgroundColor(vsprintf('rgb(%d,%d,%d)', $under));
+            $image->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
+            $image->resizeImage($side, $side, Imagick::FILTER_BOX, 1);
+
+            /** @var list<array{int, int, int}> */
+            return array_chunk($image->exportImagePixels(0, 0, $side, $side, 'RGB', Imagick::PIXEL_CHAR), 3);
+        }
+
+        self::makeRoom($size, 0);
+        $image = @imagecreatefromstring($bytes) ?: throw new RuntimeException('GD cannot read the image.');
+        $small = imagecreatetruecolor($side, $side);
+        imagefill($small, 0, 0, (int) imagecolorallocate($small, ...array_map(fn (int $channel): int => max(0, min(255, $channel)), $under)));
+        imagecopyresampled($small, $image, 0, 0, 0, 0, $side, $side, imagesx($image), imagesy($image));
+        $shades = [];
+
+        for ($at = 0; $at < $side ** 2; $at++) {
+            $colour = (int) imagecolorat($small, $at % $side, intdiv($at, $side));
+            $shades[] = [($colour >> 16) & 255, ($colour >> 8) & 255, $colour & 255];
+        }
+
+        return $shades;
     }
 
     /**
@@ -228,17 +289,8 @@ final class MediaVariants
     {
         [$width, $height] = self::size($bytes);
 
-        // Running out of memory cannot be caught, so ask first: 4 bytes for each pixel of the original and of the
-        // two largest copies it works on. About 420 MB at most, for 8192 x 8192 pixels.
-        $needed = memory_get_usage() + 4 * $width * $height + 128 * 1024 ** 2;
-
-        if (self::memoryLimit() < $needed) {
-            @ini_set('memory_limit', (string) $needed);
-
-            if (self::memoryLimit() < $needed) {
-                throw new RuntimeException("An image of $width x $height pixels needs more memory than PHP may use: see memory_limit.");
-            }
-        }
+        // For the two largest copies it works on. About 430 MB in all at most, for 8192 x 8192 pixels.
+        self::makeRoom([$width, $height], 128 * 1024 ** 2);
 
         // Silenced: a browser shows an image with a small defect too, and what cannot be read is false.
         $image = @imagecreatefromstring($bytes) ?: throw new RuntimeException('GD cannot read the image.');
@@ -276,7 +328,7 @@ final class MediaVariants
             $stream = fopen('php://memory', 'w+') ?: throw new RuntimeException('PHP cannot write to memory.');
 
             if (! match ($format) {
-                'webp' => imagewebp($image, $stream, self::QUALITY),
+                'webp' => imagewebp($image, $stream, $target === $width ? self::OWN_QUALITY : self::QUALITY),
                 'jpeg' => imagejpeg($image, $stream, self::QUALITY),
                 'png' => imagepng($image, $stream),
             }) {
@@ -299,22 +351,9 @@ final class MediaVariants
     {
         self::size($bytes);
 
-        // The header that was just read can lie about what a frame of a GIF holds.
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_WIDTH, MediaUploadRequest::MAX_SIDE);
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, MediaUploadRequest::MAX_SIDE);
-        // It takes up to 16 bytes for each pixel: over this it works in a temporary file.
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, 256 * 1024 ** 2);
-        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 0);
-
-        $image = new Imagick;
-        // Naming the format keeps ImageMagick from guessing one that runs other programs.
-        $image->readImageBlob($bytes, self::format($mimeType).':image');
+        $image = self::read($mimeType, $bytes);
         $image->setImageOrientation(self::orientation($mimeType, $bytes));
         $image->autoOrient();
-
-        if ($image->getImageColorspace() === Imagick::COLORSPACE_CMYK) {
-            $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
-        }
 
         [$width, $height] = [$image->getImageWidth(), $image->getImageHeight()];
         $copies = [];
@@ -332,13 +371,62 @@ final class MediaVariants
             $copy->setImageFormat($format);
 
             if ($format !== 'png') {
-                $copy->setImageCompressionQuality(self::QUALITY);
+                $copy->setImageCompressionQuality($format === 'webp' && $target === $width ? self::OWN_QUALITY : self::QUALITY);
             }
 
             $copies[$name] = $copy->getImageBlob();
         }
 
         return ['width' => $width, 'height' => $height, 'copies' => $copies];
+    }
+
+    private static function read(string $mimeType, string $bytes): Imagick
+    {
+        // The header that size() reads can lie about what a frame of a GIF holds.
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_WIDTH, MediaUploadRequest::MAX_SIDE);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_HEIGHT, MediaUploadRequest::MAX_SIDE);
+        // It takes up to 16 bytes for each pixel: over this it works in a temporary file.
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MEMORY, 256 * 1024 ** 2);
+        Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 0);
+
+        $image = new Imagick;
+        // Naming the format keeps ImageMagick from guessing one that runs other programs: only here, because it guesses in spite of the
+        // name that readImageBlob() takes. And only the first picture: a small GIF can hold hundreds that fill the disk.
+        $image->setFilename(self::format($mimeType).':image[0]');
+        $image->readImageBlob($bytes);
+        // It would also name the format of the copies.
+        $image->setFilename('');
+
+        // The picture of a GIF can be smaller than the GIF.
+        $image = $mimeType === 'image/gif' ? $image->coalesceImages() : $image;
+
+        if ($image->getImageColorspace() === Imagick::COLORSPACE_CMYK) {
+            $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        }
+
+        return $image;
+    }
+
+    /**
+     * Running out of memory cannot be caught, so ask before GD reads an image: it takes 4 bytes for each pixel, and some for the reading.
+     *
+     * @param  array{int, int}  $size
+     * @param  int  $besides  in bytes, what is made of the image
+     *
+     * @throws RuntimeException
+     */
+    private static function makeRoom(array $size, int $besides): void
+    {
+        [$width, $height] = $size;
+        $needed = memory_get_usage() + 4 * $width * $height + 16 * 1024 ** 2 + $besides;
+
+        if (self::memoryLimit() < $needed) {
+            @ini_set('memory_limit', (string) $needed);
+
+            if (self::memoryLimit() < $needed) {
+                throw new RuntimeException("An image of $width x $height pixels needs more memory than PHP may use: see memory_limit.");
+            }
+        }
     }
 
     /**

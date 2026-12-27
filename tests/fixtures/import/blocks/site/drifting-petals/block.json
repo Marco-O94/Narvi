@@ -1,0 +1,14 @@
+{
+    "contract": 1,
+    "type": "site/drifting-petals",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Drifting petals",
+    "description": "Petals and twigs in the wind over a site/blossom-hero. It covers what holds it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+    },
+    "children": []
+}

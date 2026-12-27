@@ -1,0 +1,43 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "anchor": "luoghi",
+            "title": "Dove vedere i ciliegi",
+            "back": {
+                "do": "previous",
+                "target": "cities"
+            },
+            "backLabel": "Città precedente",
+            "on": {
+                "do": "next",
+                "target": "cities"
+            },
+            "onLabel": "Città successiva"
+        },
+        "children": [
+            {
+                "id": "cities",
+                "type": "site/turning-row",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "card-tokyo",
+                        "type": "site/city-card",
+                        "version": 1,
+                        "props": {
+                            "name": "Tokyo",
+                            "image": "/storage/media/tokyo.webp",
+                            "open": {
+                                "do": "open",
+                                "target": "tokyo"
+                            }
+                        },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    }
+]

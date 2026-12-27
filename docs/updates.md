@@ -35,9 +35,9 @@ PHP sees new paths, so PHP-FPM needs no reload, also with `opcache.validate_time
 It replaces the code, the packages, the assets, and the loose files of `public/`, such as the icon, when they are as they were shipped. It changes the database only through the
 migrations of the release.
 
-It never touches `.env`, the uploaded images, the blocks installed at runtime, or files in `public/` that are not of Narvi. The blocks that a site keeps in `blocks/site/` go along to the new version, when they are composites.
+It never touches `.env`, the uploaded images, the blocks installed at runtime, or files in `public/` that are not of Narvi. The blocks that a site keeps in `blocks/site/` go along to the new version, when they are composites or markup blocks. A block with code that came in at runtime is not in `blocks/`, and stays with the others installed that way.
 
-Some sites have code that an archive does not hold: a [module](modules.md) of your own, a primitive block, or [server-side rendering](install.md#server-side-rendering). An update would drop it, so Narvi refuses to install
+Some sites have code that an archive does not hold: a [module](modules.md) of your own, a primitive block in `blocks/`, or [server-side rendering](install.md#server-side-rendering). An update would drop it, so Narvi refuses to install
 one there. Deploy such a site [with git](#a-site-deployed-with-git).
 
 ## With the button
@@ -180,6 +180,9 @@ php artisan narvi:doctor
 The version that you go back to has its own caches, which may be from before a [module](modules.md#on-and-off) was turned on or off: `optimize:clear` deletes them.
 
 The migrations of a release leave the database usable for the version before it, unless its **Upgrade notes** say that it cannot be undone. In that case only a backup from before the update takes you back, without what was written since.
+
+What was made with something that only the newer version has stays stored, and the version before does not show it: a page leaves out such a block, and with a new font, colour or image in the theme the site has the
+default theme. It is all there again after you update again.
 
 ## Updating by hand
 

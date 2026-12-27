@@ -315,7 +315,7 @@ export function History({
                     description={`${
                         asked.entry.title === undefined
                             ? t(
-                                  'Modules, who may publish and languages added since stay as they are.',
+                                  'Modules, what agents may do and languages added since stay as they are.',
                               )
                             : t(
                                   asked.entry.status === 'published'

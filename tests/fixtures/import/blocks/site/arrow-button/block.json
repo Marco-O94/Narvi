@@ -1,0 +1,93 @@
+{
+    "contract": 1,
+    "type": "site/arrow-button",
+    "version": 1,
+    "kind": "markup",
+    "title": "Arrow button",
+    "description": "A button in the red of the design with an arrow after its words, that acts on other blocks.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "press"],
+        "properties": {
+            "label": {
+                "type": "string",
+                "role": "none",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The words."
+            },
+            "press": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What a press does, such as closing one window and opening another.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "close",
+                            "toggle",
+                            "show",
+                            "next",
+                            "previous"
+                        ],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    },
+                    "next": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "description": "What the same press does next, in this order. A button in a window can close it and then open another: [{\"do\": \"open\", \"target\": \"route\"}] after \"do\": \"close\".",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["do", "target"],
+                            "properties": {
+                                "do": {
+                                    "type": "string",
+                                    "enum": [
+                                        "open",
+                                        "close",
+                                        "toggle",
+                                        "show",
+                                        "next",
+                                        "previous"
+                                    ],
+                                    "description": "As \"do\" above."
+                                },
+                                "target": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "description": "The \"id\" of the block, in the same page, header or footer."
+                                },
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200,
+                                    "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "children": [],
+    "markup": "<button class=\"press\" action=\"{{press}}\">{{label}} <svg class=\"icon on\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12h18m-8-8 8 8-8 8\" /></svg></button>",
+    "style": ".icon { display: block; flex: none; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }\nbutton:focus-visible { outline: 3px solid #fff; outline-offset: -6px }\n.press { display: inline-flex; align-items: center; justify-content: center; gap: .85em; min-height: 48px; padding: .7em 1.18em; border-radius: 5px; line-height: 1.35; font-weight: 600; font-size: 16px; transition: background .22s, color .22s }\n.press .icon { transition: transform .25s }\n.press { margin-top: 1.6em; background: #b12a19; color: #fff; font-family: var(--font-sans); -webkit-font-smoothing: auto }\n@media (hover: hover) {\n  .press:hover { background: #231915 }\n  .press:hover .icon { transform: translateY(3px) }\n}\n"
+}

@@ -33,7 +33,10 @@ export function AddTab({
     onGrab: (event: PointerEvent<HTMLElement>, type: BlockType) => void;
 }) {
     const [search, setSearch] = useState('');
-    const groups = findBlocks(catalogue, search);
+    const groups = findBlocks(
+        catalogue.filter(({ held }) => !held),
+        search,
+    );
 
     return (
         <div className="space-y-5 p-4">

@@ -1,6 +1,6 @@
 ---
 name: narvi-create-block
-description: 'Create a new Narvi block, primitive (React component) or composite (JSON tree of other blocks), from the choice of kind to a passing narvi:verify. Use when asked to add, build or scaffold a block.'
+description: 'Create a new Narvi block, primitive (React component), composite (JSON tree of other blocks) or markup (HTML, SVG and CSS without script), from the choice of kind to a passing narvi:verify. Use when asked to add, build or scaffold a block.'
 license: MIT
 metadata:
     author: narvi
@@ -20,9 +20,10 @@ it includes the blocks installed at runtime.
 ## 2. Choose the kind
 
 - **composite** whenever existing blocks can express it: it is JSON, with no code and no build.
-- **primitive** only when new markup or behaviour is needed, such as a cart. It is code: it needs this repository, a review and a build.
+- **markup** for a drawing or a layout that no block has, such as an illustration or parts that overlap: HTML, SVG and CSS from closed lists, with no code and no build. A part of it can be a link, a button that acts on another block, or a `<details>`. Never for other behaviour.
+- **primitive** only when behaviour or a drawing over time is needed. It is code: it needs this repository, a review and a build, or on a running site the approval of an administrator: see [Send one with code](#send-one-with-code-to-a-running-site).
 
-A design that no block has is not new markup: build it as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
+A design that has to look like a given page is markup, section by section: see the `narvi-import-page` skill. Most others that no block has are not new markup: build them as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
 a `core/section`. See "Layout blocks" in `docs/blocks.md` for what each one does and what they cannot do, and `tests/fixtures/composites/site/` for a pricing table, an opening beside an image and a row of logos.
 
 **A composite for one site does not need the repository.** Write its `block.json` and `fixtures.json` as steps 4 to 6
@@ -32,13 +33,28 @@ Use the MCP tool `install_block` only for a block without a page: one for the he
 pages use already (`block` and `fixtures` are the content of the two files):
 
 1. Call it with `dry_run: true` and fix every violation. It makes the checks of `narvi:verify` that run no code.
-2. Call it without `dry_run`. Pages can use the block at once.
+2. Call it without `dry_run`. Pages can use a composite at once.
+
+A markup block on a running site is refused with the rule `not_allowed` until an administrator turns on "Agents may send markup blocks" in the panel, under Site, Identity. It then waits: visitors see nothing in its place until an administrator approves it at the `review_url` of the answer, and each new content waits again.
+No tool does either: tell the user. To change one that visitors see, install the new one under another type. In the repository it needs no approval.
+
+### Send one with code to a running site
+
+1. Look at `agents_send_code` in `get_site`. While it is `false`, `submit_block` is refused with the rule `not_allowed`: tell the user that an administrator turns on "Agents may send blocks with code" in the panel, under Site, Identity. No tool does.
+2. Write the three files as steps 4 to 6 say, with a type in `site`. Add a `fallback` to `block.json`: a tree of other blocks, as the `tree` of a composite, that says the same without the behaviour. A decoration needs none. When `children` is not `[]`, put `{"$bind": "children"}` once among the `children` of the block of the fallback that should hold what a page puts inside yours, with `"slot": "name"` for a place of a markup block: without it visitors do not see those blocks until the approval. Visitors have it until the approval, without JavaScript and after an error. Start it with a `core/stack` or a `core/box`, never with a `core/section`, and make it about as tall as the block, so that the page does not jump.
+3. Call `submit_block` with `block`, `fixtures`, `code`, which is the text of `index.tsx`, and `dry_run: true`. Fix every violation, then call it without `dry_run`.
+4. Give the user the `review_url`. An administrator sees the source and the preview there, and approves or refuses it.
+5. When `source_checked` was `false`, or the user says that the checks did not pass, read `checks` and `violations` of `get_block`, correct the files and send all three again.
+
+Never replace one that visitors see: they lose it until the new content is approved. Send the new one under another type.
+
+### Whatever you send
 
 Skip steps 3 and 7. The type cannot be in `core` or in the namespace of a module, or be one that ships in `blocks/`, and every block in the tree must be
 installed already. To change the block, install the same type again: that is refused when a stored page, or the
 header or footer of the site, would no longer be valid. `remove_block` removes it, unless it is in use. Use the repository when the block should ship with the code.
 
-A composite accepts no children. A block that must hold arbitrary child blocks is a primitive.
+A composite accepts no children. A block that must hold arbitrary child blocks is a markup block with a `<slot></slot>`, or with several that have names, or a primitive.
 
 ## 3. Generate it
 
@@ -47,7 +63,7 @@ php artisan narvi:make:block acme/checklist --kind=primitive --title="Checklist"
 ```
 
 ```
-php artisan narvi:make:block <type> [--kind=primitive|composite] [--title=] [--description=] [--directory=blocks] [--json]
+php artisan narvi:make:block <type> [--kind=primitive|composite|markup] [--title=] [--description=] [--directory=blocks] [--json]
 ```
 
 - It creates `<directory>/<namespace>/<name>/` with `block.json`, `fixtures.json` and, for a primitive,
@@ -202,11 +218,13 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
 
 - The component is the default export, and its props match the schema: a prop missing from `required` is
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
-- Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
+- Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`. To place each block inside by itself read it as an array: `Array.isArray(children) ? children : [children]`. `Children` of `react` is refused.
 - Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
-  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `ConsentBanner`, `ConsentButton`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`.
+  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `ConsentBanner`, `ConsentButton`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`, `ActionButton` and `useTarget` from `@/blocks/actions`, `Canvas` from `@/blocks/canvas`, and `Reveal` and `useMovement` from `@/blocks/movement`.
 - Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`. Copy the `pattern` of `href` in `blocks/core/button/block.json`,
   or the server accepts addresses that `safeUrl` does not show.
+- A press that acts on another block is `<ActionButton does={action}>`, with the prop `action` of `core/button`, and never a handler of your own. A block that opens, closes or moves lists its `actions` in `block.json` and runs them with `useTarget`, which takes one function that gets the word: `useTarget((what) => setFirst(what === 'next' ? first + 1 : first - 1))`. One that opens also says whether it is open: `useTarget((what) => setOpen(what === 'open' || (what === 'toggle' && !open)), { isOpen: open })`. A finger that moves across is `onPointerDown` and `onPointerUp` with `clientX` and `pointerType` of the event, and the class `touch-pan-y`: see "Actions between blocks" in `docs/blocks.md`.
+- What moves follows the one state of the page: `moves:` in front of a class, `<Reveal>` for what appears, `<Canvas draw={...}>` for a drawing that changes with the time, and `isMoving` of `useMovement` for what else moves by itself. See "Movement" in `docs/blocks.md`.
 - A name that only screen readers get, or the text of a button, is a prop too, optional and with an English `default`: the page can be in any language.
 - Something of another site, such as a map, loads only after the visitor asks for it: see "The map" in `docs/blocks.md`.
 - Do not name a prop `type` or `render`: `narvi:verify` does not let a component read them.
@@ -345,7 +363,59 @@ repository: `install_block` refuses it on a site that does not ship `acme/checkl
   block is two composites.
 - An optional prop that the instance omits gives its `default` to the tree. Without one the key is removed, so when the target
   requires it, make it required in the composite too.
-- Every node of the tree has `type`, `version`, `props` and `children`, and no `id`.
+- Every node of the tree has `type`, `version`, `props` and `children`, and no `id`, unless an `action` written in the same tree acts on that block: see "Actions between blocks" in `docs/blocks.md`.
+
+### Markup example
+
+It has `markup` and `style` in `block.json`, and no `index.tsx`:
+
+```json
+{
+    "contract": 1,
+    "type": "site/share",
+    "version": 1,
+    "kind": "markup",
+    "title": "Share",
+    "description": "A bar filled up to a percentage, with a few words above it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "percent"],
+        "properties": {
+            "label": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "What the bar shows."
+            },
+            "percent": {
+                "type": "integer",
+                "role": "text",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "How much of the bar is full, from 0 to 100."
+            }
+        }
+    },
+    "children": [],
+    "markup": "<div class=\"share\"><p>{{label}}: {{percent}}%</p><svg viewBox=\"0 0 100 4\" aria-hidden=\"true\"><rect class=\"track\" width=\"100\" height=\"4\" rx=\"2\" /><rect class=\"full\" width=\"{{percent}}\" height=\"4\" rx=\"2\" /></svg></div>",
+    "style": ".share { display: grid; gap: 0.5rem; color: var(--foreground) } .track { fill: var(--muted) } .full { fill: var(--primary) }"
+}
+```
+
+- A text that people read is a prop, `{{label}}`: a word that is written in the markup is refused, and digits and signs such as `→`, `★` and `©` are not. An address is a prop too, with the `pattern` of `href` in `core/button`, and an image is a prop as `src` of `core/image`, with its `format` and its `pattern`. A `default` for it is a path of the site.
+- A choice of look is an `enum` in `class="{{tone}}"`, with a class of that name in the style.
+- Colours, fonts and corners are the variables of the theme, such as `var(--primary)`. Nobody checks the contrast of a colour that you write.
+- A drawing that says nothing has `aria-hidden="true"`, and any other a name: `role="img"` with an `aria-label` that is a prop. A link, a button and a `<summary>` have a text, or an image with one, and none is inside another.
+- Every element is closed, `<tbody>` is written, and `<slot></slot>` is where the blocks of the page go when `children` is not `[]`: write `["*"]`, or the types. For several places write `<slot name="menu"></slot>`, and give each block of the page its `"slot": "menu"`.
+- A press is `<button action="{{open}}">`, with a copy of the prop `action` of `core/button` that is in `required`. A card that is one press is such a button around its photo and its name. `[aria-expanded="true"]` in the style is for the time that its window is open. A `<details>` with a `<nav>` in it is a menu: it closes with Escape, a press elsewhere and a press on a link.
+- An image that repeats or masks is a prop too: `background: url({{paper}}) 0 0 / 480px repeat`. A photo is an `<img>` with `object-fit: cover`. With `mix-blend-mode: multiply` it melts into what is under the block.
+- The name of a part for the links to it is `<section id="{{anchor}}">`, with the `pattern` of `anchor` in `core/box`. A written `id` is for the block alone.
+- Use `header`, `nav`, `main`, `aside` and `footer` for the parts of a page, and `lang="ja"` for words in another language. One `<main>` in a page.
+- `@container (width >= 42rem)` is for a wider page. No `position: fixed`, no `:root`, no rule inside another one, and no `!important` for what moves. `position: sticky` stays in the block.
+- The violations of the markup and the style come in one answer, once the rest of `block.json` is valid: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block, and `tests/fixtures/import/` a whole page made of such blocks.
+- What moves stops with the page by itself. "Markup blocks" in `docs/blocks.md` has the lists, the variables and the limits.
 
 ## 7. Verify
 
@@ -354,29 +424,30 @@ empty `skipped`. For a primitive, also run `npm run check` and `npm run types:ch
 
 ## Common violations
 
-| Rule                   | Usual cause                                                                                                | Fix                                                                    |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `required`             | A prop without `description`, or an array without `maxItems`                                               | Add what the message names                                             |
-| `additionalProperties` | A keyword outside the subset, or a fixture prop the schema lacks                                           | Remove it, or declare the prop                                         |
-| `file`                 | An extra file in the directory, or `index.tsx` in a composite                                              | Remove it                                                              |
-| `bind`                 | `$bind` names an undeclared prop, or has other keys beside it                                              | Use exactly `{"$bind": "<declared prop>"}`                             |
-| `role`                 | A `role` that does not suit the type, or an `alt`, a `level` or a `label` without its image, title or link | Give the role to the right prop, or add the other one                  |
-| `reference`            | The tree or a fixture child uses a type that is not installed                                              | Use an installed type, or create that block first                      |
-| `import`               | A component imports a package outside the allowed list                                                     | Use an allowed module or plain markup                                  |
-| `url`                  | An address from a prop in `href` or `src`                                                                  | Pass it through `safeUrl`                                              |
-| `member`               | A computed name, `sizes[size]`                                                                             | `own(sizes, size)`, with `own` from `@/lib/own`                        |
-| `types`                | The component's props are narrower than the schema                                                         | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
-| `a11y`                 | An image without `alt`, a button or a link without a name                                                  | Fix the markup. If the text must come from data, add a prop for it     |
-| `size`                 | Too many blocks or too much text once the tree is expanded                                                 | Use fewer blocks, or bind a long prop fewer times                      |
+| Rule                                                                    | Usual cause                                                                                                | Fix                                                                    |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `required`                                                              | A prop without `description`, or an array without `maxItems`                                               | Add what the message names                                             |
+| `additionalProperties`                                                  | A keyword outside the subset, or a fixture prop the schema lacks                                           | Remove it, or declare the prop                                         |
+| `file`                                                                  | An extra file in the directory, or `index.tsx` in a composite                                              | Remove it                                                              |
+| `bind`                                                                  | `$bind` names an undeclared prop, or has other keys beside it                                              | Use exactly `{"$bind": "<declared prop>"}`                             |
+| `role`                                                                  | A `role` that does not suit the type, or an `alt`, a `level` or a `label` without its image, title or link | Give the role to the right prop, or add the other one                  |
+| `reference`                                                             | The tree or a fixture child uses a type that is not installed                                              | Use an installed type, or create that block first                      |
+| `import`                                                                | A component imports a package outside the allowed list                                                     | Use an allowed module or plain markup                                  |
+| `url`                                                                   | An address from a prop in `href` or `src`                                                                  | Pass it through `safeUrl`                                              |
+| `member`                                                                | A computed name, `sizes[size]`                                                                             | `own(sizes, size)`, with `own` from `@/lib/own`                        |
+| `types`                                                                 | The component's props are narrower than the schema                                                         | For fixed numbers use `"enum": [1, 2, 3]`, not `minimum` and `maximum` |
+| `a11y`                                                                  | An image without `alt`, a button, a link or a drawing without a name                                       | Fix the markup. If the text must come from data, add a prop for it     |
+| `element`, `attribute`, `text`, `prop`, `id`, `slot`, `markup`, `style` | Something in a markup block that is not on its lists: `path` is `/markup` or `/style`                      | Read the message, and `found`: see "Markup blocks" in `docs/blocks.md` |
+| `size`                                                                  | Too many blocks or too much text once the tree is expanded                                                 | Use fewer blocks, or bind a long prop fewer times                      |
 
-`install_block`, `remove_block` and `composites` of `save_page` add these:
+`install_block`, `submit_block`, `remove_block` and `composites` of `save_page` add these:
 
-| Rule        | Usual cause                                                              | Fix                                                                     |
-| ----------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `kind`      | The block is a primitive                                                 | Write a composite, or add the primitive to the repository               |
-| `namespace` | The type is in `core`, or in the namespace of a module                   | Use `site`                                                              |
-| `shipped`   | A block of that type ships in `blocks/`                                  | Choose another type                                                     |
-| `pattern`   | The type is not `namespace/name` in lowercase                            | Fix the type                                                            |
-| `installed` | `composites` holds a type that is already installed with another content | Choose another type, or send `replace: true` to change it on every page |
-| `in_use`    | A page, the header, the footer or another block uses it                  | Take it out of every place named, then remove it                        |
-| `exists`    | No block of that type was installed at runtime                           | Check `source` in `list_blocks`                                         |
+| Rule        | Usual cause                                                                                   | Fix                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `kind`      | A primitive without its `index.tsx`, or another kind sent with `submit_block`                 | Send all three files with `submit_block`, or the other kind with `install_block` |
+| `namespace` | The type is in `core` or in the namespace of a module, or a block with code is outside `site` | Use `site`                                                                       |
+| `shipped`   | A block of that type ships in `blocks/`                                                       | Choose another type                                                              |
+| `pattern`   | The type is not `namespace/name` in lowercase                                                 | Fix the type                                                                     |
+| `installed` | `composites` holds a type that is already installed with another content                      | Choose another type, or send `replace: true` to change it on every page          |
+| `in_use`    | A page, the header, the footer or another block uses it                                       | Take it out of every place named, then remove it                                 |
+| `exists`    | No block of that type was installed at runtime                                                | Check `source` in `list_blocks`                                                  |

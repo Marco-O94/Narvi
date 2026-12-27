@@ -1,5 +1,6 @@
 import { Component, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import { ActionScope } from '@/blocks/actions';
 import { components } from '@/blocks/components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
@@ -109,16 +110,18 @@ export function BlockStage({
                     <StageBoundary tree={tree}>
                         <DialogThemeContext value={theme}>
                             <ButtonIconContext value={null}>
-                                {tree.map((node, index) => (
-                                    // The expanded tree carries no ids.
-                                    // eslint-disable-next-line react/no-array-index-key
-                                    <div key={index}>
-                                        <RenderBlock
-                                            node={node}
-                                            components={components}
-                                        />
-                                    </div>
-                                ))}
+                                <ActionScope>
+                                    {tree.map((node, index) => (
+                                        // Few blocks of an expanded tree have an id.
+                                        // eslint-disable-next-line react/no-array-index-key
+                                        <div key={index}>
+                                            <RenderBlock
+                                                node={node}
+                                                components={components}
+                                            />
+                                        </div>
+                                    ))}
+                                </ActionScope>
                             </ButtonIconContext>
                         </DialogThemeContext>
                     </StageBoundary>

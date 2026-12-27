@@ -7,7 +7,7 @@ use RuntimeException;
 use ZipArchive;
 
 /**
- * A .zip of blocks: <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json for each, nothing else.
+ * A .zip of blocks: <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json for each, with index.tsx for one with code, and nothing else.
  *
  * Reading one is a trust boundary. Entries are read into memory by index and never extracted, and what they hold
  * is checked by Installer.
@@ -22,7 +22,7 @@ final class BlockPackage
     /** JSON written by hand or by an agent shrinks 5 to 20 times. */
     private const int MAX_RATIO = 100;
 
-    private const string ENTRY = '~^([a-z][a-z0-9-]*/[a-z][a-z0-9-]*)/(block\.json|fixtures\.json)$~D';
+    private const string ENTRY = '~^([a-z][a-z0-9-]*/[a-z][a-z0-9-]*)/(block\.json|fixtures\.json|index\.tsx)$~D';
 
     /**
      * @return non-empty-array<string, array<string, string>> by type, the content of each file by name
@@ -70,7 +70,7 @@ final class BlockPackage
         $written = $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true;
 
         foreach ($blocks as $block) {
-            foreach ([BlockLoader::MANIFEST, BlockLoader::FIXTURES] as $file) {
+            foreach ([BlockLoader::MANIFEST, BlockLoader::FIXTURES, ...$block->kind === 'primitive' ? [BlockLoader::COMPONENT] : []] as $file) {
                 $content = (string) file_get_contents("$block->directory/$file");
                 $written = $written && $zip->addFromString("$block->type/$file", $content);
 
@@ -93,8 +93,10 @@ final class BlockPackage
      */
     private static function entries(ZipArchive $zip): array
     {
-        if ($zip->numFiles === 0 || $zip->numFiles > self::MAX_BLOCKS * 2) {
-            throw self::refused([new Violation('package', '', 'zip', sprintf('A package holds 1 to %d blocks, two files each.', self::MAX_BLOCKS), $zip->numFiles)]);
+        $wrongCount = new Violation('package', '', 'zip', sprintf('A package holds 1 to %d blocks, two files each, or three for one with code.', self::MAX_BLOCKS), $zip->numFiles);
+
+        if ($zip->numFiles === 0 || $zip->numFiles > self::MAX_BLOCKS * 3) {
+            throw self::refused([$wrongCount]);
         }
 
         $entries = [];
@@ -109,7 +111,7 @@ final class BlockPackage
             // The name is never used as a path, and one that is not exactly this is refused: "../", "/etc", "a\b", "site/".
             if ($stat === false || preg_match(self::ENTRY, $name, $match) !== 1) {
                 $name = mb_scrub($name, 'UTF-8');
-                $violations[] = new Violation('package', '', 'entry', 'Unexpected entry "'.Str::limit($name, 100).'". A package holds only <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json, without entries for directories.', $name);
+                $violations[] = new Violation('package', '', 'entry', 'Unexpected entry "'.Str::limit($name, 100).'". A package holds only <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json, with <namespace>/<name>/index.tsx for a block with code, and no entries for directories.', $name);
 
                 continue;
             }
@@ -130,6 +132,10 @@ final class BlockPackage
 
             $total += $stat['size'];
             $entries[$index] = [$match[1], $match[2], $stat['size']];
+        }
+
+        if (count(array_unique(array_column($entries, 0))) > self::MAX_BLOCKS) {
+            $violations[] = $wrongCount;
         }
 
         if ($total > self::MAX_BYTES) {

@@ -21,6 +21,7 @@ declare module '@inertiajs/core' {
             /** How many of the core wait for a person. Null for who is not in the panel. */
             waiting: {
                 pages: number;
+                blocks: number;
                 integrations: number;
                 users: number;
             } | null;

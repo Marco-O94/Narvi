@@ -167,7 +167,36 @@ final readonly class BlockRegistry
     }
 
     /**
-     * What the builder of the admin panel needs to know about each block.
+     * The same blocks, with what $answer says of each one that needs an approval. Until then each of those waits.
+     *
+     * @param  Closure(BlockDefinition): ('waiting'|'approved'|'refused'|null)  $answer
+     * @param  array<string, string>  $built  by type, the address of the file that runs a primitive that came in at runtime. One without stays held, whatever the answer
+     */
+    public function reviewed(Closure $answer, array $built = []): self
+    {
+        return new self(array_map(fn (BlockDefinition $block): BlockDefinition => $block->review === null ? $block : $block->reviewed($answer($block), $built[$block->type] ?? null), $this->blocks), $this->schemas);
+    }
+
+    /**
+     * The same blocks as if none needed an approval: for who translates them, and for the preview of an administrator. Never for visitors. No code
+     * that came in at runtime runs from these.
+     */
+    public function revealed(): self
+    {
+        return $this->reviewed(fn (): null => null);
+    }
+
+    /**
+     * How many blocks an administrator has to approve or refuse.
+     */
+    public function waiting(): int
+    {
+        return count(array_filter($this->blocks, fn (BlockDefinition $block): bool => $block->review === 'waiting'));
+    }
+
+    /**
+     * What the builder of the admin panel needs to know about each block that an author can use, and about each one with code that came in at
+     * runtime and is held: a page may use it already, and its fallback stands there.
      *
      * @return list<array<string, mixed>>
      */
@@ -182,8 +211,12 @@ final readonly class BlockRegistry
             'props' => $block->props,
             'children' => $block->children,
             'tree' => $block->tree,
+            ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
             ...$block->data === null ? [] : ['data' => $block->data->source],
-        ], array_values($this->blocks));
+            ...$block->actions === [] ? [] : ['actions' => $block->actions],
+            // Only where the build has no component for it: the builder runs the file that visitors get, or shows the fallback.
+            ...$block->isSent() ? ['fallback' => $block->fallback, 'held' => $block->isHeld(), 'file' => $block->isHeld() ? null : $block->built] : [],
+        ], array_values(array_filter($this->blocks, fn (BlockDefinition $block): bool => $block->isSent() || ! $block->isHeld())));
     }
 
     /**
@@ -231,8 +264,16 @@ final readonly class BlockRegistry
             $violations[] = new Violation($file, $path.'/version', 'version', "The installed version of \"$block->type\" is $block->version.", $node->version);
         }
 
-        // Only primitives reach the browser, so a composite counts as what it becomes, unless something is wrong and it is not expanded.
-        if (($block?->tree === null || $violations !== [] || $node->children !== []) && ($bytes -= strlen((string) json_encode($node->props))) < 0) {
+        // Of a composite the blocks of its tree are checked below: it can give a link to one and an action to another. A markup block has a part for each.
+        if ($block !== null && $block->tree === null && $block->drawing === null && $violations === []) {
+            $violations = Actions::ofProps($node->props, $block->props, $file, $path.'/props');
+        }
+
+        // Of a markup block each use sends its drawing too.
+        $size = strlen((string) json_encode($node->props)) + ($block?->drawing === null ? 0 : strlen((string) json_encode($block->drawing)));
+
+        // A composite never reaches the browser, so it counts as what it becomes, unless something is wrong and it is not expanded.
+        if (($block?->tree === null || $violations !== [] || $node->children !== []) && ($bytes -= $size) < 0) {
             $stopped = true;
 
             return [new Violation($file, $path, 'size', sprintf(
@@ -241,7 +282,17 @@ final readonly class BlockRegistry
             ))];
         }
 
+        // In a fallback they stand deeper than in the block.
+        $below = $depth + 1 + ($node->children === [] ? 0 : $this->depthInside($node->type));
+
         foreach ($node->children as $index => $child) {
+            if (self::isPlace($child)) {
+                // Verifier says whether the blocks that go here fit, and those of a page are checked as its own.
+                array_push($violations, ...self::checkPlace($child, $block?->drawing, $file, "$path/children/$index/slot"));
+
+                continue;
+            }
+
             if ($block !== null && ! in_array('*', $block->children, true) && ! in_array($child->type, $block->children, true)) {
                 $violations[] = new Violation(
                     $file,
@@ -252,17 +303,91 @@ final readonly class BlockRegistry
                 );
             }
 
-            array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $bytes, $stopped, $depth + 1));
+            array_push($violations, ...self::checkPlace($child, $block?->drawing, $file, "$path/children/$index/slot"));
+            array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $bytes, $stopped, $below));
         }
 
-        // A composite is only as valid as the tree these props turn it into.
-        if ($block?->tree !== null && $violations === []) {
-            foreach ($this->checkNode($this->tree($block, $node->props), $file, '/tree', $budget, $bytes, $stopped, $depth + 1) as $inner) {
+        // A composite is only as valid as the tree these props turn it into, and so is a fallback.
+        if ($block?->inner() !== null && $violations === []) {
+            foreach ($this->checkNode($this->tree($block, $node->props), $file, $block->tree === null ? '/fallback' : '/tree', $budget, $bytes, $stopped, $depth + 1) as $inner) {
                 $violations[] = new Violation($file, $path, $inner->rule, "Once \"$block->type\" is expanded, at $inner->path: $inner->message", $inner->found);
             }
         }
 
         return $violations;
+    }
+
+    /**
+     * Whether a node of a fallback is the place of the blocks that a page puts inside the block, and no block: {"$bind": "children"}.
+     */
+    public static function isPlace(stdClass $node): bool
+    {
+        return isset($node->{'$bind'});
+    }
+
+    /**
+     * The blocks right under a node of a tree, without that place. Each keeps its index.
+     *
+     * @return array<int, stdClass>
+     */
+    public static function blocksIn(stdClass $node): array
+    {
+        return array_filter($node->children, fn (stdClass $child): bool => ! self::isPlace($child));
+    }
+
+    /**
+     * Each place in a tree for the blocks inside, by its path in it, with the types of the blocks around it, the outermost first.
+     *
+     * @return array<string, non-empty-list<string>>
+     */
+    public static function places(stdClass $tree): array
+    {
+        $places = [];
+
+        foreach ($tree->children as $index => $child) {
+            foreach (self::isPlace($child) ? ['' => []] : self::places($child) as $path => $types) {
+                $places["/children/$index$path"] = [$tree->type, ...$types];
+            }
+        }
+
+        return $places;
+    }
+
+    /**
+     * How many blocks its fallback puts around the blocks inside a block of this type.
+     *
+     * @param  array<string, int>  $known  by type. A fallback that contains itself is reported by cycle()
+     */
+    private function depthInside(string $type, array &$known = []): int
+    {
+        if (! isset($known[$type])) {
+            $known[$type] = 0;
+            $fallback = ($this->blocks[$type] ?? null)?->fallback;
+            $depth = 0;
+
+            foreach ($fallback === null ? [] : array_first(self::places($fallback)) ?? [] as $around) {
+                $depth += 1 + $this->depthInside($around, $known);
+            }
+
+            $known[$type] = $depth;
+        }
+
+        return $known[$type];
+    }
+
+    /**
+     * The place that a block names in the one around it.
+     *
+     * @param  stdClass|null  $drawing  of the block around it
+     * @return list<Violation>
+     */
+    public static function checkPlace(stdClass $child, ?stdClass $drawing, string $file, string $path): array
+    {
+        $slots = $drawing->slots ?? [];
+
+        return ! isset($child->slot) || in_array($child->slot, $slots, true) ? [] : [new Violation($file, $path, 'slot', $slots === []
+            ? 'The block around this one has no places with a name. Leave "slot" out.'
+            : 'The block around this one has no place with this name. It has: '.implode(', ', array_filter($slots)).'. Without "slot" a block goes in the place without a name, or else in the first.', $child->slot)];
     }
 
     /**
@@ -278,7 +403,7 @@ final readonly class BlockRegistry
     }
 
     /**
-     * Whether a composite contains a block of the other type, directly or through other composites.
+     * Whether a composite, or the fallback of a primitive, contains a block of the other type, directly or through others.
      */
     public function uses(string $type, string $other): bool
     {
@@ -293,7 +418,7 @@ final readonly class BlockRegistry
      */
     private function route(string $from, string $target, array &$seen): ?array
     {
-        $tree = ($this->blocks[$from] ?? null)?->tree;
+        $tree = ($this->blocks[$from] ?? null)?->inner();
 
         foreach ($tree === null ? [] : array_unique(self::types($tree)) as $used) {
             if ($used === $target) {
@@ -315,28 +440,60 @@ final readonly class BlockRegistry
     }
 
     /**
-     * Replace every composite under an instance by its tree, leaving primitives only.
+     * Replace every composite under an instance by its tree, leaving primitives and markup blocks, each with its drawing.
      *
      * Call it only on instances that passed check(), but for blocks that are not there: each becomes what answer() leaves of
-     * a block without an answer.
+     * a block without an answer. So does one that no administrator approved, with nothing of it left: its fallback stands there, when it has one. Only the
+     * blocks that an action can have as its target keep their id.
+     *
+     * @param  bool  $runs  for a public page and for the header and the footer in the builder: say which file runs a primitive that came in at runtime. Any other reader gets "fallback" and never the code
      */
-    public function expand(stdClass $node): stdClass
+    public function expand(stdClass $node, bool $runs = false): stdClass
     {
+        if (self::isPlace($node)) {
+            // The browser puts the blocks inside here, so that a page has them once. For whoever reads the tree it is a block that shows nothing.
+            return (object) [...(array) $node, 'type' => '', 'props' => new stdClass, 'children' => [], 'data' => null];
+        }
+
         $block = $this->blocks[$node->type] ?? null;
 
-        if ($block === null) {
-            return (object) ['type' => $node->type, 'props' => new stdClass, 'children' => [], 'data' => null];
+        if ($block?->isHeld() && $block->fallback !== null) {
+            return $this->expand($this->inPlaceOf($node, $block), $runs);
+        }
+
+        if ($block === null || $block->isHeld()) {
+            // No block has an empty type, so whoever reads the tree finds nothing of one that is held, not even its name.
+            return (object) ['type' => $block === null ? $node->type : '', 'props' => new stdClass, 'children' => [], 'data' => null];
         }
 
         if ($block->tree !== null) {
-            return $this->expand($this->tree($block, $node->props));
+            return $this->expand($this->inPlaceOf($node, $block), $runs);
         }
 
+        // The header and the footer are expanded twice, and translated in between.
+        $fallback = $node->fallback ?? ($block->isSent() && $block->fallback !== null ? $this->tree($block, $node->props, $node->id ?? '') : null);
+
         return (object) [
+            ...$block->actions !== [] && isset($node->id) ? ['id' => $node->id] : [],
+            ...isset($node->slot) ? ['slot' => $node->slot] : [],
             'type' => $node->type,
             'props' => $node->props,
-            'children' => array_map($this->expand(...), $node->children),
+            'children' => array_map(fn (stdClass $child): stdClass => $this->expand($child, $runs), $node->children),
+            ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
+            ...$block->isSent() ? ['fallback' => $fallback === null ? null : $this->expand($fallback, $runs)] : [],
+            ...$runs && $block->built !== null ? ['file' => $block->built] : [],
         ];
+    }
+
+    /**
+     * The tree that stands for an instance of a composite, or for one with code that is held, in the same place of the block around it.
+     */
+    private function inPlaceOf(stdClass $node, BlockDefinition $block): stdClass
+    {
+        $tree = $this->tree($block, $node->props, $node->id ?? '', $node->children);
+        unset($tree->slot);
+
+        return isset($node->slot) ? (object) [...(array) $tree, 'slot' => $node->slot] : $tree;
     }
 
     /**
@@ -354,8 +511,8 @@ final readonly class BlockRegistry
             [$node->props, $node->children] = [new stdClass, []];
         }
 
-        foreach ($node->children as $child) {
-            $this->answer($child, $answer);
+        foreach ([...$node->children, ...isset($node->fallback) ? [$node->fallback] : []] as $inner) {
+            $this->answer($inner, $answer);
         }
 
         return $node;
@@ -378,17 +535,40 @@ final readonly class BlockRegistry
     }
 
     /**
-     * A composite's tree with its bindings replaced by the given props, or by the default of a prop that is left out: a composite
+     * The tree of a composite, or the fallback of a primitive, with its bindings replaced by the given props, or by the default of a prop that is left out: a composite
      * has no component that could fall back to it.
+     *
+     * @param  string|null  $scope  the id of the instance, to give the blocks of the tree ids of their own
+     * @param  list<stdClass>|null  $children  the blocks inside the instance, for the place that a fallback has for them. Null leaves the place
      */
-    public function tree(BlockDefinition $composite, stdClass $props): stdClass
+    public function tree(BlockDefinition $block, stdClass $props, ?string $scope = null, ?array $children = null): stdClass
     {
         $defaults = array_map(
             fn (stdClass $prop): mixed => $prop->default,
-            array_filter(get_object_vars($composite->props->properties ?? new stdClass), fn (stdClass $prop): bool => property_exists($prop, 'default')),
+            array_filter(get_object_vars($block->props->properties ?? new stdClass), fn (stdClass $prop): bool => property_exists($prop, 'default')),
         );
 
-        return self::resolve($composite->tree, (object) [...$defaults, ...get_object_vars($props)]);
+        $tree = $block->inner();
+
+        $resolved = self::resolve($scope === null || $tree === null ? $tree : Actions::scoped($tree, $scope), (object) [...$defaults, ...get_object_vars($props)]);
+
+        return $children === null ? $resolved : self::filled($resolved, $children);
+    }
+
+    /**
+     * A tree with these blocks in the place for them. They keep their ids, which are of the page.
+     *
+     * @param  list<stdClass>  $children
+     */
+    private static function filled(stdClass $node, array $children): stdClass
+    {
+        $filled = array_map(fn (stdClass $child): array => match (true) {
+            ! self::isPlace($child) => [self::filled($child, $children)],
+            isset($child->slot) => array_map(fn (stdClass $inside): stdClass => (object) [...(array) $inside, 'slot' => $child->slot], $children),
+            default => $children,
+        }, $node->children);
+
+        return (object) [...(array) $node, 'children' => array_merge([], ...$filled)];
     }
 
     private static function resolve(mixed $value, stdClass $props): mixed
@@ -405,6 +585,11 @@ final readonly class BlockRegistry
         }
 
         if (property_exists($value, '$bind')) {
+            // No prop can have this name: it is the place of the blocks inside.
+            if ($value->{'$bind'} === 'children') {
+                return $value;
+            }
+
             return $props->{$value->{'$bind'}};
         }
 
@@ -424,6 +609,7 @@ final readonly class BlockRegistry
     {
         return $value instanceof stdClass
             && property_exists($value, '$bind')
+            && $value->{'$bind'} !== 'children'
             && ! property_exists($props, $value->{'$bind'});
     }
 
@@ -432,6 +618,6 @@ final readonly class BlockRegistry
      */
     private static function types(stdClass $node): array
     {
-        return [$node->type, ...array_merge([], ...array_map(self::types(...), $node->children))];
+        return [$node->type, ...array_merge([], ...array_map(self::types(...), array_values(self::blocksIn($node))))];
     }
 }

@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Imagick;
+use ImagickException;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -52,12 +54,79 @@ class MediaVariantsTest extends TestCase
         }
     }
 
+    public function test_an_image_is_not_compressed_twice_at_its_own_width(): void
+    {
+        $webp = $this->media('media/small.webp', self::image(1000, 100, 'webp'));
+        $png = $this->media('media/large.png', self::image(1000, 100));
+        $this->command();
+
+        $shown = Media::images([[(object) ['props' => (object) ['a' => $webp->src(), 'b' => $png->src()], 'children' => []]]], 'en');
+
+        $this->assertSame(['/storage/media/small-480.webp', '/storage/media/small-960.webp', '/storage/media/small.webp'], array_column($shown[$webp->src()]['variants'], 'src'));
+        $this->assertSame('/storage/media/large-1000.webp', $shown[$png->src()]['variants'][2]['src']);
+    }
+
+    public function test_one_that_is_much_heavier_than_its_copy_is_shown_as_the_copy(): void
+    {
+        $webp = $this->media('media/sky.webp', self::image(1000, 100, 'webp'));
+        $this->command();
+        $copy = $webp->refresh()->variants[2]['bytes'] ?? 0;
+        // As one without loss.
+        $webp->update(['size' => 2 * $copy + 1]);
+
+        $shown = Media::images([], 'en', ['image' => $webp->src()])[$webp->src()];
+        $this->assertSame('/storage/media/sky-1000.webp', $shown['variants'][2]['src']);
+
+        // A drawing of few colours is the other way round.
+        $drawing = $this->media('media/drawing.png', self::image(1000, 100));
+        $this->command();
+        $drawing->update(['size' => $drawing->refresh()->variants[2]['bytes'] ?? 0]);
+        $this->assertSame($drawing->src(), Media::images([], 'en', ['image' => $drawing->src()])[$drawing->src()]['variants'][2]['src']);
+    }
+
+    public function test_there_is_room_for_an_image_before_its_colours_are_read(): void
+    {
+        $image = $this->media('media/large.png', self::image(3000, 2000));
+        $before = (string) ini_get('memory_limit');
+
+        try {
+            ini_set('memory_limit', (string) (memory_get_usage(true) + 8 * 1024 ** 2));
+            MediaVariants::shades($image, [255, 255, 255]);
+            $this->assertGreaterThan(4 * 3000 * 2000 + memory_get_usage(), ini_parse_quantity((string) ini_get('memory_limit')));
+        } finally {
+            ini_set('memory_limit', $before);
+        }
+    }
+
+    public function test_the_copy_as_wide_as_the_image_loses_less(): void
+    {
+        $image = imagecreatetruecolor(1000, 100);
+        array_map(fn (int $x): bool => imageline($image, $x, 0, 999 - $x, 99, $x * 7919 % 0xFFFFFF), range(0, 999));
+        ob_start();
+        imagepng($image);
+        $media = $this->upload((string) ob_get_clean());
+        ob_start();
+        imagewebp($image, quality: 80);
+
+        $this->assertGreaterThan(1.2 * strlen((string) ob_get_clean()), collect($media->variants ?? [])->firstWhere('width', 1000)['bytes'] ?? 0);
+    }
+
+    public function test_the_command_adds_the_largest_copy_to_an_image_from_before_it(): void
+    {
+        $media = $this->upload(self::image(3000, 100));
+        $media->forceFill(['variants' => array_slice($media->variants ?? [], 0, 3)])->save();
+
+        $this->assertSame(1, $this->command()[1]['generated']);
+        $this->assertSame([480, 960, 1600, 2560], array_column($media->refresh()->variants ?? [], 'width'));
+        $this->assertSame(0, $this->command()[1]['generated']);
+    }
+
     /**
      * @return list<array{int, list<int>}>
      */
     public static function widths(): array
     {
-        return [[480, []], [481, [480, 481]], [1000, [480, 960, 1000]], [1600, [480, 960, 1600]], [2000, [480, 960, 1600]]];
+        return [[480, []], [481, [480, 481]], [1000, [480, 960, 1000]], [1600, [480, 960, 1600]], [2000, [480, 960, 1600, 2000]], [3000, [480, 960, 1600, 2560]]];
     }
 
     #[DataProvider('orientations')]
@@ -153,6 +222,97 @@ class MediaVariantsTest extends TestCase
             $size = getimagesizefromstring($copies['share']) ?: [];
 
             $this->assertSame([$shareWidth, $shareHeight, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
+        }
+    }
+
+    /**
+     * @param  'gd'|'imagick'  $library
+     */
+    #[DataProvider('libraries')]
+    public function test_each_library_gives_the_same_colours_of_an_image(string $library): void
+    {
+        if (! extension_loaded($library)) {
+            $this->markTestSkipped("The $library extension is not installed.");
+        }
+
+        $transparent = imagecreatetruecolor(64, 64);
+        imagesavealpha($transparent, true);
+        imagefill($transparent, 0, 0, (int) imagecolorallocatealpha($transparent, 0, 0, 0, 127));
+        ob_start();
+        imagepng($transparent);
+        $quarters = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
+        $images = [['png', (string) ob_get_clean(), array_fill(0, 4, [252, 241, 226])]];
+
+        foreach (['png', 'jpeg', 'webp', 'gif'] as $format) {
+            $images[] = [$format, self::image(400, 400, $format), $quarters];
+        }
+
+        // As from a program for print.
+        if (extension_loaded('imagick')) {
+            $print = new Imagick;
+            $print->readImageBlob(self::image(400, 400));
+            $print->transformImageColorspace(Imagick::COLORSPACE_CMYK);
+            $print->setImageFormat('jpeg');
+            $images[] = ['jpeg', $print->getImageBlob(), $quarters];
+        }
+
+        foreach ($images as $at => [$format, $bytes, $expected]) {
+            $shades = MediaVariants::shades($this->media("media/$at.$format", $bytes), [252, 241, 226], $library);
+            $this->assertCount(256, $shades);
+
+            foreach ([0, 15, 240, 255] as $corner => $part) {
+                foreach ($expected[$corner] as $channel => $value) {
+                    $this->assertEqualsWithDelta($value, $shades[$part][$channel], 6, "$library, image $at ($format), part $part");
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  'gd'|'imagick'  $library
+     */
+    #[DataProvider('libraries')]
+    public function test_an_image_that_moves_has_no_colours_to_check(string $library): void
+    {
+        $gif = self::image(48, 48, 'gif');
+        $frame = "\x21\xF9\x04\x00\x0A\x00\x00\x00".substr($gif, 13 + 3 * 256, -1);
+
+        $this->expectExceptionMessage('The image moves.');
+        MediaVariants::shades($this->media('media/moves.gif', substr($gif, 0, 13 + 3 * 256).$frame.$frame.';'), [255, 255, 255], $library);
+    }
+
+    public function test_imagick_takes_the_first_picture_of_a_gif_in_the_size_of_the_gif(): void
+    {
+        if (! extension_loaded('imagick')) {
+            $this->markTestSkipped('The imagick extension is not installed.');
+        }
+
+        $first = self::image(300, 200, 'gif');
+        $head = 13 + 3 * 256;
+        // Without the extension that says how long each one is shown, so that it does not count as an animation.
+        $gif = substr($first, 0, $head).substr($first, $head, -1).substr(self::image(1, 1, 'gif'), $head);
+        $image = MediaVariants::imagick('image/gif', substr_replace($gif, pack('vv', 600, 400), 6, 4));
+
+        $this->assertSame([600, 400, [480, 'share', 600]], [$image['width'], $image['height'], array_keys($image['copies'])]);
+        $copy = imagecreatefromstring($image['copies'][600]) ?: throw new RuntimeException('Not an image.');
+        $this->assertGreaterThan(200, imagecolorsforindex($copy, (int) imagecolorat($copy, 280, 20))['green']);
+    }
+
+    public function test_imagick_reads_only_the_type_that_the_image_has_in_the_library(): void
+    {
+        if (! extension_loaded('imagick')) {
+            $this->markTestSkipped('The imagick extension is not installed.');
+        }
+
+        foreach (['png', 'jpeg', 'webp', 'gif'] as $type) {
+            foreach (array_diff(['png', 'jpeg', 'webp', 'gif'], [$type]) as $content) {
+                try {
+                    MediaVariants::imagick("image/$type", self::image(10, 10, $content));
+                    $this->fail("It guessed $content for $type.");
+                } catch (ImagickException) {
+                    $this->addToAssertionCount(1);
+                }
+            }
         }
     }
 
@@ -496,6 +656,7 @@ class MediaVariantsTest extends TestCase
         ob_start();
         match ($format) {
             'jpeg' => imagejpeg($image),
+            'webp' => imagewebp($image),
             'gif' => imagegif($image),
             default => imagepng($image),
         };

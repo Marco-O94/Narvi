@@ -1,0 +1,47 @@
+[
+    {
+        "name": "default",
+        "props": {
+            "title": "Kyoto",
+            "photo": "/images/example.svg",
+            "photoAlt": "A lane of old houses",
+            "open": {
+                "do": "open",
+                "target": "kyoto"
+            },
+            "place": "cover"
+        },
+        "children": [
+            {
+                "id": "first",
+                "slot": "menu",
+                "type": "site/growth-ring",
+                "version": 1,
+                "props": {
+                    "label": "In the bar"
+                },
+                "children": []
+            },
+            {
+                "id": "second",
+                "type": "site/growth-ring",
+                "version": 1,
+                "props": {
+                    "label": "In what unfolds"
+                },
+                "children": []
+            }
+        ]
+    },
+    {
+        "name": "only-needed",
+        "props": {
+            "title": "Kyoto",
+            "photo": "/images/example.svg",
+            "open": {
+                "do": "open",
+                "target": "kyoto"
+            }
+        }
+    }
+]

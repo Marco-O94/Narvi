@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BlockReview;
 use App\Models\Page;
 use App\Models\User;
 use App\Updates\Installation;
@@ -7,6 +8,7 @@ use App\Updates\Updater;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Narvi\Core\Blocks\BlockRegistry;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -16,6 +18,9 @@ Artisan::command('inspire', function () {
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
 Schedule::command('model:prune', ['--model' => [Page::class], '--chunk' => 100])->daily();
+
+// The built file of a block with code whose directory somebody deleted by hand. Any other change takes it away at once.
+Schedule::call(fn () => BlockReview::withdraw(app(BlockRegistry::class)))->name('blocks:withdraw')->daily();
 
 // At a minute of its own for each site, or all of them would ask the official source at once.
 $minute = crc32((string) config('app.key')) % 1440;

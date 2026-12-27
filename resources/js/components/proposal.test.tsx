@@ -14,8 +14,13 @@ const visit = vi.hoisted(() => vi.fn());
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Form: () => null,
-    Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
+    Link: ({ href, children }: { href: string; children: ReactNode }) => (
+        <a href={href}>{children}</a>
+    ),
     router: { visit },
+}));
+vi.mock('@/routes/admin/blocks', () => ({
+    index: { url: () => '/admin/blocks' },
 }));
 vi.mock('@/routes/admin/pages', () => ({ index: () => '', edit: () => '' }));
 vi.mock('@/routes/admin/pages/proposal', () => ({
@@ -91,6 +96,7 @@ const props: ProposalProps = {
         ],
         moved: false,
     },
+    held: [],
     catalogue: [
         catalogued('section', 'Section', ['*']),
         catalogued('grid', 'Grid', ['*']),
@@ -161,6 +167,17 @@ test('a newer version that takes its place is shown, not only accepted', () => {
     const after = screen.querySelectorAll('iframe');
     expect(after[0]).toBe(now);
     expect(after[1]).not.toBe(proposed);
+});
+
+test('a person reads what visitors will not see before the answer', () => {
+    const message = 'The block "site/ring" waits for an administrator.';
+    const { screen, accept } = show({ held: [{ type: 'site/ring', message }] });
+
+    expect(screen.textContent).toContain(message);
+    expect(
+        screen.querySelector('a[href="/admin/blocks/site/ring"]'),
+    ).not.toBeNull();
+    expect(accept()).toBeDefined();
 });
 
 test('a version made before the last change of the page cannot be accepted', () => {

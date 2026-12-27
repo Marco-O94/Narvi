@@ -1,0 +1,86 @@
+{
+    "contract": 1,
+    "type": "site/every-element",
+    "version": 1,
+    "kind": "markup",
+    "title": "Every element",
+    "description": "One of each element of schemas/markup.json, to see that what the server takes the browser draws.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["words", "open"],
+        "properties": {
+            "words": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "description": "A text for all of them."
+            },
+            "rich": {
+                "type": "string",
+                "role": "text",
+                "format": "inline",
+                "default": "**1**",
+                "description": "A text with bold, italic and links."
+            },
+            "link": {
+                "type": "string",
+                "role": "link",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "default": "/",
+                "description": "Where the link leads."
+            },
+            "photo": {
+                "type": "string",
+                "role": "image",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "default": "/images/example.svg",
+                "description": "The image of the link."
+            },
+            "open": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What the button does.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "close",
+                            "toggle",
+                            "show",
+                            "next",
+                            "previous"
+                        ],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    }
+                }
+            },
+            "place": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": 60,
+                "default": "everything",
+                "description": "The name of this place, for a link to it."
+            }
+        }
+    },
+    "children": [],
+    "markup": "<main>\n<header>{{words}}</header>\n<nav aria-label=\"{{words}}\"><a href=\"{{link}}\">{{words}}</a></nav>\n<article id=\"{{place}}\" aria-labelledby=\"name\">\n    <h1 id=\"name\">{{words}}</h1><h2>{{words}}</h2><h3>{{words}}</h3><h4>{{words}}</h4><h5>{{words}}</h5><h6>{{words}}</h6>\n    <section>\n        <p><span>{{words}}</span> <strong>{{words}}</strong> <em>1</em> <b>2</b> <i>3</i> <small>4</small> <mark>5</mark> <s>6</s> 7<sub>8</sub><sup>9</sup> <abbr>{{words}}</abbr> <q>{{words}}</q> <cite>{{words}}</cite> <code>1 + 1</code><br />{{rich}} <time datetime=\"2026-04-01\">1/4</time> <span lang=\"ja\">{{words}}</span>1<wbr />2</p>\n        <hr />\n        <blockquote><p>{{words}}</p></blockquote>\n    </section>\n    <ul><li>{{words}}</li></ul>\n    <ol><li>{{words}}</li></ol>\n    <dl><dt>{{words}}</dt><dd>1</dd></dl>\n    <table>\n        <caption>{{words}}</caption>\n        <thead><tr><th scope=\"col\">{{words}}</th></tr></thead>\n        <tbody><tr><td>1</td></tr></tbody>\n        <tfoot><tr><td>2</td></tr></tfoot>\n    </table>\n    <figure>\n        <a href=\"{{link}}\"><img src=\"{{photo}}\" alt=\"{{words}}\" /></a>\n        <figcaption>{{words}}</figcaption>\n    </figure>\n    <button action=\"{{open}}\"><strong>{{words}}</strong></button>\n    <details open><summary>{{words}}</summary><p>1</p></details>\n    <aside aria-label=\"{{words}}\"><address>{{words}}</address></aside>\n    <div>\n        <svg viewBox=\"0 0 100 100\" role=\"img\" aria-labelledby=\"drawing more\">\n            <title id=\"drawing\">{{words}}</title>\n            <desc id=\"more\">{{words}}: 1</desc>\n            <defs>\n                <linearGradient id=\"fade\"><stop offset=\"0\" stop-color=\"#fff\" /></linearGradient>\n                <radialGradient id=\"glow\" href=\"#fade\" />\n                <clipPath id=\"cut\"><rect width=\"9\" height=\"9\" /></clipPath>\n                <mask id=\"veil\"><ellipse cx=\"5\" cy=\"5\" rx=\"5\" ry=\"4\" fill=\"#fff\" /></mask>\n                <pattern id=\"dots\" width=\"4\" height=\"4\"><circle r=\"1\" /></pattern>\n                <marker id=\"end\" markerWidth=\"4\" markerHeight=\"4\"><polygon points=\"0 0 4 2 0 4\" /></marker>\n                <symbol id=\"petal\" viewBox=\"0 0 9 9\"><path d=\"M0 0h9v9\" /></symbol>\n            </defs>\n            <use href=\"#petal\" width=\"9\" height=\"9\" />\n            <image href=\"{{photo}}\" width=\"9\" height=\"9\" preserveAspectRatio=\"xMidYMid slice\" />\n            <g fill=\"url(#fade)\" clip-path=\"url(#cut)\" mask=\"url(#veil)\"><path id=\"way\" d=\"M0 0h9v9\" stroke=\"url(#glow)\" /></g>\n            <line x1=\"0\" x2=\"9\" y1=\"0\" y2=\"9\" marker-end=\"url(#end)\" />\n            <polyline points=\"0 0 9 9\" fill=\"url(#dots)\" />\n            <text x=\"1\" y=\"1\">{{words}} <tspan dx=\"1\">1</tspan></text>\n            <text><textPath href=\"#way\">{{words}}</textPath></text>\n        </svg>\n    </div>\n</article>\n<footer>{{words}}</footer>\n</main>",
+    "style": ""
+}

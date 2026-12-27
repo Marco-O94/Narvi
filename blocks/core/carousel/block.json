@@ -40,6 +40,29 @@
                 "default": "md",
                 "description": "Space between the slides. Use \"none\" only for images that touch."
             },
+            "phone": {
+                "type": "string",
+                "enum": [
+                    "peek",
+                    "whole"
+                ],
+                "default": "peek",
+                "description": "On a small screen, with \"show\" two or three. \"peek\" shows the edge of the next slide, which says that there is more, and \"whole\" one slide as wide as the row."
+            },
+            "arrows": {
+                "type": "string",
+                "enum": [
+                    "below",
+                    "none"
+                ],
+                "default": "below",
+                "description": "Where the two buttons are. Use \"none\" only when the page has its own, such as a core/button or a button of a markup block beside the title, with \"next\" and \"previous\" in the \"action\"."
+            },
+            "loop": {
+                "type": "boolean",
+                "default": false,
+                "description": "After the last slide comes the first. Each press then moves by one slide, also when all of them are visible."
+            },
             "previousLabel": {
                 "type": "string",
                 "role": "none",
@@ -60,5 +83,6 @@
     },
     "children": [
         "*"
-    ]
+    ],
+    "actions": ["show", "next", "previous"]
 }

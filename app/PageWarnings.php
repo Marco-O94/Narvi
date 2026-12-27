@@ -4,6 +4,8 @@ namespace App;
 
 use App\Models\Media;
 use App\Models\Page;
+use Narvi\Core\Blocks\Actions;
+use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\InlineText;
 use Narvi\Core\Blocks\Violation;
@@ -41,11 +43,29 @@ final class PageWarnings
     /** @var list<array{string, string}> the address of each image and where it is */
     private array $images = [];
 
+    /** @var list<array{string, string}> the address of each image of another site that a markup block should show, and where it is */
+    private array $outside = [];
+
     /** @var list<string> where an alternative text is empty */
     private array $emptyAlts = [];
 
     /** @var array<string, true> the types of the blocks that show something */
     private array $types = [];
+
+    /** @var list<array{stdClass, string, stdClass|null}> each action, where it is and the window around it */
+    private array $actions = [];
+
+    /** @var array<array-key, list<string>> what an action can make each block with an id do, by that id */
+    private array $able = [];
+
+    /** @var list<array{string|null, string}> the id of each window without a button of its own, and where it is */
+    private array $windows = [];
+
+    /** @var array<array-key, stdClass|null> the window around each block with an id, by that id, but for a window itself */
+    private array $around = [];
+
+    /** @var array<string, true> the ids of the navigations that have no menu to open */
+    private array $unfolded = [];
 
     private function __construct(private readonly BlockRegistry $registry) {}
 
@@ -62,9 +82,45 @@ final class PageWarnings
             $found->visit($block, "/$index");
         }
 
+        // A window that a block opens, or a part that it names, is there once the block is approved: held() says that it waits.
+        $all = new self($registry->revealed());
+
+        foreach ($blocks as $index => $block) {
+            $all->visit($block, "/$index");
+        }
+
+        $found->anchors += $all->anchors;
+
         foreach ($found->links as [$link, $path]) {
             $found->follow($link, $path, $page);
         }
+
+        $opened = array_map(fn (array $action): string => $action[0]->target, array_filter([...$found->actions, ...$all->actions], fn (array $action): bool => in_array($action[0]->do, ['open', 'toggle'], true)));
+
+        foreach ($found->windows as [$id, $path]) {
+            if ($id === null || ! in_array($id, $opened, true)) {
+                $found->warn($path, 'action', __('Nothing opens this window. Give it a button with "label", or open it with the "action" of a button, an image or a styled text.'), $id);
+            }
+        }
+
+        $held = self::held($blocks, $registry);
+
+        foreach ($found->actions as [$action, $path, $window]) {
+            // The page is valid, so what is missing here is there once the block is approved.
+            if ($held !== [] && ! in_array($action->do, $found->able[$action->target] ?? [], true)) {
+                $found->warn($path, 'action', __('This press does nothing now: visitors do not get the block that it acts on, or it is inside one that they do not get. As long as they do not get it, give the button an "href" in place of the action, or leave it out.'), $action->target);
+            }
+
+            if (isset($found->unfolded[$action->target])) {
+                $found->warn($path, 'action', __('This navigation has no menu to open: its links are always there. Let it fold on a phone, or remove the action.'), $action->target);
+            }
+
+            if (array_key_exists($action->target, $found->around) && $found->around[$action->target] !== $window) {
+                $found->warn($path, 'action', __('Visitors do not see what this press does: one of the two blocks is in a window, and the other is not in the same one. Put both in the same window, or both on the page.'), $action->target);
+            }
+        }
+
+        array_push($found->warnings, ...$held);
 
         $missing = Media::missing(array_column($found->images, 0));
 
@@ -74,7 +130,82 @@ final class PageWarnings
             }
         }
 
+        foreach ($all->outside as [$src, $path]) {
+            $found->warn($path, 'image', __('A markup block shows only images of this site, so visitors do not see this one. Add it to the media library, and use the address that it gets.'), $src);
+        }
+
         return $found->warnings;
+    }
+
+    /**
+     * The blocks that visitors do not see because no administrator approved them, also inside composites: each type once, at its first place.
+     *
+     * @param  list<stdClass>  $blocks  valid or not
+     * @param  string  $file  what holds them, such as "header"
+     * @return list<Violation>
+     */
+    public static function held(array $blocks, BlockRegistry $registry, string $file = 'page'): array
+    {
+        $held = array_filter($registry->blocks, fn (BlockDefinition $block): bool => $block->isHeld());
+        $found = [];
+        $look = function (stdClass $node, string $path) use (&$look, &$found, $held, $registry): void {
+            foreach ($held as $type => $block) {
+                if (! isset($found[$type]) && ($node->type === $type || $registry->uses($node->type, $type))) {
+                    $found[$type] = $path;
+                }
+            }
+
+            foreach ($node->children as $index => $child) {
+                $look($child, "$path/children/$index");
+            }
+        };
+
+        foreach ($held === [] ? [] : $blocks as $index => $block) {
+            $look($block, "/$index");
+        }
+
+        return array_map(fn (string $type, string $path): Violation => new Violation($file, $path, 'approval', self::whyHeld($held[$type]), $type), array_keys($found), $found);
+    }
+
+    private static function whyHeld(BlockDefinition $block): string
+    {
+        $type = ['type' => $block->type];
+        // One with code that is approved and still held: the switch of the site is off, or there is no file to run.
+        $runs = $block->review === 'approved' && Site::current()->runs_code_blocks;
+
+        if ($block->fallback !== null) {
+            $why = match ($block->review) {
+                'refused' => __('An administrator refused the block ":type", so visitors see its fallback in its place. Use another block, or ask what to change in this one.', $type),
+                'approved' => $runs
+                    ? __('Visitors see the fallback of the block ":type" in its place: it is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.', $type)
+                    : __('Visitors see the fallback of the block ":type" in its place: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
+                default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see its fallback in its place.', $type),
+            };
+
+            return $block->children === [] || $block->showsInside() ? $why : $why.' '.__('They do not see the blocks inside it: its fallback has no place for them. Send it again with {"$bind": "children"} among the children of the block of the fallback that should hold them.');
+        }
+
+        $why = match ($block->review) {
+            'refused' => __('An administrator refused the block ":type", so visitors see nothing in its place, nor the blocks inside it. Use another block, or ask what to change in this one.', $type),
+            'approved' => $runs
+                ? __('Visitors see nothing in the place of the block ":type", nor the blocks inside it: it is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.', $type)
+                : __('Visitors see nothing in the place of the block ":type", nor the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
+            default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see nothing in its place, nor the blocks inside it.', $type),
+        };
+
+        return $block->isSent() ? $why.' '.($block->children !== [] ? __('It has no "fallback". Send it again with one in block.json: a tree of other blocks, with {"$bind": "children"} among the children of the one that should hold the blocks inside it, so that visitors and search engines find those in its place.') : __('It has no "fallback", which is right for a decoration. When it says something, send it again with one in block.json, a tree of other blocks that says the same, so that visitors and search engines find that in its place.')) : $why;
+    }
+
+    /**
+     * The same for every header and footer of the site.
+     *
+     * @return list<Violation> with the name of the list as the file, as Site::lists() has it
+     */
+    public static function heldInSite(Site $site, BlockRegistry $registry): array
+    {
+        $lists = $site->lists();
+
+        return array_merge([], ...array_map(fn (array $blocks, string $list): array => self::held($blocks, $registry, $list), $lists, array_keys($lists)));
     }
 
     /**
@@ -114,23 +245,39 @@ final class PageWarnings
     /**
      * @param  bool  $isInside  the block is a part of an expanded composite, which has the path
      * @param  bool  $isColumn  the block is a column of what holds it
-     * @param  bool  $inDialog  the block is in a window that is closed until a visitor opens it
+     * @param  stdClass|null  $window  the closest window around the block, which is closed until a visitor opens it
+     * @param  list<array{stdClass, string, bool}>  $inner  in a fallback, the blocks of the page that go in its place for them, each with its path and $isInside
      */
-    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, bool $inDialog = false): void
+    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, ?stdClass $window = null, array $inner = []): void
     {
-        // One that is not there, or is of a module that is off, shows nothing.
-        if (! isset($this->registry->blocks[$node->type])) {
+        $block = $this->registry->blocks[$node->type] ?? null;
+
+        // One that is not there, or is of a module that is off, shows nothing. Nor does one that no administrator approved: see held().
+        if ($block === null || ($block->isHeld() && $block->fallback === null)) {
             return;
         }
 
-        if ($this->registry->blocks[$node->type]->tree !== null) {
-            $this->visit($this->registry->expand($node), $path, true, inDialog: $inDialog);
+        if ($block->tree !== null || $block->isHeld()) {
+            // The blocks of the page inside a fallback keep their own path.
+            $inner = [];
+
+            foreach ($node->children as $index => $child) {
+                $inner[] = [$child, $isInside ? $path : "$path/children/$index", $isInside];
+            }
+
+            $this->visit($this->registry->expand((object) [...(array) $node, 'children' => $inner === [] ? [] : [(object) ['$bind' => 'children']]]), $path, true, window: $window, inner: $inner);
 
             return;
         }
 
         $this->types[$node->type] = true;
         $at = fn (string $place): string => $isInside ? $path : $path.$place;
+        $children = [];
+
+        foreach ($node->children as $index => $child) {
+            array_push($children, ...BlockRegistry::isPlace($child) ? $inner : [[$child, $at("/children/$index"), $isInside]]);
+        }
+
         $props = $node->props;
 
         [$level, $place] = match ($node->type) {
@@ -149,23 +296,55 @@ final class PageWarnings
             $this->headings[] = [(int) $level, $at($place)];
         }
 
-        if ($node->type === 'core/box' && isset($props->anchor)) {
-            if (isset($this->anchors[$props->anchor])) {
-                $this->warn($at('/props/anchor'), 'anchor', __('Another box of the page has this anchor, and a link goes to the first one.'), $props->anchor);
+        if (isset($node->id)) {
+            $this->able[$node->id] = $block->actions;
+        }
+
+        if ($node->type === 'core/dialog' && ! isset($props->label)) {
+            $this->windows[] = [$node->id ?? null, $path];
+        }
+
+        if ($node->type !== 'core/dialog' && isset($node->id)) {
+            $this->around[$node->id] = $window;
+        }
+
+        if ($node->type === 'core/nav' && ($props->fold ?? 'never') === 'never' && isset($node->id)) {
+            $this->unfolded[$node->id] = true;
+        }
+
+        foreach ((array) $this->registry->blocks[$node->type]->props->properties as $name => $prop) {
+            if (($prop->role ?? null) === 'action' && isset($props->{$name})) {
+                $from = $window;
+
+                foreach (Actions::steps($props->{$name}) as $place => $step) {
+                    $this->actions[] = [$step, $at("/props/$name$place"), $from];
+                    // What comes after the window has closed is on the page.
+                    $from = $step->do === 'close' ? null : $from;
+                }
+            }
+        }
+
+        foreach ($node->type === 'core/box' ? ['anchor' => $props->anchor ?? null] : self::places($block->drawing->nodes ?? [], $props) as $name => $anchor) {
+            if ($anchor === null) {
+                continue;
             }
 
-            $this->anchors[$props->anchor] ??= ! $inDialog;
+            if (isset($this->anchors[$anchor])) {
+                $this->warn($at("/props/$name"), 'anchor', __('Another block of the page has this anchor, and a link goes to the first one.'), $anchor);
+            }
+
+            $this->anchors[$anchor] ??= $window === null;
         }
 
         if ($node->type === 'core/styled-text' && ($props->direction ?? null) === 'vertical' && mb_strlen($props->text) > self::VERTICAL) {
             $this->warn($at('/props/direction'), 'direction', __('This text is long for one that runs from top to bottom: it goes on in more lines beside the first, and can make the page wider than the screen. Keep it within :count characters, or let it run from left to right.', ['count' => self::VERTICAL]), $props->direction);
         }
 
-        if ($node->type === 'core/tabs' && count($node->children) !== count($props->labels)) {
+        if ($node->type === 'core/tabs' && count($children) !== count($props->labels)) {
             $this->warn(
                 $at('/props/labels'),
                 'tabs',
-                __('The tabs have :labels labels and :children child blocks. Give each label one child, in the same order: a label without one opens nothing, and the last label shows the children left over.', ['labels' => count($props->labels), 'children' => count($node->children)]),
+                __('The tabs have :labels labels and :children child blocks. Give each label one child, in the same order: a label without one opens nothing, and the last label shows the children left over.', ['labels' => count($props->labels), 'children' => count($children)]),
                 $props->labels,
             );
         }
@@ -183,15 +362,40 @@ final class PageWarnings
             }, []);
         }
 
+        $before = count($this->images);
         $this->readTexts($props, $this->registry->blocks[$node->type]->props, $at('/props'), $isInside);
 
-        foreach ($node->children as $index => $child) {
+        if ($block->drawing !== null) {
+            array_push($this->outside, ...array_filter(array_slice($this->images, $before), fn (array $image): bool => ! str_starts_with($image[0], '/')));
+        }
+
+        foreach ($children as [$child, $place, $isPart]) {
             if ($node->type === 'core/grid') {
-                $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $at("/children/$index"), $isInside);
+                $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $place, $isPart);
             }
 
-            $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true), $inDialog || $node->type === 'core/dialog');
+            $this->visit($child, $place, $isPart, in_array($node->type, ['core/grid', 'core/columns'], true), $node->type === 'core/dialog' ? $node : $window, $inner);
         }
+    }
+
+    /**
+     * The names that a markup block gives to its parts, for the links to them, by the prop that each comes from.
+     *
+     * @param  list<string|stdClass>  $nodes  of its drawing
+     * @return array<string, string|null>
+     */
+    private static function places(array $nodes, stdClass $props): array
+    {
+        $places = [];
+
+        foreach ($nodes as $node) {
+            if (isset($node->tag)) {
+                $id = $node->attributes->id ?? null;
+                $places += [...$id instanceof stdClass ? [$id->prop => $props->{$id->prop} ?? $id->default ?? null] : [], ...self::places($node->children, $props)];
+            }
+        }
+
+        return $places;
     }
 
     private function checkSpan(stdClass $child, int $columns, string $path, bool $isInside): void
@@ -232,7 +436,8 @@ final class PageWarnings
         foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $name => $item) {
             $place = $isInside ? $path : "$path/$name";
 
-            if ($name === 'href' && is_string($item)) {
+            // Of a markup block the name can be any.
+            if (is_string($item) && ($name === 'href' || ($value instanceof stdClass && ($schema->properties->{$name}->role ?? null) === 'link'))) {
                 $this->links[] = [$item, $place];
             } elseif ($name === 'alt' && is_string($item) && trim($item) === '') {
                 $this->emptyAlts[] = $place;
@@ -262,7 +467,7 @@ final class PageWarnings
                 return;
             }
 
-            $other = new self($this->registry);
+            $other = new self($this->registry->revealed());
             array_map(fn (stdClass $block) => $other->visit($block, ''), $blocks);
 
             if ($other->anchors[$anchor] ?? false) {
@@ -270,7 +475,7 @@ final class PageWarnings
             }
         }
 
-        $this->warn($path, 'anchor', __('No block of the page ":page" has the anchor ":anchor", so the link opens the page at its top. Put what it leads to in a core/box with "anchor": ":anchor", and not inside a core/dialog, which no link opens.', ['page' => $target, 'anchor' => $anchor]), $link);
+        $this->warn($path, 'anchor', __('No block of the page ":page" has the anchor ":anchor", so the link opens the page at its top. Put what it leads to in a core/box with "anchor": ":anchor", or give that name to a part of a markup block, and not inside a core/dialog, which no link opens.', ['page' => $target, 'anchor' => $anchor]), $link);
     }
 
     private function warn(string $path, string $rule, string $message, mixed $found): void

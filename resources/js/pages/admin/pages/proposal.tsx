@@ -14,6 +14,7 @@ import { RelativeTime } from '@/components/relative-time';
 import { SectionCard } from '@/components/section-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { index as blocksPage } from '@/routes/admin/blocks';
 import { edit, index } from '@/routes/admin/pages';
 import { preview } from '@/routes/admin/pages/proposal';
 import { t, tx } from '@/lib/t';
@@ -41,6 +42,8 @@ export type ProposalProps = {
         }[];
         moved: boolean;
     };
+    /** The blocks of the new version that visitors do not see, because no administrator approved them, and why. */
+    held: { type: string; message: string }[];
     catalogue: BlockType[];
     /** Of the two versions, to say where each block is. */
     blocks: { now: BlockInstance[]; proposed: BlockInstance[] };
@@ -50,6 +53,7 @@ export default function Proposal({
     page,
     proposal,
     changes,
+    held,
     catalogue: installed,
     blocks: versions,
 }: ProposalProps) {
@@ -130,6 +134,31 @@ export default function Proposal({
                                     },
                                 )}
                             </p>
+                        </AlertDescription>
+                    </Alert>
+                )}
+
+                {held.length > 0 && (
+                    <Alert variant="warning">
+                        <TriangleAlert aria-hidden="true" />
+                        <AlertTitle>
+                            {t('Visitors will not see all of it')}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {held.map(({ type, message }) => (
+                                <p key={type}>
+                                    {message}{' '}
+                                    <Link
+                                        href={`${blocksPage.url()}/${type}`}
+                                        className="underline underline-offset-4"
+                                    >
+                                        {t('Open the block')}
+                                        <span className="sr-only">
+                                            : {type}
+                                        </span>
+                                    </Link>
+                                </p>
+                            ))}
                         </AlertDescription>
                     </Alert>
                 )}

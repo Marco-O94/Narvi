@@ -8,7 +8,7 @@ metadata:
 
 # Build a Narvi page
 
-A page is a list of blocks, written as JSON. You never write HTML, CSS or code. Use the tools of the `narvi` MCP
+A page is a list of blocks, written as JSON. HTML and CSS go only in a [markup block](#draw-something-of-its-own), and code only in a [block with code](#add-behaviour), each where the site allows it. Use the tools of the `narvi` MCP
 server. If you do not have them, connect it in one of two ways, as [docs/mcp.md](../../../docs/mcp.md) says:
 
 - **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
@@ -19,6 +19,8 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 
 **Do not write to the
 database another way: that skips the checks.**
+
+**To rebuild a page that exists already**, such as an HTML file or a design, follow the `narvi-import-page` skill: there the aim is the same look, and the order below does not hold. This skill is for a page written from nothing.
 
 ## What you never make up
 
@@ -50,30 +52,35 @@ Use `propose: true` also when the setting is off and the user wants to see a cha
 
 ## Decide how to build it
 
-You can make nearly any design with JSON. Follow this order, and stop at the first step that is enough:
+For a page written from nothing, follow this order and stop at the first step that is enough. For one that has to look like a given page, use the `narvi-import-page` skill instead:
 
 1. **Theme.** The colours, the fonts, the corners and the spacing of the whole site. [Set the look](#set-the-look) before you design a page.
 2. **Ready-made blocks.** `core/hero`, `core/feature-grid`, `core/card` and the others of `list_blocks`.
 3. **Layout blocks.** `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`, for what no ready-made block shows.
 4. **Your own composites**, sent [in the same call as the page](#design-something-new). There is nothing to install first.
-5. **Code, only for behaviour** that no block has, such as a cart. You cannot add it here: tell the user that a developer must write a primitive block in the
-   repository, with the `narvi-create-block` skill and a review. Never fake it with something that only looks like it.
+5. **A markup block**, for a drawing or a layout that no block and no composite can show, such as an illustration, a diagram or parts that overlap in their own way. A part of it can be a link, a button that acts on another block, or a `<details>`: never for other behaviour, and only where the site allows it: see [Draw something of its own](#draw-something-of-its-own).
+6. **A block with code, only for behaviour** or a drawing over time that nothing above has, and only where the site allows it: see [Add behaviour](#add-behaviour). Never fake it with something that only looks like it.
 
 ## Set the look
 
-Colours, fonts, corners, spacing and texture belong to the theme of the site, and every block follows it. No block takes a colour or a font. On a new
+Colours, fonts, corners, spacing and texture belong to the theme of the site, and every block follows it. No block of Narvi takes a colour or a font, and in a markup block use the variables of the theme. On a new
 site, or when the user asks for another look, set the theme **before** you design the pages.
 
 1. Call `get_theme`. `theme` is the current one, and `options` lists the values of each choice with what each one means.
 2. Choose from what you know of the brand: its colour as `primary`, a dark or a very light colour as `band`, then `neutral`, the two fonts, `radius`, `density` and `texture`.
    A colour is an object with both `light` and `dark`, six digits each. For the dark theme choose a lighter shade of the main colour. If the user has a brand colour, ask for its code: do not guess it.
    `texture: "paper"` puts a fine grain behind every page: for a brand that is made by hand, printed or natural, and not for a technical one. A section with a background of its own covers it.
+   When the user gives you a design with its own paper and ink, set `background` and `text` to its exact colours, `null` in a mode that the design does not have. Cards, borders and muted texts follow. An image that repeats behind the whole design goes in the library and in `texture_image`, again
+   with `null` where it does not fit: a light paper is refused in the dark theme.
 3. Call `save_theme` with only what changes, the `revision` from `get_theme` and `dry_run: true`. For the rule `contrast`, use the shade that the message gives, or a
-   darker or lighter colour of your own. A `warnings` with the rule `visibility` says that buttons hardly show, or that they change colour in a band: choose other shades, or tell the user.
+   darker or lighter colour of your own. A `warnings` with the rule `visibility` says that buttons hardly show, or that they change colour in a band: choose other shades, or tell the user. One with the rule `fonts` says that the site does not serve the fonts of the theme: tell the user what it says, and do not judge the look of the text until it is gone.
 4. Call it again without `dry_run`. There is no draft: visitors see the change at once, on every page. When the site is already public, ask first.
 
 A page follows the visitor, light or dark. Save it with `appearance: "light"` or `"dark"` only when it has `layout: "blank"` and a design of its own that works in one of the two, such as a landing page around night photos.
 Leave every other page on `auto`: one that differs from the rest of the site confuses.
+
+**One page with another look.** Send `theme` to `save_page`, only with `layout: "blank"`: the choices that differ, such as `{"background": {"light": "#fcf1e2", "dark": null}, "font_heading": "newsreader"}`. The rest of the site keeps its theme, so use it for a page that stands alone and not to change the site.
+Add `appearance: "light"` when the design has no dark version.
 
 Do not promise a font or a colour that the theme cannot hold: say what is closest. What each field does is in [docs/site.md](../../../docs/site.md#theme).
 
@@ -129,6 +136,8 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - In a prop with `"format": "inline"` write `**bold**`, `*italic*` and `[text](/path)`, and nothing else: no HTML, no other Markdown. The address is a path of the site, or starts with `https://`, `mailto:` or `tel:`,
       without spaces or parentheses. A backslash gives the character itself: `\*`, `\[`. In the other props every character is shown as typed.
     - Put every block in a section. One left at the top of the page gets a `core/section` around it when it is saved, and `wrapped` in the answer names the new one: read the page again before you change it.
+    - On a page with `layout: "blank"` your own markup and code blocks need no section: left at the top level they go from edge to edge, with nothing added. Inside a page of any layout send `core/section` with `width: "bleed"` for the same. With the default the content is at most 72rem wide, with space on all sides, and a dark veil over a
+      `backgroundImage`: a design from edge to edge wants none of it.
     - Start from the ready-made sections: `core/hero` or `core/hero-with-image`, `core/feature-grid` and `core/call-to-action`. They
       are sections already, so put them at the top level of the page. Use single blocks for the rest.
     - For blocks side by side use a `core/columns` inside a `core/section`, with a `core/card` for each group.
@@ -140,16 +149,23 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - For a very large opening title of one to three short words use a `core/styled-text` with `level` 1 and the size `5xl`. Its `direction` `vertical` is for a few characters, such as two kanji: say what they mean in a text beside them.
     - For behaviour there are `core/tabs`, `core/dialog`, `core/gallery`, `core/carousel`, `core/map` and `core/countdown`, and `core/icon` for a sign beside a text. Use one because the content asks for it, not to decorate: what
       everybody must read does not go in a closed tab, in a window or in the second slide.
-        - `core/dialog` is a button that opens a window with its child blocks. Use it for details that only some visitors want, such as a size guide, the full terms or a form. **Never hide in it what everybody must read**, such as a price, a condition or the main content. Its `title` is a title of level 2, so those inside have level 3. A link cannot open it.
+        - `core/dialog` is a button that opens a window with its child blocks. Use it for details that only some visitors want, such as a size guide, the full terms or a form. **Never hide in it what everybody must read**, such as a price, a condition or the main content. Its `title` is a title of level 2, so those inside have level 3. A link cannot open it, and an `action` can.
+        - **To let one block act on another** give the other an `id`, and send `action` to a `core/button`, a `core/image` or a `core/styled-text`, in place of `href`: `{"do": "open", "target": "size-guide"}`. `actions` of `list_blocks` says what a block can do: `open`, `close` and `toggle` a `core/dialog`, `show` with an
+          `index` from 1, `next` and `previous` for `core/tabs` and `core/carousel`, and `toggle` for a `core/nav` that folds, whose menu is there only on a narrow page: on a wide one that button does nothing. One press can do more, in order: `{"do": "close", "target": "tokyo", "next": [{"do": "open", "target": "route"}]}` on a button in a window replaces it with another one. Never open a window over a window. Nothing else exists: for a part of the page use a link to an `anchor`. For a photo that opens its own window leave out the `label` of the `core/dialog`, and write in the `alt` of the photo what opens.
+          Say that something opens: a photo alone does not, so add a short text such as "See the details". Keep the button of tabs or slides close to them, and in the same `core/dialog` when they are in one.
+        - **For a design of its own these take its look**: `core/dialog` with `look: "bare"` is an empty window for one markup block that draws all of it (`backdrop: "brand"` colours what is behind), `core/motion-toggle` with `look: "icon"` and `core/nav` with `menuLook: "icon"` are round buttons, and `core/carousel` with `arrows: "none"`, `loop: true` and
+          `phone: "whole"` is a row moved by the buttons of a markup block with `next` and `previous`. Leave them as they are on an ordinary page.
         - `core/tabs` takes one child block for each of its `labels`, in the same order. Only the position ties the two: when you add, move or remove a label, do the same with its child. For more under one label use a `core/stack`.
         - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.
         - On a site that is not in English also write the props that name a button or a unit, such as `nextLabel`, `buttonLabel` and `daysLabel`: their defaults are in English.
+    - **Movement only where it helps to read.** `reveal` of a `core/section` or a `core/box` lets it appear when the visitor scrolls to it: `fade`, or `rise`. Use it for a few parts far down the page, such as the tiles of one group or the photos of a story. Leave it out for the opening, for a text, a price or a form that everybody must read
+      at once, and for most pages: a page where all appears is slow to read. Give it to the section or to the boxes in it, never to both. When several parts move, add one `core/motion-toggle`, with its two labels in the language of the page. When the footer of the site has one, the page needs none. It does not stop an animated GIF or WebP: use none that goes on for more than five seconds.
     - Space comes from the `gap` and the `padding` of what holds the blocks. `core/spacer` is for the one place where that is not enough.
     - Write real content. If you miss a fact, ask: [never make it up](#what-you-never-make-up).
 
 4. **Call `validate_page`**, with your `composites` if you have any, and fix every violation, until `ok` is `true`.
-   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label, a section or a column with nothing in it.
+   Correct the `warnings` too: a second title of level 1, a link to an anchor that is not there, a box wider than its grid, tabs without a block for each label, a window that nothing opens, a section or a column with nothing in it.
 5. **Call `save_page`** with `path`, `title`, `description`, `blocks` and your `composites`. Write a `description` for every page: one or two
    sentences on what the visitor finds. Add a `seo_title` only when the `title` and the name of the site do not say it. Add a `share_image` from `list_media` when one shows this page better than that of the site. The page is saved as a draft. Keep the `id`
    and the `revision` in the result. **Saved does not mean ready**: a draft is saved also when it is unfinished. If `publishable` is `false`, `violations` says what is left to fix.
@@ -331,12 +347,37 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
 5. **Look at the page**, if you can open addresses, or ask the user to look: the checks do not see whether the design is good. In light and in dark, and as narrow as a phone.
 
 - A composite that stands in a `core/grid`, such as a price plan, starts with a `core/box`, not with a `core/section`.
+- A block of a tree has an `id` only when an `action` written in the same tree acts on it, such as a card whose photo opens its own window. The page can use the composite many times. To act on a block of the page, bind the `action` to a prop with the schema that `core/button` has for it.
 - A tree is fixed: it cannot repeat a part for each item of a list, or leave one out. Write as many parts as the page needs, or two composites.
 - Let the theme decide the look. In a group highlight one thing only, and keep one level 1 heading in the page.
 - For the header or the footer, call `install_block` first and `save_site` after.
 - To change a composite that is installed, send it with `replace: true`. Every page that uses it changes at once: call `get_block` first, and ask when it is used on other pages.
 
 `tests/fixtures/composites/site/` in the repository of Narvi has a pricing table, an opening beside an image and a row of logos to start from.
+
+## Draw something of its own
+
+A markup block is HTML, SVG and CSS from closed lists, without script. On a page written from nothing use it last: a person has to approve each one, and visitors see **nothing in its place** until then.
+
+1. **Look at `agents_send_markup` in `get_site`.** While it is `false` a markup block is refused with the rule `not_allowed`. Do not look for a way around it: build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send markup blocks**.
+2. **Write the block** as the `narvi-create-block` skill says, steps 4 to 6: `kind` `markup`, with `markup` and `style`. Every text that people read, every link and every image is a prop, written `{{name}}`. Colours and fonts come from the variables of the theme, but for a design that brings its own.
+3. **Send it** in `composites` of `save_page`, like a composite, or with `install_block` for the header or the footer. It needs the scope `admin`. Try `dry_run: true` first.
+4. **Tell the user what waits.** `install_block` gives a `review_url`; after `save_page` it is the page of the block under Blocks in the admin panel. An administrator looks at it there and approves or refuses it. No tool can. The warning `approval` stays until then, and nothing else is wrong with the page.
+5. **Make the page work without it.** Say in words what the drawing shows, and keep the page a draft when it makes no sense without. `review` in `list_blocks` says when it is `approved`.
+
+Never replace a markup block that visitors see: it disappears from every page until the new content is approved. Send the new one under another type, and put it in the pages after the approval. When one is `refused`, ask the user what to change: the same content sent again stays refused.
+
+## Add behaviour
+
+Tabs, windows, galleries, carousels, countdowns and actions between blocks, such as a photo that opens a window, are there already: use them. For other behaviour, or a drawing that moves, send a block with code. It runs for visitors only once an administrator approved it.
+
+1. **Look at `agents_send_code` in `get_site`.** While it is `false`, `submit_block` is refused with the rule `not_allowed`. Build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send blocks with code**.
+2. **Write the block** as the `narvi-create-block` skill says, with a **`fallback`**: a tree of other blocks that says the same without the behaviour, about as tall as the block, with `{"$bind": "children"}` where the blocks inside it go.
+3. **Send it** with `submit_block`, first with `dry_run: true`. It needs the scope `admin`.
+4. **Build the page so that it works with the fallback**, and save it. It can be published before the approval: visitors then get the fallback, and the warning `approval` stays. A button whose action needs the block does nothing until then, and the warning `action` names it: give it an `href`, or leave it out until the approval.
+5. **Give the user the `review_url`**, and say what visitors see until then. `review` in `get_block` says when it is `approved`, and `checks` and `violations` what to correct when it did not pass.
+
+Never replace a block with code that visitors see: they lose it until the new content is approved. Send the new one under another type. The same content sent again keeps its answer, also when it is `refused`: ask the user what to change. What needs a server, such as payments or bookings, is a module and no block: see `list_modules`.
 
 ## The header and the footer
 
@@ -540,30 +581,33 @@ A refused call changes nothing and returns `"ok": false` with a list:
   block.
 - `found` is the value there, only its start when it is long, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
 
-| Rule                  | What to do                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `published`           | The page is public, so it is saved only without the other violations. Fix them, or call `publish_page` with `published: false` first                                |
-| `format`              | In a text, a link whose address is not accepted. Write one that is, or a backslash before the `[` when no link is meant                                             |
-| `reference`           | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                     |
-| `version`             | Use the version from `list_blocks`                                                                                                                                  |
-| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                    |
-| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                                |
-| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                                    |
-| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                                 |
-| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                            |
-| `exists`              | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions            |
-| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                               |
-| `contrast`            | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                    |
-| `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page |
-| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                            |
-| `language`            | The site does not have that language, or another page of the group is in it already. The message says which                                                         |
-| `texts`               | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                |
-| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                  |
-| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                             |
-| `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                               |
-| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                              |
-| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                  |
-| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`             |
+| Rule                                | What to do                                                                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `published`                         | The page is public, so it is saved only without the other violations. Fix them, or call `publish_page` with `published: false` first                                                      |
+| `format`                            | In a text, a link whose address is not accepted. Write one that is, or a backslash before the `[` when no link is meant                                                                   |
+| `reference`                         | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                                           |
+| `version`                           | Use the version from `list_blocks`                                                                                                                                                        |
+| `children`                          | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                                          |
+| `unique`                            | Two blocks have the same `id`. Change the second one                                                                                                                                      |
+| `size`                              | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                                                          |
+| `maxItems`, on a list               | Over 200 blocks in one list. Group them in sections                                                                                                                                       |
+| `storage`                           | Remove NUL characters and numbers too large to represent                                                                                                                                  |
+| `exists`                            | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions                                  |
+| `conflict`                          | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                                                     |
+| `action`                            | What a press does is wrong: follow the message. The `target` is the `id` of a block that you wrote yourself, in the same list, and `actions` of `list_blocks` says what that block can do |
+| `contrast`                          | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                                          |
+| `installed`                         | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page                       |
+| `argument`                          | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                                                  |
+| `language`                          | The site does not have that language, or another page of the group is in it already. The message says which                                                                               |
+| `texts`                             | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                                      |
+| `path`                              | The application now uses the path of the page. Ask the user for another, then save                                                                                                        |
+| `forbidden`                         | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                                                   |
+| `not_allowed`                       | The site takes no markup block, or no block with code, from an agent. [Build it without, and tell the user](#draw-something-of-its-own)                                                   |
+| any other, on `/markup` or `/style` | A mistake in a markup block that you sent: correct what the message names. The `narvi-verify-block` skill lists the rules                                                                 |
+| `person`                            | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                                                     |
+| `internal`                          | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                                                    |
+| any other, on `props`               | Compare the value with the schema from `get_block`                                                                                                                                        |
+| any other, on a block               | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`                                   |
 
-Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code, such as a cart,
-say so. Do not force it into a block made for something else.
+Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code,
+see [Add behaviour](#add-behaviour). Do not force it into a block made for something else.

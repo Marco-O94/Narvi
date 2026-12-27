@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import {
+    cloneElement,
     Component,
     createContext,
     Fragment,
@@ -7,14 +8,23 @@ import {
     useCallback,
     useContext,
 } from 'react';
-import type { ComponentType, FragmentInstance, ReactNode } from 'react';
+import type {
+    ComponentType,
+    FragmentInstance,
+    ReactElement,
+    ReactNode,
+} from 'react';
+import { BlockId } from '@/blocks/actions';
 import { components } from '@/blocks/components';
+import { hasPlace } from '@/blocks/inside';
+import { MarkupBlock } from '@/blocks/markup';
+import { SentBlock } from '@/blocks/sent';
 import type { Props } from '@/components/blocks/schema';
 import { typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { placeOf } from '@/components/builder/document';
 import type { Elements } from '@/components/builder/elements';
-import { drawable, expand } from '@/components/builder/expand';
+import { drawable, instead } from '@/components/builder/expand';
 import type { Part } from '@/components/builder/expand';
 import { LiveData } from '@/components/builder/live-data';
 import type { Writing } from '@/components/builder/writing';
@@ -45,6 +55,30 @@ export const TypeContext = createContext('');
 
 type AnyBlock = ComponentType<Props & { children?: ReactNode }>;
 
+/** Undefined when the build has no component for it. A markup block needs none: all that it draws is in the catalogue. */
+const componentOf = (type: BlockType | undefined): AnyBlock | undefined => {
+    if (type?.drawing) {
+        const { drawing } = type;
+
+        if (!markups.has(drawing)) {
+            markups.set(drawing, ({ children, ...props }) => (
+                <MarkupBlock drawing={drawing} props={props}>
+                    {children}
+                </MarkupBlock>
+            ));
+        }
+
+        return markups.get(drawing);
+    }
+
+    return type && Object.hasOwn(components, type.type)
+        ? (components[type.type] as unknown as AnyBlock)
+        : undefined;
+};
+
+/** The same component at each letter, or React would draw the block from the start. */
+const markups = new WeakMap<object, AnyBlock>();
+
 /** One block of the page, with no element around it: a grid gives its direct children their place. */
 export const CanvasBlock = memo(function CanvasBlock({
     block,
@@ -53,6 +87,8 @@ export const CanvasBlock = memo(function CanvasBlock({
     block: BlockInstance;
     /** From placeOf(). */
     place?: string;
+    /** Read by the markup block around it. */
+    slot?: string;
 }) {
     const { catalogue, elements } = useContext(CanvasContext)!;
     const { id, type } = block;
@@ -77,7 +113,9 @@ export const CanvasBlock = memo(function CanvasBlock({
                 block={block}
                 title={typeOf(catalogue, type)?.title ?? type}
             >
-                <Drawn block={block} place={place} />
+                <BlockId id={id}>
+                    <Drawn block={block} place={place} />
+                </BlockId>
             </BlockBoundary>
         </Fragment>
     );
@@ -93,38 +131,49 @@ function Drawn({
     const { catalogue } = useContext(CanvasContext)!;
     const type = typeOf(catalogue, block.type);
 
-    if (type?.tree) {
-        const part = expand(
-            {
+    const children = block.children.map((child, index) => (
+        <CanvasBlock
+            key={child.id}
+            block={child}
+            slot={child.slot}
+            place={placeOf(block.children, index, catalogue, {
                 type: block.type,
-                props: drawable(type.props, block.props) as Props,
-            },
-            catalogue,
-        );
-        // The same tree, with the props as they are stored.
-        const stored = expand(block, catalogue);
+                place,
+            })}
+        />
+    ));
+    const props = (type && drawable(type.props, block.props)) as Props;
+    const inside =
+        children.length > 0
+            ? children
+            : place
+              ? [<Empty key="empty" place={place} />]
+              : [];
+    const held = inside.length > 0 ? inside : undefined;
+    const standsIn = type && (
+        <Instead
+            type={type}
+            node={{ type: block.type, props }}
+            stored={block}
+            inside={inside}
+        >
+            {type.fallback !== undefined && children.length > 0 && (
+                <Below>{children}</Below>
+            )}
+        </Instead>
+    );
 
-        return part && stored ? (
-            <DrawnPart part={part} stored={stored} />
-        ) : (
-            <Missing>
-                {t(
-                    'A part of :title is not installed, or its module is off. Visitors do not see that part.',
-                    { title: type.title },
-                )}
-            </Missing>
-        );
+    if (type?.tree || (type?.fallback !== undefined && !type.file)) {
+        return standsIn;
     }
 
-    const Block = Object.hasOwn(components, block.type)
-        ? (components[block.type] as unknown as AnyBlock)
-        : undefined;
+    const Block = componentOf(type);
 
-    if (!type || !Block) {
+    if (!type || (!Block && !type.file)) {
         return (
             <Missing>
                 {t(
-                    ':type is not installed, or its module is off. Visitors do not see it.',
+                    ':type is not installed, its module is off, or an administrator has to approve it first. Visitors do not see it.',
                     { type: block.type },
                 )}
             </Missing>
@@ -134,32 +183,74 @@ function Drawn({
     return (
         <OriginsContext value={null}>
             <TypeContext value={block.type}>
-                <Answered
-                    type={type}
-                    stored={block.props}
-                    props={drawable(type.props, block.props) as Props}
-                >
-                    {(props) => (
-                        <Block {...props}>
-                            {block.children.length > 0
-                                ? block.children.map((child, index) => (
-                                      <CanvasBlock
-                                          key={child.id}
-                                          block={child}
-                                          place={placeOf(
-                                              block.children,
-                                              index,
-                                              catalogue,
-                                              { type: block.type, place },
-                                          )}
-                                      />
-                                  ))
-                                : place && <Empty place={place} />}
-                        </Block>
-                    )}
+                <Answered type={type} stored={block.props} props={props}>
+                    {(props) =>
+                        type.file ? (
+                            // As on the public page: the code gets the props of the block and the blocks in it, and nothing of the builder.
+                            <SentBlock
+                                file={type.file}
+                                props={props}
+                                fallback={standsIn}
+                            >
+                                {held}
+                            </SentBlock>
+                        ) : (
+                            Block && <Block {...props}>{held}</Block>
+                        )
+                    }
                 </Answered>
             </TypeContext>
         </OriginsContext>
+    );
+}
+
+/** What stands in the place of a block: the tree of a composite, or the fallback of one whose code does not run now. */
+function Instead({
+    type,
+    node,
+    stored,
+    inside = [],
+    children,
+}: {
+    type: BlockType;
+    /** With the props that can be drawn. */
+    node: Pick<Part, 'id' | 'type' | 'props'> & Partial<Part>;
+    /** With the props as they are stored. */
+    stored: Pick<Part, 'id' | 'type' | 'props'>;
+    /** What goes in the place that a fallback has for the blocks inside. */
+    inside?: ReactElement<{ slot?: string }>[];
+    /** The same blocks, to be selected and written, where it has no such place. */
+    children?: ReactNode;
+}) {
+    const { catalogue } = useContext(CanvasContext)!;
+
+    if (type.fallback === null) {
+        return (
+            <>
+                <StandIn {...type} />
+                {children}
+            </>
+        );
+    }
+
+    const part = instead(node, catalogue);
+    const storedPart = instead(stored, catalogue);
+
+    return part && storedPart ? (
+        <>
+            <DrawnPart part={part} stored={storedPart} inside={inside} />
+            {!hasPlace(part) && children}
+        </>
+    ) : (
+        <>
+            <Missing>
+                {t(
+                    'A part of :title is not installed, its module is off, or an administrator has to approve it first. Visitors do not see that part.',
+                    { title: type.title },
+                )}
+            </Missing>
+            {children}
+        </>
     );
 }
 
@@ -183,13 +274,28 @@ const Answered = ({
         children(props)
     );
 
-/** A primitive inside a composite. The author selects the composite, and never this. */
-function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
+/** A block inside a composite. The author selects the composite, and never this. */
+function DrawnPart({
+    part,
+    stored,
+    inside,
+}: {
+    part: Part;
+    stored: Part;
+    /** As in Instead. */
+    inside?: ReactElement<{ slot?: string }>[];
+    /** Read by the markup block around it. */
+    slot?: string;
+}) {
     const { catalogue } = useContext(CanvasContext)!;
     const type = typeOf(catalogue, part.type);
-    const Block = components[part.type] as unknown as AnyBlock | undefined;
+    const Block = componentOf(type);
 
-    if (!Block || !type) {
+    if (type?.fallback === null && !type.file) {
+        return <StandIn {...type} />;
+    }
+
+    if (!type || (!Block && !type.file)) {
         return (
             <Missing>
                 {t(':type is not installed.', { type: part.type })}
@@ -197,34 +303,62 @@ function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
         );
     }
 
+    const drawn = part.children.flatMap((child, index) =>
+        child.$bind
+            ? (inside ?? []).map((block) =>
+                  // Not the key of a part beside it.
+                  cloneElement(block, {
+                      key: `inside ${block.key}`,
+                      slot: child.slot,
+                  }),
+              )
+            : [
+                  <DrawnPart
+                      // The parts of a composite never reorder.
+                      // eslint-disable-next-line react/no-array-index-key
+                      key={index}
+                      part={child}
+                      slot={child.slot}
+                      stored={stored.children[index]}
+                      inside={inside}
+                  />,
+              ],
+    );
+    const children = drawn.length === 0 ? undefined : drawn;
+
     return (
-        <OriginsContext value={part.origins}>
-            <TypeContext value={part.type}>
-                <Answered
-                    type={type}
-                    stored={stored.props}
-                    props={drawable(type.props, part.props) as Props}
-                >
-                    {(props) =>
-                        part.children.length === 0 ? (
-                            <Block {...props} />
-                        ) : (
-                            <Block {...props}>
-                                {part.children.map((child, index) => (
-                                    <DrawnPart
-                                        // The parts of a composite never reorder.
-                                        // eslint-disable-next-line react/no-array-index-key
-                                        key={index}
-                                        part={child}
-                                        stored={stored.children[index]}
-                                    />
-                                ))}
-                            </Block>
-                        )
-                    }
-                </Answered>
-            </TypeContext>
-        </OriginsContext>
+        <BlockId id={part.id}>
+            <OriginsContext value={part.origins}>
+                <TypeContext value={part.type}>
+                    <Answered
+                        type={type}
+                        stored={stored.props}
+                        props={drawable(type.props, part.props) as Props}
+                    >
+                        {(props) =>
+                            type.file ? (
+                                <SentBlock
+                                    file={type.file}
+                                    props={props}
+                                    fallback={
+                                        <Instead
+                                            type={type}
+                                            node={part}
+                                            stored={stored}
+                                            inside={drawn}
+                                        />
+                                    }
+                                >
+                                    {children}
+                                </SentBlock>
+                            ) : (
+                                Block && <Block {...props}>{children}</Block>
+                            )
+                        }
+                    </Answered>
+                </TypeContext>
+            </OriginsContext>
+        </BlockId>
     );
 }
 
@@ -244,6 +378,25 @@ const Empty = ({ place }: { place: string }) => (
 const Missing = ({ children }: { children: ReactNode }) => (
     <p className="rounded-md border border-dashed border-danger bg-danger-soft p-4 text-sm text-danger">
         {children}
+    </p>
+);
+
+/** Beside each other where they fit, as in most blocks that turn or sort what they hold. */
+const Below = ({ children }: { children: ReactNode }) => (
+    <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
+        {children}
+    </div>
+);
+
+/** In the place of a block whose code came in at runtime and does not run now. */
+const StandIn = ({ title, held }: Pick<BlockType, 'title' | 'held'>) => (
+    <p className="rounded-md border border-dashed border-current/45 p-4 font-sans text-sm text-current">
+        {t(
+            held
+                ? ':title is a block with code that visitors do not get now: an administrator has to approve it, or to turn on “Run blocks with code”. It has no fallback, so they see nothing here.'
+                : ':title is a block with code that does not run here: its file did not load, or it fails with these values. It has no fallback, so visitors see nothing in its place.',
+            { title },
+        )}
     </p>
 );
 

@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { useTarget } from "@/blocks/actions"
 import { cn } from "@/lib/utils"
 
 /** One panel for each tab, with the child in the same place. The children left over are in the last panel, so none is lost. */
@@ -17,27 +18,53 @@ function Tabs({
   const id = React.useId()
   const buttons = React.useRef<(HTMLButtonElement | null)[]>([])
   const [chosen, setChosen] = React.useState(0)
+  const [said, setSaid] = React.useState("")
   const last = tabs.length - 1
   const selected = Math.min(chosen, last)
   const contents = React.Children.toArray(children)
 
+  const after = selected === last ? 0 : selected + 1
+  const before = selected === 0 ? last : selected - 1
+
+  const choose = (index: number) => {
+    setChosen(index)
+    setSaid("")
+    buttons.current[index]?.focus()
+  }
+
+  useTarget(
+    (what, index) => {
+      if (what === "show") {
+        choose(Math.min(index - 1, last))
+      } else {
+        const next = what === "next" ? after : before
+        setChosen(next)
+        // The focus stays on what was pressed, for the next press.
+        setSaid(`${next + 1} / ${tabs.length}`)
+      }
+    },
+    { controls: id }
+  )
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     const next = {
-      ArrowRight: selected === last ? 0 : selected + 1,
-      ArrowLeft: selected === 0 ? last : selected - 1,
+      ArrowRight: after,
+      ArrowLeft: before,
       Home: 0,
       End: last,
     }[event.key]
 
     if (next !== undefined) {
       event.preventDefault()
-      setChosen(next)
-      buttons.current[next]?.focus()
+      choose(next)
     }
   }
 
   return (
-    <div data-slot="tabs">
+    <div id={id} data-slot="tabs">
+      <span role="status" className="sr-only">
+        {said}
+      </span>
       {/* On a narrow page the row scrolls. */}
       <div className="overflow-x-auto">
         <div
@@ -58,7 +85,7 @@ function Tabs({
               aria-controls={`${id}-panel-${index}`}
               aria-selected={index === selected}
               tabIndex={index === selected ? 0 : -1}
-              onClick={() => setChosen(index)}
+              onClick={() => choose(index)}
               className="min-h-11 cursor-pointer border-b-2 border-transparent px-4 py-2 text-base font-medium whitespace-nowrap text-current/80 transition-colors hover:text-current focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current aria-selected:border-highlight aria-selected:text-current"
             >
               {tab}

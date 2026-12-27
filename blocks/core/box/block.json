@@ -160,6 +160,12 @@
                 "default": 1,
                 "description": "How many rows of the grid it takes on a large screen. Only directly inside a core/grid."
             },
+            "reveal": {
+                "type": "string",
+                "enum": ["none", "fade", "rise"],
+                "default": "none",
+                "description": "How the box appears when it first comes into view, once. \"fade\" makes it visible little by little, and \"rise\" also moves it up a little. It stays still when it is in view as the page opens, and for visitors who asked for less movement. Use it for the tiles of one group, not inside a core/section with \"reveal\", and not on a text that everybody must read at once."
+            },
             "anchor": {
                 "type": "string",
                 "role": "none",

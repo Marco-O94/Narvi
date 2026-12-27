@@ -6,6 +6,7 @@ use App\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Installation\Check;
 use App\Installation\Checks;
+use App\Models\BlockReview;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Proposal;
@@ -170,12 +171,14 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array{pendingAccounts: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
+     * @return array{pendingAccounts: int, waitingBlocks: int, failingBlocks: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null, fonts: Check|null}
      */
     private function administration(Modules $modules, Site $site, bool $homePage, bool $warnsAboutRendering): array
     {
         return [
             'pendingAccounts' => User::waiting()->count(),
+            'waitingBlocks' => app(BlockRegistry::class)->waiting(),
+            'failingBlocks' => BlockReview::failing(app(BlockRegistry::class)),
             'setup' => [
                 'homePage' => $homePage,
                 'header' => $site->header !== [],
@@ -190,6 +193,7 @@ class DashboardController extends Controller
             ], array_merge([], ...array_map(array_values(...), array_values($modules->setupSteps)))),
             // It asks the renderer, which can take seconds to say nothing: not for who closed the warning.
             'rendering' => $warnsAboutRendering ? Checks::renderingProblem() : null,
+            'fonts' => Checks::fontsProblem($site),
         ];
     }
 }

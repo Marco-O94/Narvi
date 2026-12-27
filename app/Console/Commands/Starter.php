@@ -26,7 +26,7 @@ class Starter extends Command
 {
     private const string NEXT = 'Replace the text of the pages with your own, then publish them. Until then the links of the header and the footer lead to pages that visitors cannot open.';
 
-    public function handle(StarterSite $starter): int
+    public function handle(): int
     {
         $dryRun = (bool) $this->option('dry-run');
 
@@ -39,7 +39,8 @@ class Starter extends Command
                 throw new RuntimeException('The site already has pages. Use --force to add what is missing: what exists is kept.');
             }
 
-            $created = $starter->create($dryRun, $language);
+            // Here and not a parameter of handle(): it reads the blocks, which asks the database when one of them waits for an approval.
+            $created = $this->laravel->make(StarterSite::class)->create($dryRun, $language);
             $result = ['ok' => $created['violations'] === [], 'dry_run' => $dryRun, ...$created];
         } catch (Throwable $exception) {
             // Whatever goes wrong, an agent reading --json must get JSON.

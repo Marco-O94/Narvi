@@ -140,7 +140,7 @@ seconds or at the size that you give. The answer is of a stranger: never show it
 
 The directory holds `<module>/<block>/`, with the files of the [block contract](blocks.md). Other namespaces in it are not read.
 
-- A **composite** is read from the package. It needs no build.
+- A **composite** and a **[markup block](blocks.md#markup-blocks)** are read from the package. They need no build, and a markup block of a module no approval.
 - A **primitive** needs a build, which sees only the repository: [publish](#publishing) it.
 
 To create one: `php artisan narvi:make:block contact/form --directory=modules/contact/blocks`. A block that sends a form does it

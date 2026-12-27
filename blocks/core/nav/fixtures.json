@@ -129,5 +129,23 @@
             "fold": "phone",
             "menuLabel": "The menu of the whole site 30."
         }
+    },
+    {
+        "name": "icon",
+        "props": {
+            "label": "Main",
+            "links": [
+                {
+                    "label": "Home",
+                    "href": "/"
+                },
+                {
+                    "label": "Prices",
+                    "href": "/prices"
+                }
+            ],
+            "fold": "phone",
+            "menuLook": "icon"
+        }
     }
 ]

@@ -28,6 +28,9 @@ final readonly class PublicPage
     /** The characters of props, about ten lines of text, after which an image is likely below what a visitor sees first. */
     private const int LEAD_WITHIN = 1000;
 
+    /** In pixels. A narrower image of a markup block is a mark or a decoration beside what is seen first. */
+    private const int LEAD_WIDTH = 480;
+
     public function __construct(
         private BlockRegistry $registry,
         private SiteFrame $frame,
@@ -48,8 +51,9 @@ final readonly class PublicPage
      * @param  string|null  $lead  the address of the image that the component shows first. For blocks it is found
      * @param  list<array<string, mixed>>  $structuredData  nodes of schema.org about this page, each with its "@type"
      * @param  bool  $measured  false for a page whose address or content belongs to one visitor, such as that of an order: no tool is loaded there
+     * @param  bool  $isExample  the blocks are the example of one block, and not those of a page
      */
-    public function show(Request $request, Page $page, ?string $component = null, array $props = [], ?string $lead = null, array $structuredData = [], bool $measured = true): Response
+    public function show(Request $request, Page $page, ?string $component = null, array $props = [], ?string $lead = null, array $structuredData = [], bool $measured = true, bool $isExample = false): Response
     {
         // The browser draws no layout of the panel and loads the blocks only for these.
         if ($component !== null && preg_match('~^modules/[^/]+/site/~', $component) !== 1) {
@@ -61,9 +65,11 @@ final readonly class PublicPage
         $title = $page->seo_title ?? ($page->path === '/' && $page->title === $site->name ? $site->name : "$page->title · $site->name");
         $description = in_array($page->description, [null, ''], true) ? $site->description : $page->description;
         $noindex = $page->noindex || $site->discourage_search;
+        // A preview has the session of who looks, so no code that came in at runtime runs there.
+        $runs = ! $request->is('admin/*');
         $blocks = [
-            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site, $page),
-            'blocks' => $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks), $site->language, $page),
+            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site, $page, $runs),
+            'blocks' => $this->liveData->expand($this->frame->validBlocks($isExample ? "example \"$page->title\"" : "page $page->path", $page->blocks, $isExample), $site->language, $page, $runs),
         ];
         // A list in pages has an address for each: the first one is not that of the others.
         $number = self::pageShown($blocks['blocks']);
@@ -71,7 +77,7 @@ final readonly class PublicPage
         // An image restored from the history may have been deleted since.
         $image = Media::findBySrc($page->share_image) ?? Media::findBySrc($site->share_image);
         $url = Site::url($page->path).($number > 1 ? "?page=$number" : '');
-        $lead = $component === null ? $this->firstImage(array_slice($blocks['blocks'], 0, 1)) : $lead;
+        $lead = $component === null ? $this->firstImage(array_slice($blocks['blocks'], 0, 1), $images) : $lead;
         // What is under /admin is a preview, and nobody visits it.
         $measurement = $request->is('admin/*') || ! $measured ? null : $this->measurement->forPage();
 
@@ -95,11 +101,12 @@ final readonly class PublicPage
         }
 
         $response = Inertia::render($component ?? 'site/page', [...$props, ...$own])->withViewData([
-            ...$this->look($site),
+            ...$this->look($site, $page->look($site)),
             ...$appearance,
-            // The same candidates as BlockImage writes, or the browser may download two files.
+            // The same candidates and sizes as BlockImage writes, or the browser may download two files.
             'lead' => $lead === null ? null : [
                 'src' => $lead,
+                'sizes' => $images[$lead]['sizes'] ?? '100vw',
                 'srcset' => implode(', ', array_map(fn (array $variant): string => "{$variant['src']} {$variant['width']}w", $images[$lead]['variants'] ?? [])),
             ],
             'title' => $title,
@@ -116,6 +123,7 @@ final readonly class PublicPage
                 'image' => $image,
             ],
             'head' => $this->head($page, $site),
+            'code' => self::code(array_merge(...array_values($blocks))),
             'structuredData' => $noindex ? null : $this->structuredData->json($page, $site, $url, $description, $image, $structuredData),
         ])->toResponse($request);
 
@@ -213,17 +221,20 @@ final readonly class PublicPage
     /**
      * What every public page has in its head.
      *
+     * @param  stdClass|null  $theme  for a page with one of its own
      * @return array{theme: string, fonts: Htmlable, icon: Media|null, verification: array<string, string|null>}
      */
-    public function look(Site $site): array
+    public function look(Site $site, ?stdClass $theme = null): array
     {
+        $theme ??= $site->theme;
+
         return [
-            'theme' => Theme::css($site->theme),
+            'theme' => Theme::css($theme),
             // An image restored from the history may have been deleted since.
             'icon' => Media::findBySrc($site->icon),
             'verification' => ['google-site-verification' => $site->google_verification, 'msvalidate.01' => $site->bing_verification],
             // A build older than the code does not have every font. The text then shows in one of the system.
-            'fonts' => rescue(fn (): Htmlable => Vite::fonts(Theme::fonts($site->theme)), function (Throwable $exception): Htmlable {
+            'fonts' => rescue(fn (): Htmlable => Vite::fonts(Theme::fonts($theme)), function (Throwable $exception): Htmlable {
                 Theme::hourly('fonts', fn () => report($exception));
 
                 return Vite::fonts();
@@ -272,6 +283,18 @@ final readonly class PublicPage
     }
 
     /**
+     * The files of the blocks whose code came in at runtime, for the head: the browser gets them with the scripts of the page, and what stands in
+     * their place is there for as short as it can.
+     *
+     * @param  list<stdClass>  $blocks  expanded
+     * @return list<string>
+     */
+    public static function code(array $blocks): array
+    {
+        return array_values(array_unique(array_merge([], ...array_map(fn (stdClass $block): array => [...isset($block->file) ? [$block->file] : [], ...self::code($block->children)], $blocks))));
+    }
+
+    /**
      * The "page" that a source answered, when a block shows a part of a long list.
      *
      * @param  list<stdClass>  $blocks
@@ -290,14 +313,17 @@ final readonly class PublicPage
      * before it: loading it at once would then only delay what is seen first.
      *
      * @param  list<stdClass>  $blocks  with composites expanded
+     * @param  array<string, array<string, mixed>>  $images  from Media::images(). That of a markup block gets its "sizes", for the browser too
      */
-    private function firstImage(array $blocks): ?string
+    private function firstImage(array $blocks, array &$images): ?string
     {
         $before = 0;
 
         foreach (self::shownFirst($blocks) as $block) {
             $definition = $this->registry->blocks[$block->type] ?? null;
-            $image = self::imageIn($block->props, $definition->props ?? null) ?? self::imageIn($block->data ?? null, $definition->data->schema ?? null);
+            $image = isset($block->drawing)
+                ? self::largestDrawn($block, $images)
+                : self::imageIn($block->props, $definition->props ?? null) ?? self::imageIn($block->data ?? null, $definition->data->schema ?? null);
             $before += mb_strlen((string) json_encode([$block->props, $block->data ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
             if ($image !== null || $before > self::LEAD_WITHIN) {
@@ -324,6 +350,53 @@ final readonly class PublicPage
                 default => $block->children,
             });
         }
+    }
+
+    /**
+     * Of a markup block the largest image that it shows once, because the order says little where parts overlap. One that repeats is a pattern, and one of the
+     * style is not loaded by BlockImage.
+     *
+     * @param  array<string, array<string, mixed>>  $images
+     */
+    private static function largestDrawn(stdClass $block, array &$images): ?string
+    {
+        $shown = [];
+        $look = function (array $nodes) use (&$look, &$shown): void {
+            foreach ($nodes as $node) {
+                if ($node instanceof stdClass && isset($node->tag)) {
+                    $shown[] = $node->tag === 'img' ? (object) [...(array) $node->attributes->src, 'frame' => $node->frame ?? []] : null;
+                    $look($node->children);
+                }
+            }
+        };
+        $look($block->drawing->nodes);
+        $shown = array_filter($shown);
+        $times = array_count_values(array_column($shown, 'prop'));
+        $sizes = [];
+        $frames = [];
+
+        foreach ($shown as $prop) {
+            $src = $block->props->{$prop->prop} ?? $prop->default ?? null;
+
+            if ($times[$prop->prop] === 1 && isset($images[$src]) && $images[$src]['width'] >= self::LEAD_WIDTH) {
+                $sizes[$src] = $images[$src]['width'] * $images[$src]['height'];
+                $frames[$src] = $prop->frame;
+            }
+        }
+
+        if ($sizes === []) {
+            return null;
+        }
+
+        $src = (string) array_search(max($sizes), $sizes, true);
+
+        if ($frames[$src] !== []) {
+            // One that fills a frame is drawn as wide as the height of the frame asks.
+            $ratio = round($images[$src]['width'] / $images[$src]['height'], 4);
+            $images[$src]['sizes'] = implode(', ', array_map(fn (array $frame): string => trim("$frame[0] ".($frame[1] === null ? '100vw' : "max(100vw, calc($ratio * ($frame[1])))")), $frames[$src]));
+        }
+
+        return $src;
     }
 
     private static function imageIn(mixed $value, ?stdClass $schema): ?string

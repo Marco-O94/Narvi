@@ -62,8 +62,15 @@
                 "pattern": "\\S",
                 "maxLength": 30,
                 "description": "The text of the menu button, not blank, in the language of the page. Only with \"fold\". Without it the button says \"Menu\"."
+            },
+            "menuLook": {
+                "type": "string",
+                "enum": ["box", "icon"],
+                "default": "box",
+                "description": "Only with \"fold\". \"box\" is a button with its text, and a menu as wide as it. \"icon\" is a round button with three lines, whose text is its name for screen readers, and a menu across what is around the navigation: the whole width in a header, in a section or in a markup block that goes from edge to edge."
             }
         }
     },
-    "children": []
+    "children": [],
+    "actions": ["toggle"]
 }

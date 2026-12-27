@@ -21,7 +21,7 @@ class CoreBlocksTest extends TestCase
         $this->assertSame(
             [
                 'badge', 'box', 'button', 'call-to-action', 'card', 'carousel', 'columns', 'countdown', 'dialog', 'divider', 'faq', 'feature-grid', 'gallery',
-                'grid', 'heading', 'hero', 'hero-with-image', 'icon', 'image', 'language-switch', 'list', 'map', 'nav', 'quote', 'section', 'spacer',
+                'grid', 'heading', 'hero', 'hero-with-image', 'icon', 'image', 'language-switch', 'list', 'map', 'motion-toggle', 'nav', 'quote', 'section', 'spacer',
                 'stack', 'styled-text', 'tabs', 'text', 'video',
             ],
             // The others are copies of the blocks of modules.

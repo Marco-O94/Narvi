@@ -10,6 +10,7 @@ use App\Models\Revision;
 use App\Models\Setting;
 use App\Models\User;
 use App\Site;
+use App\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
@@ -84,9 +85,12 @@ class DashboardTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('administration', [
                     'pendingAccounts' => 1,
+                    'waitingBlocks' => 0,
+                    'failingBlocks' => 0,
                     'setup' => ['homePage' => false, 'header' => false, 'registrationClosed' => false, 'storageLink' => false],
                     'moduleSetup' => [],
                     'rendering' => json_decode((string) json_encode(Checks::rendering()), true),
+                    'fonts' => json_decode((string) json_encode(Checks::fonts(Theme::defaults())), true),
                     'update' => null,
                 ]));
 

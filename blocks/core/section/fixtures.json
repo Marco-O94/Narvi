@@ -1,5 +1,26 @@
 [
     {
+        "name": "bleed",
+        "props": { "width": "bleed" },
+        "children": [
+            {
+                "id": "band",
+                "type": "core/box",
+                "version": 1,
+                "props": { "background": "primary" },
+                "children": [
+                    {
+                        "id": "words",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": { "text": "From edge to edge." },
+                        "children": []
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "name": "introduction",
         "props": {
             "width": "narrow",
@@ -235,6 +256,19 @@
                         "children": []
                     }
                 ]
+            }
+        ]
+    },
+    {
+        "name": "rising",
+        "props": { "background": "muted", "reveal": "rise" },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": { "text": "Made in our workshop", "level": 2 },
+                "children": []
             }
         ]
     }

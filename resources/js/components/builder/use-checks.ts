@@ -1,6 +1,7 @@
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import PageCheckController from '@/actions/App/Http/Controllers/Admin/PageCheckController';
+import type { SiteTokens } from '@/components/blocks/site-theme';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { PageDocument } from '@/components/builder/document';
 import { forPerson, unique } from '@/components/builder/findings';
@@ -15,6 +16,8 @@ type Checked = {
     warnings: Found[];
     /** Why a save would refuse what is written about the page itself, by the name of the field. */
     fields: Record<string, string>;
+    /** The colours of a page with a theme of its own. */
+    tokens?: SiteTokens;
 };
 
 /** What is written about a page, and not chosen from a list that holds only what is right. */
@@ -34,7 +37,7 @@ export function useChecks(
     /** The page as the server has it. A new one has no id. */
     { id, saved }: { id: number | undefined; saved: PageDocument },
 ) {
-    const { blocks, path } = doc;
+    const { blocks, path, layout } = doc;
     const { submit, transform, cancel } = useHttp<
         Record<string, never>,
         Omit<Checked, 'blocks' | 'fields'> & Partial<Checked>
@@ -49,6 +52,7 @@ export function useChecks(
     // A new page is not blamed for what nobody has filled in yet, until a save was refused.
     const [wasRefused, setWasRefused] = useState(false);
     const isPage = root === 'page';
+    const theme = JSON.stringify(doc.layout === 'blank' ? doc.theme : null);
     const fields = JSON.stringify(
         Object.fromEntries(
             written
@@ -66,16 +70,25 @@ export function useChecks(
         const timer = setTimeout(() => {
             transform(() =>
                 isPage
-                    ? { blocks, path, id, fields: JSON.parse(fields) }
+                    ? {
+                          blocks,
+                          path,
+                          id,
+                          fields: JSON.parse(fields),
+                          theme: JSON.parse(theme),
+                          layout,
+                      }
                     : { blocks, part: root },
             );
             submit(PageCheckController(), {
                 onSuccess: (found) => {
-                    setChecked({
+                    setChecked((known) => ({
                         blocks,
+                        // While a colour is wrong the page keeps the last look.
+                        tokens: theme === 'null' ? undefined : known.tokens,
                         ...found,
                         fields: found.fields ?? {},
-                    });
+                    }));
                     setFailed(false);
                 },
                 onHttpException: () => setFailed(true),
@@ -91,7 +104,7 @@ export function useChecks(
         };
         // The functions of useHttp change on every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [blocks, path, root, id, fields]);
+    }, [blocks, path, layout, root, id, fields, theme]);
 
     return {
         /** What was checked: the pointers are positions in it. */
@@ -109,9 +122,12 @@ export function useChecks(
             catalogue,
         ),
         fields: useFreshErrors(checked.fields, doc),
+        tokens: checked.tokens,
         /** Whether the checks follow this field of the page. */
         follows: (name: string) =>
-            isPage && (written as readonly string[]).includes(name),
+            isPage &&
+            ((written as readonly string[]).includes(name) ||
+                name.startsWith('theme')),
         failed,
         /** Show why the server refused to save or to publish these blocks: { "blocks/0/props/level": "…" }. */
         report: (blocks: BlockInstance[], errors: Record<string, string>) => {
@@ -127,8 +143,10 @@ export function useChecks(
 
             const refused = isPage
                 ? Object.fromEntries(
-                      Object.entries(errors).filter(([key]) =>
-                          (written as readonly string[]).includes(key),
+                      Object.entries(errors).filter(
+                          ([key]) =>
+                              (written as readonly string[]).includes(key) ||
+                              key.startsWith('theme'),
                       ),
                   )
                 : {};
@@ -140,6 +158,7 @@ export function useChecks(
 
                     return {
                         blocks,
+                        tokens: known.tokens,
                         violations: unique([
                             ...(isSame ? known.violations : []),
                             ...violations,

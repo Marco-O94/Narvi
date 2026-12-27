@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Reveal } from '@/blocks/movement';
 import { Backdrop } from '@/components/ui/backdrop';
 import { own } from '@/lib/own';
 
@@ -104,6 +105,7 @@ type Props = {
     columnSpan?: keyof typeof columns;
     rowSpan?: keyof typeof rows;
     anchor?: string;
+    reveal?: 'none' | 'fade' | 'rise';
     children?: ReactNode;
 };
 
@@ -123,19 +125,21 @@ export default function Box({
     columnSpan = 'one',
     rowSpan = 1,
     anchor,
+    reveal = 'none',
     children,
 }: Props) {
     return (
         // The gap is the only space between the children: their own margins go. A last button stays at the bottom of boxes
         // that a row makes equally high.
-        <div
+        <Reveal
+            effect={reveal}
             id={anchor}
-            className={`flex min-w-0 scroll-mt-12 flex-col *:my-0! ${minHeight === 'none' && contentPosition === 'start' ? '[&>a:last-child]:mt-auto!' : ''} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? photo : ''} ${own(borders, border)} ${own(corners, rounded)} ${rounded !== 'none' && padding === 'none' ? 'overflow-hidden' : ''} ${own(shadows, shadow)} ${own(paddings, padding)} ${own(gaps, gap)} ${own(widths, width)} ${own(positions, position)} ${own(columns, columnSpan)} ${own(rows, rowSpan)} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
+            className={`flex min-w-0 scroll-mt-12 flex-col *:my-0! ${minHeight === 'none' && contentPosition === 'start' ? '[&>:is(a,[data-action]):last-child]:mt-auto!' : ''} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? photo : ''} ${own(borders, border)} ${own(corners, rounded)} ${rounded !== 'none' && padding === 'none' ? 'overflow-hidden' : ''} ${own(shadows, shadow)} ${own(paddings, padding)} ${own(gaps, gap)} ${own(widths, width)} ${own(positions, position)} ${own(columns, columnSpan)} ${own(rows, rowSpan)} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
         >
             {backgroundImage && (
                 <Backdrop image={backgroundImage} overlay={overlay} />
             )}
             {children}
-        </div>
+        </Reveal>
     );
 }

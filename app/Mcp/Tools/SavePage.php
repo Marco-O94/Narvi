@@ -59,6 +59,8 @@ class SavePage extends NarviTool
                 ->description('"template" shows the header and the footer of the site around the blocks. "blank" shows neither: the page holds everything, such as a landing page with one goal. A new page has "template". In an update, leave it out to keep the current one.'),
             'appearance' => $schema->string()->enum(Page::APPEARANCES)
                 ->description('"auto" shows the page in light or dark colours, as the device of the visitor asks. "light" or "dark" always shows those colours: only for a page with the layout "blank" and a design of its own, because a page that differs from the rest of the site confuses. A new page has "auto". In an update, leave it out to keep the current one.'),
+            'theme' => $schema->object()->nullable()
+                ->description('Only with the layout "blank": the choices of save_theme that this page has in place of those of the site, such as {"background": {"light": "#fcf1e2", "dark": null}, "font_heading": "newsreader"}. They are checked together with the rest of the theme of the site, and refused in the same way. The rest of the site stays as it is. An update replaces all of them: leave it out to keep the current ones, or send null to have the theme of the site again.'),
             'language' => $schema->string()->max(35)
                 ->description('The language the page is written in: that of the site, or one of the "languages" of get_site. A new page has that of the site. In an update, leave it out to keep the current one.'),
             'translation_of' => $schema->string()->nullable()->max(255)
@@ -107,6 +109,7 @@ class SavePage extends NarviTool
             'noindex' => ['boolean:strict'],
             'layout' => ['sometimes', 'required', Rule::in(Page::LAYOUTS)],
             'appearance' => ['sometimes', 'required', Rule::in(Page::APPEARANCES)],
+            'theme' => ['nullable', 'array'],
             'language' => ['sometimes', 'required', 'string'],
             'translation_of' => ['nullable', 'string', self::NO_NUL],
             'keep_redirect' => ['boolean:strict'],
@@ -154,6 +157,16 @@ class SavePage extends NarviTool
         $owner = $page->exists ? "page $page->path" : 'page';
         $proposed = Proposal::owner($page->path ?? '');
         $page->fill($request->all(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance']));
+
+        if (array_key_exists('theme', $request->all())) {
+            // The package gives objects as arrays, and an empty one has no choice in it.
+            $page->theme = in_array($theme = $request->get('theme'), [null, []], true) ? null : json_decode((string) json_encode($theme));
+        }
+
+        if (($violations = $page->themeViolations()) !== []) {
+            return $this->refuse($violations);
+        }
+
         $redirect = $request->get('keep_redirect', false) ? $page->movedFrom() : null;
         // Before the save, after which nothing is a change.
         $ofPath = PageWarnings::ofPath($page);
@@ -165,15 +178,15 @@ class SavePage extends NarviTool
         $unfinished = [];
         $warnings = [];
         // The blocks are filled only here: a value that is not checked yet may not even fit the model.
-        $prepare = function (BlockRegistry $future) use ($blocks, $page, &$wrapped, &$unfinished, &$warnings): array {
+        $prepare = function (BlockRegistry $future) use ($blocks, $page, $install, $registry, &$wrapped, &$unfinished, &$warnings): array {
             $validator = new PageValidator($future);
-            [$stored, $wrapped, $refused] = $validator->inSections($blocks);
+            [$stored, $wrapped, $refused] = $validator->inSections($blocks, $page->layout === 'blank');
 
             if ($refused === []) {
                 $page->fill(['blocks' => $stored]);
                 // The blocks as they were sent, because the caller has to find the paths in them.
                 $unfinished = $validator->check($blocks);
-                $warnings = $unfinished === [] ? PageWarnings::for($blocks, $future, $page->path) : [];
+                $warnings = [...$unfinished === [] ? PageWarnings::for($blocks, $future, $page->path) : [], ...self::lost(array_keys($install), $future, $registry)];
             }
 
             return $refused;

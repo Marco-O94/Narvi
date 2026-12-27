@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Page;
+use App\PageWarnings;
 use App\RevisionConflict;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -14,10 +15,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_page_revision')]
-#[Description('Go back to an earlier version of a page. It brings back a state from list_page_revisions: the path, title, description, share image, noindex, layout, appearance, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. A state that was public is refused when it can no longer be published, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
+#[Description('Go back to an earlier version of a page. It brings back a state from list_page_revisions: the path, title, description, share image, noindex, layout, appearance, theme, blocks, and whether the page is public. It is a new change, so the state it replaces goes to the history and can be restored too. A state that was public is refused when it can no longer be published, such as when a block it uses was removed. Call it with dry_run first: "page" in the result is what the page would become, and when it is published visitors see it at once.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -42,7 +44,7 @@ class RestorePageRevision extends NarviTool
             || (is_int($id) && is_int($restore) && (Page::firstWhere('id', $id)?->at($restore)['published_at'] ?? null) !== null);
     }
 
-    public function run(Request $request, PageValidator $validator): ResponseFactory
+    public function run(Request $request, PageValidator $validator, BlockRegistry $registry): ResponseFactory
     {
         $violations = $this->check($request, [
             'id' => ['required', 'integer:strict'],
@@ -80,6 +82,6 @@ class RestorePageRevision extends NarviTool
             $page->save(['summary' => "restored revision $restore"]);
         }
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', ...$this->written($page)]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', ...$this->written($page), 'warnings' => PageWarnings::held($page->blocks, $registry)]);
     }
 }

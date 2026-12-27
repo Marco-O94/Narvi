@@ -1,0 +1,182 @@
+{
+    "contract": 1,
+    "type": "site/city-gallery",
+    "version": 1,
+    "kind": "markup",
+    "title": "City gallery",
+    "description": "A title with two round buttons beside it, that turn the row of cards below. Put one site/turning-row in it.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["anchor", "title", "back", "backLabel", "on", "onLabel"],
+        "properties": {
+            "anchor": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": 60,
+                "description": "The name of this part of the page, for the links that lead to it."
+            },
+            "title": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The title."
+            },
+            "back": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What the first button does: \"previous\" on the row.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "close",
+                            "toggle",
+                            "show",
+                            "next",
+                            "previous"
+                        ],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    },
+                    "next": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "description": "What the same press does next, in this order. A button in a window can close it and then open another: [{\"do\": \"open\", \"target\": \"route\"}] after \"do\": \"close\".",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["do", "target"],
+                            "properties": {
+                                "do": {
+                                    "type": "string",
+                                    "enum": [
+                                        "open",
+                                        "close",
+                                        "toggle",
+                                        "show",
+                                        "next",
+                                        "previous"
+                                    ],
+                                    "description": "As \"do\" above."
+                                },
+                                "target": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "description": "The \"id\" of the block, in the same page, header or footer."
+                                },
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200,
+                                    "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "backLabel": {
+                "type": "string",
+                "role": "none",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "Name of the first button, for screen readers."
+            },
+            "on": {
+                "type": "object",
+                "role": "action",
+                "additionalProperties": false,
+                "required": ["do", "target"],
+                "description": "What the second button does: \"next\" on the row.",
+                "properties": {
+                    "do": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "close",
+                            "toggle",
+                            "show",
+                            "next",
+                            "previous"
+                        ],
+                        "description": "\"open\", \"close\" or \"toggle\" a core/dialog, \"toggle\" a core/nav that folds, and \"show\", \"next\" or \"previous\" for core/tabs and core/carousel. The menu of a core/nav is there only on a narrow page: on a wide one the press does nothing."
+                    },
+                    "target": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                        "description": "The \"id\" of the block, in the same page, header or footer."
+                    },
+                    "index": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200,
+                        "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    },
+                    "next": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "description": "What the same press does next, in this order. A button in a window can close it and then open another: [{\"do\": \"open\", \"target\": \"route\"}] after \"do\": \"close\".",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["do", "target"],
+                            "properties": {
+                                "do": {
+                                    "type": "string",
+                                    "enum": [
+                                        "open",
+                                        "close",
+                                        "toggle",
+                                        "show",
+                                        "next",
+                                        "previous"
+                                    ],
+                                    "description": "As \"do\" above."
+                                },
+                                "target": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "description": "The \"id\" of the block, in the same page, header or footer."
+                                },
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200,
+                                    "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "onLabel": {
+                "type": "string",
+                "role": "none",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "Name of the second button, for screen readers."
+            }
+        }
+    },
+    "children": ["site/turning-row"],
+    "markup": "<section class=\"places\" id=\"{{anchor}}\" aria-labelledby=\"title\"><div class=\"top\"><h2 id=\"title\">{{title}}</h2><div class=\"controls\"><button class=\"round\" action=\"{{back}}\" aria-label=\"{{backLabel}}\"><svg class=\"icon back\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12h18m-8-8 8 8-8 8\" /></svg></button><button class=\"round\" action=\"{{on}}\" aria-label=\"{{onLabel}}\"><svg class=\"icon on\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12h18m-8-8 8 8-8 8\" /></svg></button></div></div><div class=\"row\"><slot></slot></div></section>",
+    "style": ".places { padding-top: 4.7vw; -webkit-font-smoothing: auto; color: #191412; font: 500 clamp(17px, 1.42vw, 25px)/1.52 var(--font-sans); }\nh1, h2, h3, p { margin: 0 }\nh1, h2 { font-family: var(--heading-font); font-weight: 400; letter-spacing: -.053em; text-wrap: balance }\nh2 { font-size: clamp(46px, 5.25vw, 124px); line-height: 1 }\np { max-width: 36ch; text-wrap: pretty }\n.icon { display: block; flex: none; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }\na:focus-visible, button:focus-visible { outline: 3px solid #166695; outline-offset: 5px }\n.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 6.5vw 2vw }\nh2 { padding-top: .14em }\n.controls { display: flex; align-items: center; gap: 12px }\n.round { display: grid; place-items: center; width: clamp(44px, 3.35vw, 62px); aspect-ratio: 1; border: 1.5px solid; border-radius: 50%; transition: background .22s, color .22s, border-color .22s }\n.row { min-height: 39.16vw }\n\n.back { rotate: 180deg }\n@media (hover: hover) {\n  .round:hover { border-color: #231915; background: #231915; color: #fff }\n}\n@media (max-width: 1000px) {\n  .top { margin: 0 5vw 3vw }\n}\n@media (max-width: 760px) {\n  .top { margin: 0 6vw 5vw }\n  .row { min-height: 53.12vw }\n\n  .controls { gap: 9px }\n  h2 { max-width: 12ch; font-size: clamp(32px, 7vw, 46px) }\n}\n@media (max-width: 540px) {\n  .row { min-height: 110vw }\n\n  .controls { gap: 6px }\n  h2 { font-size: clamp(29px, 7.8vw, 42px) }\n}\n"
+}

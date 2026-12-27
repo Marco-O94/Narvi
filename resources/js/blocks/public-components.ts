@@ -28,7 +28,11 @@ const others = Object.fromEntries(
 );
 
 const types = (nodes: BlockNode[]): string[] =>
-    nodes.flatMap(({ type, children }) => [type, ...types(children)]);
+    nodes.flatMap(({ type, children, fallback }) => [
+        type,
+        ...types(children),
+        ...types(fallback ? [fallback] : []),
+    ]);
 
 /** Read the components that a page needs before it is drawn, so that the server and the browser draw the same. */
 export async function loadBlocks(...lists: (BlockNode[] | undefined)[]) {

@@ -58,6 +58,7 @@ class NarviServerTest extends TestCase
             'list_blocks' => $readOnly,
             'get_block' => $readOnly,
             'install_block' => $write,
+            'submit_block' => $write,
             'remove_block' => $write,
             'list_media' => $readOnly,
             'describe_media' => $write,
@@ -126,6 +127,16 @@ class NarviServerTest extends TestCase
             ->assertOk()
             ->assertStructuredContentCount(count(app(BlockRegistry::class)->blocks), 'blocks')
             ->assertStructuredContentFragment(['type' => 'core/section', 'version' => 1, 'kind' => 'primitive', 'title' => 'Section', 'children' => ['*']]);
+    }
+
+    public function test_both_tools_say_what_a_press_can_make_a_block_do(): void
+    {
+        $listed = array_column($this->send('tools/call', '{"name": "list_blocks"}')['structuredContent']['blocks'], null, 'type');
+
+        $this->assertSame(['open', 'close', 'toggle'], $listed['core/dialog']['actions']);
+        $this->assertArrayNotHasKey('actions', $listed['core/text']);
+        NarviServer::tool(GetBlock::class, ['type' => 'core/dialog'])->assertStructuredContentPaths(['actions' => ['open', 'close', 'toggle']]);
+        NarviServer::tool(GetBlock::class, ['type' => 'core/text'])->assertStructuredContentMissingPath('actions');
     }
 
     public function test_get_block_returns_the_full_definition(): void
@@ -403,6 +414,37 @@ class NarviServerTest extends TestCase
         NarviServer::tool(SavePage::class, [...$arguments, 'id' => $page->id, 'revision' => 1])->assertOk()->assertStructuredContentPath('page.layout', 'blank');
         NarviServer::tool(SavePage::class, [...$arguments, 'id' => $page->id, 'revision' => 1, 'layout' => null])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/layout');
         NarviServer::tool(SavePage::class, [...$arguments, 'id' => $page->id, 'revision' => 1, 'layout' => 'wide'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/layout');
+    }
+
+    public function test_a_blank_page_takes_a_theme_of_its_own(): void
+    {
+        $arguments = ['path' => '/haru', 'title' => 'Haru', 'blocks' => [], 'layout' => 'blank'];
+        $paper = ['background' => ['light' => '#fcf1e2', 'dark' => null]];
+        $refuse = fn (array $sent, string $path, string $rule) => NarviServer::tool(SavePage::class, [...$arguments, ...$sent])->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => $path, 'violations.0.rule' => $rule]);
+
+        $refuse(['theme' => $paper, 'layout' => 'template'], '', 'layout');
+        $refuse(['theme' => ['colour' => 'red']], '', 'additionalProperties');
+        $refuse(['theme' => ['text' => ['light' => '#eeeeee', 'dark' => null]]], '/text/light', 'contrast');
+
+        NarviServer::tool(SavePage::class, [...$arguments, 'theme' => $paper])->assertOk();
+        $change = [...$arguments, 'id' => Page::sole()->id];
+        NarviServer::tool(SavePage::class, [...$change, 'revision' => 1])->assertOk();
+        NarviServer::tool(GetPage::class, ['path' => '/haru'])->assertStructuredContentPath('theme.background.light', '#fcf1e2');
+        NarviServer::tool(SavePage::class, [...$change, 'revision' => 1, 'theme' => null])->assertOk();
+        $this->assertNull(Page::sole()->theme);
+        $this->assertEquals('#fcf1e2', Page::sole()->at(1)['theme']->background->light ?? null);
+    }
+
+    public function test_an_empty_theme_is_none(): void
+    {
+        $page = Page::factory()->create(['path' => '/haru', 'layout' => 'blank', 'theme' => (object) ['radius' => 'lg']]);
+
+        NarviServer::tool(SavePage::class, ['id' => $page->id, 'revision' => 1, 'path' => '/haru', 'title' => 'Haru', 'blocks' => [], 'theme' => []])->assertOk();
+        $this->assertNull($page->refresh()->theme);
+
+        // One that an earlier version stored.
+        DB::table('pages')->update(['theme' => '[]']);
+        $this->withoutVite()->get('/haru')->assertOk();
     }
 
     public function test_the_appearance_is_kept_when_it_is_left_out(): void

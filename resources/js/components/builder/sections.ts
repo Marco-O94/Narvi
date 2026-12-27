@@ -36,6 +36,8 @@ export function inSections(
     blocks: BlockInstance[],
     catalogue: BlockType[],
     root: Root = 'page',
+    /** Whether the page has the layout "blank": there the blocks that draw a design get a section that adds nothing. */
+    isBlank = false,
 ): BlockInstance[] {
     const section = typeOf(catalogue, SECTION);
     const isLoose = ({ type }: BlockInstance) =>
@@ -49,6 +51,7 @@ export function inSections(
     const taken = new Set(walk(blocks).map(({ id }) => id));
     const wrapped: BlockInstance[] = [];
     let current: BlockInstance | null = null;
+    let bleeds = false;
 
     for (const block of blocks) {
         if (!isLoose(block)) {
@@ -57,12 +60,19 @@ export function inSections(
             continue;
         }
 
-        if (!current) {
+        const start = startOf(block.type, catalogue)!;
+        const isDrawn =
+            isBlank &&
+            (typeOf(catalogue, start)?.kind === 'markup' ||
+                start.startsWith('site/'));
+
+        if (!current || isDrawn !== bleeds) {
+            bleeds = isDrawn;
             current = {
                 id: freeId(block.id, taken),
                 type: SECTION,
                 version: section.version,
-                props: {},
+                props: bleeds ? { width: 'bleed' } : {},
                 children: [],
             };
             taken.add(current.id);

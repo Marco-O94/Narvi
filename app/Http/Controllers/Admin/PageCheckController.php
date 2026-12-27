@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\PageWarnings;
 use App\Site;
 use App\StoredText;
+use App\Theme;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Validator;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
+use stdClass;
 
 class PageCheckController extends Controller
 {
@@ -32,20 +34,30 @@ class PageCheckController extends Controller
         $violations = $validator->check($blocks);
 
         if ($violations === [] && ! in_array($sent->part ?? null, Site::BLOCKS, true)) {
-            $violations = $validator->inSections($blocks)[2];
+            $violations = $validator->inSections($blocks, ($sent->layout ?? null) === 'blank')[2];
         }
 
         $fields = $request->input('fields');
         $id = $request->input('id');
 
+        $theme = $sent->theme ?? null;
+        $page = new Page(['layout' => 'blank', 'theme' => $theme instanceof stdClass ? $theme : null]);
+        $themeErrors = [];
+
+        foreach ($page->themeViolations() as $violation) {
+            $themeErrors[$violation->file.$violation->path] = StoredText::ofViolation($violation->message);
+        }
+
         return response()->json([
-            ...(is_array($fields) ? ['fields' => (object) array_map(
+            // The colours that the builder draws the page with.
+            ...$page->theme === null || $themeErrors !== [] ? [] : ['tokens' => Theme::tokens($page->look(Site::current()))],
+            ...(is_array($fields) ? ['fields' => (object) [...$themeErrors, ...array_map(
                 fn (array $messages): string => $messages[0],
                 Validator::make($fields, Arr::only(
                     PageRequest::written(is_int($id) ? Page::query()->find($id) : null),
                     array_keys($fields),
                 ))->errors()->messages(),
-            )] : []),
+            )]] : []),
             'violations' => array_map(fn (Violation $violation): Violation => new Violation($violation->file, $violation->path, $violation->rule, StoredText::ofViolation($violation->message), $violation->found), $violations),
             'warnings' => $violations === [] ? PageWarnings::for($blocks, $registry, is_string($path) ? $path : null) : [],
         ]);

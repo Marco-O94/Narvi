@@ -33,6 +33,7 @@ import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { create, edit, index as pages } from '@/routes/admin/pages';
 import { show as proposal } from '@/routes/admin/pages/proposal';
+import { edit as editSite } from '@/routes/admin/site';
 import { edit as editPart } from '@/routes/admin/site/part';
 import { index as updates } from '@/routes/admin/updates';
 import { index as users } from '@/routes/users';
@@ -73,10 +74,15 @@ export type DashboardData = {
     /** Only for administrators. */
     administration: {
         pendingAccounts: number;
+        waitingBlocks: number;
+        /** Those that visitors have, and that did not pass the checks when they last ran. */
+        failingBlocks: number;
         setup: Record<SetupStep, boolean>;
         moduleSetup: ModuleStep[];
         /** Null when all is well. */
         rendering: Rendering | null;
+        /** Null when the site serves the fonts of its theme. */
+        fonts?: object | null;
         update: {
             version: string;
             state: 'available' | 'security' | 'failed';
@@ -155,6 +161,8 @@ function NeedsAttention({
     administration,
 }: DashboardData) {
     const pending = administration?.pendingAccounts ?? 0;
+    const held = administration?.waitingBlocks ?? 0;
+    const failing = administration?.failingBlocks ?? 0;
     const update = administration?.update;
     const waiting = [
         ...(update
@@ -178,6 +186,14 @@ function NeedsAttention({
                   },
               ]
             : []),
+        ...(administration?.fonts
+            ? [
+                  {
+                      title: t('The fonts of your site do not load'),
+                      href: `${editSite.url()}#theme`,
+                  },
+              ]
+            : []),
         ...(pending > 0
             ? [
                   {
@@ -186,6 +202,28 @@ function NeedsAttention({
                           pending,
                       ),
                       href: users.url(),
+                  },
+              ]
+            : []),
+        ...(held > 0
+            ? [
+                  {
+                      title: tn(
+                          ':count block is waiting for approval|:count blocks are waiting for approval',
+                          held,
+                      ),
+                      href: blocks.url(),
+                  },
+              ]
+            : []),
+        ...(failing > 0
+            ? [
+                  {
+                      title: tn(
+                          ':count approved block does not pass its checks any more|:count approved blocks do not pass their checks any more',
+                          failing,
+                      ),
+                      href: blocks.url(),
                   },
               ]
             : []),

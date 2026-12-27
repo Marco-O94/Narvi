@@ -142,7 +142,7 @@ class Proposal extends Model
             }
         }
 
-        // The order of the blocks that are in both, each with the block it is in.
+        // The order of the blocks that are in both, each with the block it is in and its place there.
         $order = fn (array $blocks, array $others): array => array_map(fn (array $block): string => $block['parent'], array_intersect_key($blocks, $others));
 
         return [
@@ -171,7 +171,7 @@ class Proposal extends Model
         $found = [];
 
         foreach ($blocks as $block) {
-            $found += [$block->id => ['type' => $block->type, 'parent' => $parent, 'values' => (array) $block->props]];
+            $found += [$block->id => ['type' => $block->type, 'parent' => $parent.'/'.($block->slot ?? ''), 'values' => (array) $block->props]];
             $found += self::blocksOf($block->children, $block->id);
         }
 

@@ -30,21 +30,21 @@
 ---
 
 A site is assembled from blocks, each described by a JSON Schema, and modules add optional features.
-The agent writes configuration, never code, and every write is validated.
+The agent writes configuration, and every write is validated. Code that it sends runs only after a person approved it.
 
 > **Status: early.** Blocks, block packages, pages, the visual builder, the site header and footer, the media library,
 > modules and an MCP server, local and over HTTP, exist. See [Design](#design) for what does not yet.
 
 ## How it works
 
-| Piece              | What it is                                                                                                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, installed at runtime without a build |
-| **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                  |
-| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. A contact form, what helps a site to be found, a shop, bookings  |
-| **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                          |
-| **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                      |
-| **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                            |
+| Piece              | What it is                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, and a markup block holds HTML, SVG and CSS from closed lists: both are installed at runtime without a build. An administrator approves each markup block before visitors see it, and so each primitive that came in at runtime |
+| **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                                                                                                                                                                                                            |
+| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. A contact form, what helps a site to be found, a shop, bookings                                                                                                                                                                                            |
+| **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                                                                                                                                                                                                                    |
+| **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                                                                                                                                                                                                                |
+| **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                                                                                                                                                                                                                      |
 
 ## Quick start
 
@@ -83,27 +83,28 @@ steps, backups, server-side rendering and troubleshooting, and [docs/updates.md]
 
 ## Working with AI agents
 
-[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Six skills cover the work:
+[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Seven skills cover the work:
 
 - [narvi-build-page](.ai/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
+- [narvi-import-page](.ai/skills/narvi-import-page/SKILL.md): rebuild a page that exists already, such as an HTML file, so that it looks the same, and list what is still different.
 - [narvi-fill-catalogue](.ai/skills/narvi-fill-catalogue/SKILL.md): describe the products of the shop module and get them ready for the sales channels.
 - [narvi-run-shop](.ai/skills/narvi-run-shop/SKILL.md): read the orders of the shop module, mark them as sent, and say what is missing before visitors can buy.
 - [narvi-run-bookings](.ai/skills/narvi-run-bookings/SKILL.md): read the bookings of the bookings module, say what is free, and write the texts of what can be booked.
-- [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md): create a primitive or a composite block.
+- [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md): create a primitive, a composite or a markup block.
 - [narvi-verify-block](.ai/skills/narvi-verify-block/SKILL.md): run `php artisan narvi:verify`, read its report and fix what it finds.
 
 In the panel, **AI** (`/admin/ai`) shows how to connect an agent to the site and what it can do there.
 
 ## Design
 
-Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive and composite blocks, twenty-two core blocks from [layout blocks](docs/blocks.md#layout-blocks) to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
+Built: `narvi:install`, `narvi:doctor` and a [starter site](docs/install.md#narvistarter), primitive, composite and [markup blocks](docs/blocks.md#markup-blocks), twenty-two core blocks from [layout blocks](docs/blocks.md#layout-blocks) to ready-made sections, the block contract, `narvi:verify`, `narvi:make:block`,
 [stored pages](docs/pages.md), the public site that shows them, the visual builder of the admin panel,
 the [site settings, header and footer](docs/site.md), a [theme](docs/site.md#theme) for the colours, fonts, corners, spacing and texture of every block,
 a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site.md#search-engines-and-shared-links), each page [as Markdown](docs/site.md#pages-as-markdown) with an `llms.txt`, [redirects](docs/pages.md#redirects) from the old path of a page or written by hand, a [trash](docs/pages.md#the-trash) for deleted pages,
 [error pages](docs/install.md#error-pages) for visitors and for the panel,
 a [history](docs/pages.md#revisions-and-history) of both with restore, and writes that never overwrite a change made in the meantime,
 [pages](docs/mcp.md#paging) in the lists of the panel and of the MCP server that grow, with a search where there is much to find, a [cache](docs/install.md#caches) of the checked blocks,
-[composite blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
+[composite blocks, markup blocks and blocks with code installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
 admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, [turned on and off](docs/modules.md#on-and-off) in the panel, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
 and over HTTP with access tokens, and [updates](docs/updates.md) from the panel, in the terminal or at night, from signed releases.
 A [shop](docs/modules.md#the-shop-module) with a catalogue, sales channels, a cart, payments with Stripe, PayPal and Klarna, orders, refunds and mails, which opens to visitors once a person has set [what selling needs](docs/modules.md#before-you-sell).
@@ -112,10 +113,11 @@ Not built yet: OAuth for the MCP server, caching public pages in a proxy or CDN.
 
 - **Modules** are Composer packages that add blocks, panel pages, MCP tools and more through one registry.
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.
-- **Primitive blocks** are React components with a schema and fixtures.
+- **Primitive blocks** are React components with a schema and fixtures. They come with the code, behind a review. One that an agent sends to a running site is held: it runs for visitors only once the checks passed and an administrator approved its source.
 - **Composite blocks** are JSON compositions of primitives, created at runtime without a build.
-- **The theme** is data too: a few choices from lists and four colours, checked for contrast. Every block follows it.
-- **AI access** goes through an MCP server; write tools support a dry run. A new design is data: a theme, and composite blocks sent with the page that uses them.
+- **Markup blocks** are HTML, SVG and CSS from closed lists, without script: the way to a design of its own, with buttons that act on other blocks and places for them. One that came in at runtime waits until an administrator approves it.
+- **The theme** is data too: a few choices from lists, the colours, also those of the page and its text, and an image that repeats behind it, checked for contrast. Every block follows it, and a page without the header and the footer can have one of its own.
+- **AI access** goes through an MCP server; write tools support a dry run. A new design is data: a theme, and composite and markup blocks sent with the page that uses them.
 - **Updates** come only from archives that the project signed. The panel asks for one, and the command line installs it.
 - **`php artisan narvi:verify`** is the single gate for blocks. A block installed at runtime passes the same checks,
   without the ones that run code.

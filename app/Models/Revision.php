@@ -56,6 +56,9 @@ class Revision extends Model
         'allow ai search' => 'permission for AI search',
         'allow ai training' => 'permission to train AI models',
         'person publishes' => 'who may publish',
+        'agents send markup' => 'whether agents may send markup blocks',
+        'agents send code' => 'whether agents may send blocks with code',
+        'runs code blocks' => 'whether blocks with code run',
         'texts' => 'header and footer in other languages',
     ];
 

@@ -1,0 +1,53 @@
+{
+    "contract": 1,
+    "type": "site/tea-split",
+    "version": 1,
+    "kind": "markup",
+    "title": "Words and picture",
+    "description": "A title and a text beside a drawing whose edges fade into the paper of the page.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["anchor", "title", "text", "image", "imageText"],
+        "properties": {
+            "anchor": {
+                "type": "string",
+                "role": "none",
+                "pattern": "^[a-z][a-z0-9-]*$",
+                "maxLength": 60,
+                "description": "The name of this part of the page, for the links that lead to it."
+            },
+            "title": {
+                "type": "string",
+                "role": "heading",
+                "minLength": 1,
+                "maxLength": 80,
+                "description": "The title."
+            },
+            "text": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "One or two sentences."
+            },
+            "image": {
+                "type": "string",
+                "role": "image",
+                "format": "image",
+                "pattern": "^(https://[^\\s\\p{Z}﻿/\\\\]|/(?![/\\\\]))[^\\s\\p{Z}﻿\\\\]*$",
+                "description": "The drawing."
+            },
+            "imageText": {
+                "type": "string",
+                "role": "alt",
+                "minLength": 1,
+                "maxLength": 160,
+                "description": "What the drawing shows."
+            }
+        }
+    },
+    "children": [],
+    "markup": "<section class=\"split\" id=\"{{anchor}}\"><div class=\"copy\"><h2>{{title}}</h2><p>{{text}}</p></div><div class=\"art\"><img src=\"{{image}}\" alt=\"{{imageText}}\" /></div></section>",
+    "style": ".split { display: grid; align-items: center; -webkit-font-smoothing: auto; color: #191412; font: 500 clamp(17px, 1.42vw, 25px)/1.52 var(--font-sans); }\nh1, h2, h3, p { margin: 0 }\nh1, h2 { font-family: var(--heading-font); font-weight: 400; letter-spacing: -.053em; text-wrap: balance }\nh2 { font-size: clamp(46px, 5.25vw, 124px); line-height: 1 }\np { max-width: 36ch; text-wrap: pretty }\n.art { mix-blend-mode: multiply }\n.art img { display: block; width: 100%; height: 100%; object-fit: contain }\n.copy p { margin-top: 1em }\n.split { grid-template-columns: 42% 58%; padding: 2.5vw 0 }\n.copy { padding: 3vw 0 3vw 6.5vw }\n.copy p { max-width: 30ch }\n.art { aspect-ratio: 1254 / 616; mask-image: radial-gradient(ellipse, #000 64%, transparent 77%) }\n@media (max-width: 1000px) {\n  .copy { padding-left: 5vw }\n}\n@media (max-width: 760px) {\n  .split { display: flex; flex-direction: column; padding: 5vw 0 }\n  .art { width: 100%; margin-top: -2vw }\n  .copy { width: 100%; padding: 6vw }\n  h2 { font-size: clamp(40px, 8.6vw, 58px) }\n  .copy p { max-width: 40ch; margin-top: .7em }\n}\n"
+}

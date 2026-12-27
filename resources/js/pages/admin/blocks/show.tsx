@@ -1,8 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
+    CodeXml,
     Download,
     Info,
     ListTree,
+    ShieldCheck,
     SlidersHorizontal,
     Trash2,
 } from 'lucide-react';
@@ -12,13 +14,26 @@ import BlockController from '@/actions/App/Http/Controllers/Admin/BlockControlle
 import type { BlockNode } from '@/blocks/render';
 import { blockLook, inSentences } from '@/components/blocks/block-groups';
 import { BlockStage } from '@/components/blocks/block-stage';
-import { DeviceSwitch, usePreviewWidth } from '@/components/blocks/preview';
+import {
+    ChecksResult,
+    CodeExamples,
+    CodeSource,
+    useCodeChecks,
+    Versions,
+} from '@/components/blocks/code-review';
+import type { Checks, Code, Violation } from '@/components/blocks/code-review';
+import {
+    DeviceSwitch,
+    PreviewFrame,
+    usePreviewWidth,
+} from '@/components/blocks/preview';
 import { schemaType } from '@/components/blocks/schema';
 import type { PropSchema } from '@/components/blocks/schema';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
 import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
+import { RelativeTime } from '@/components/relative-time';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -34,11 +49,27 @@ import {
 import { UsedIn } from '@/components/used-at';
 import type { Use } from '@/components/used-at';
 import { cn } from '@/lib/utils';
-import { download, index, show, unlock } from '@/routes/admin/blocks';
+import { download, example, index, show, unlock } from '@/routes/admin/blocks';
 import { exampleLook } from './example-look';
-import { t } from '@/lib/t';
+import { t, tx } from '@/lib/t';
 
 type Fixture = { name: string; tree: BlockNode | null };
+
+/** What an administrator said of a markup block or a block with code that was sent to the site, and who sent it. */
+type Review = {
+    state: 'waiting' | 'approved' | 'refused';
+    /** Of the content on this screen: the answer is for that and nothing else. */
+    hash: string;
+    user: string | null;
+    token: string | null;
+    local: boolean;
+    /** Null when somebody put the block on the disk. */
+    sentAt: string | null;
+    reviewer: string | null;
+    reviewedAt: string | null;
+    /** Of a block with code: what the checks found, null until they ran. */
+    violations: Violation[] | null;
+};
 
 type Block = {
     type: string;
@@ -47,10 +78,20 @@ type Block = {
     description: string;
     props: PropSchema;
     children: string[];
+    /** The names of the places for blocks in a markup block. "" is the one without. */
+    slots: string[];
     /** The function of a module that says what the block shows. */
     data: string | null;
     /** What a composite is made of, with {"$bind": "name"} where one of its settings goes. */
     tree: BlockNode | null;
+    /** The same kind of tree: what stands in for a block with code while visitors do not get its code. */
+    fallback: BlockNode | null;
+    /** Of a markup block and of one whose code came in at runtime, as its author wrote it. */
+    written: { markup: string; style: string } | { code: string } | null;
+    /** Null for a block that needs no approval. */
+    review: Review | null;
+    /** Of a block with code, for an administrator. */
+    code: Code | null;
     fixtures: Fixture[];
 };
 
@@ -83,6 +124,14 @@ export default function BlockDetail({
     parts: Record<string, string>;
     usages: Use[];
 }) {
+    const { code, review } = block;
+    const checks = useCodeChecks({
+        type: route(block.type),
+        hash: review?.hash ?? '',
+        found: review?.violations ?? null,
+        code,
+    });
+
     return (
         <Page>
             <Head title={t(block.title)} />
@@ -123,17 +172,266 @@ export default function BlockDetail({
                 }
             />
 
-            {/* Without the key, another block would open on the example chosen for this one. */}
-            <Examples key={block.type} block={block} />
+            {review && (
+                <Approval
+                    block={block}
+                    review={review}
+                    checks={checks}
+                    canManage={canManage}
+                    isLocked={isLocked}
+                />
+            )}
+
+            {code ? (
+                <CodeExamples
+                    key={block.type}
+                    type={block.type}
+                    code={code}
+                    checks={checks}
+                />
+            ) : (
+                // Without the key, another block would open on the example chosen for this one.
+                <Examples
+                    key={block.type}
+                    block={block}
+                    canManage={canManage}
+                />
+            )}
 
             <div className="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
-                <div className="space-y-6 empty:hidden">
+                <div className="min-w-0 space-y-6 empty:hidden">
                     <Settings schema={block.props} />
+                    {block.written && 'markup' in block.written && (
+                        <Written {...block.written} />
+                    )}
+                    {code && <CodeSource {...code} />}
                     {block.tree && <MadeOf tree={block.tree} parts={parts} />}
+                    {code?.fallback && <Fallback tree={code.fallback} />}
+                    {block.fallback && (
+                        <MadeOf
+                            title={t('What the fallback is made of')}
+                            tree={block.fallback}
+                            parts={parts}
+                        />
+                    )}
                 </div>
-                <About block={block} parts={parts} usages={usages} />
+                <div className="min-w-0 space-y-6">
+                    <About block={block} parts={parts} usages={usages} />
+                    {code && code.versions.length > 0 && (
+                        <Versions
+                            type={route(block.type)}
+                            files={code.files}
+                            versions={code.versions}
+                            isLocked={isLocked}
+                        />
+                    )}
+                </div>
             </div>
         </Page>
+    );
+}
+
+function Approval({
+    block: { type, code, fallback, written },
+    review,
+    checks,
+    canManage,
+    isLocked,
+}: {
+    block: Block;
+    review: Review;
+    checks: Checks;
+    canManage: boolean;
+    isLocked: boolean;
+}) {
+    const [open, setOpen] = useState(usePage().flash.unlocked === 'approve');
+    const button = useRef<HTMLButtonElement>(null);
+    // The button of the answer goes away with it.
+    const card = useRef<HTMLDivElement>(null);
+    const { state, hash, user, token, reviewer } = review;
+    // The content on the screen when the dialog opened. A refusal brings the new one, which nobody looked at yet.
+    const [seen, setSeen] = useState(hash);
+    const isCode = written !== null && 'code' in written;
+    const isReady =
+        !isCode ||
+        (checks.isOver &&
+            checks.built !== undefined &&
+            review.violations?.length === 0);
+    // What visitors have while they do not get it.
+    const inItsPlace = fallback
+        ? t(
+              'Visitors see its fallback in its place, which is made of other blocks.',
+          )
+        : t('Visitors see nothing in its place.');
+
+    return (
+        <div ref={card} tabIndex={-1} className="outline-none">
+            <SectionCard
+                icon={ShieldCheck}
+                title={t(
+                    state === 'waiting'
+                        ? 'Waiting for approval'
+                        : state === 'approved'
+                          ? 'Approved'
+                          : 'Refused',
+                )}
+                description={
+                    review.sentAt === null
+                        ? t('Nobody knows who put it on this site.')
+                        : tx(
+                              user
+                                  ? token
+                                      ? 'Sent :when by :user with the token “:token”'
+                                      : 'Sent :when by :user'
+                                  : token
+                                    ? 'Sent :when by a deleted account with the token “:token”'
+                                    : review.local
+                                      ? 'Sent :when by the local agent'
+                                      : 'Sent :when by a deleted account',
+                              {
+                                  when: <RelativeTime date={review.sentAt} />,
+                                  user,
+                                  token,
+                              },
+                          )
+                }
+            >
+                <div className="space-y-4">
+                    <p className="max-w-prose text-sm/6 text-pretty">
+                        {state === 'waiting'
+                            ? isCode
+                                ? inItsPlace
+                                : t(
+                                      'Visitors see nothing in its place. Look at each example in the three widths and read the markup and the style, then approve it only if you want every visitor to see it.',
+                                  )
+                            : state === 'approved'
+                              ? code?.stopped
+                                  ? t(
+                                        code.stopped === 'switch'
+                                            ? 'It is approved, but “Run blocks with code” is off under Site, Identity.'
+                                            : 'It is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.',
+                                    ) +
+                                    ' ' +
+                                    inItsPlace
+                                  : t(
+                                        'Visitors see it on the pages that use it. The approval is for this content: when somebody replaces the block, it waits again.',
+                                    )
+                              : inItsPlace}
+                    </p>
+                    {code && state !== 'approved' && (
+                        <p className="max-w-prose text-sm/6 text-pretty">
+                            {t(
+                                'Once approved, its code runs in the browser of every visitor of the pages that use it. Look at the examples in the three widths, in light and dark, and read the source. When you cannot tell what it does, ask somebody who can.',
+                            )}
+                        </p>
+                    )}
+                    {code && (
+                        <ChecksResult
+                            checks={checks}
+                            found={review.violations}
+                            isApproved={state === 'approved'}
+                        />
+                    )}
+                    {state !== 'waiting' && review.reviewedAt && (
+                        <p className="text-sm/6 text-muted-foreground">
+                            {tx(
+                                reviewer
+                                    ? 'Answered :when by :user'
+                                    : 'Answered :when by a deleted account',
+                                {
+                                    when: (
+                                        <RelativeTime
+                                            date={review.reviewedAt}
+                                        />
+                                    ),
+                                    user: reviewer,
+                                },
+                            )}
+                        </p>
+                    )}
+                    {canManage && (
+                        <div className="flex flex-wrap gap-2">
+                            {state !== 'approved' &&
+                                (isLocked && !isReady ? (
+                                    <Button disabled>{t('Approve')}</Button>
+                                ) : isLocked ? (
+                                    <Button asChild>
+                                        <Link
+                                            href={unlock(route(type), {
+                                                query: { approve: hash },
+                                            })}
+                                        >
+                                            {t('Approve')}
+                                        </Link>
+                                    </Button>
+                                ) : (
+                                    <ConfirmDialog
+                                        open={open}
+                                        onOpenChange={(open) => {
+                                            setOpen(open);
+                                            setSeen(hash);
+                                        }}
+                                        trigger={
+                                            <Button ref={button}>
+                                                {t('Approve')}
+                                            </Button>
+                                        }
+                                        title={t('Approve this block?')}
+                                        description={t(
+                                            'Visitors see it at once on the public pages that use it, and authors find it in the builder.',
+                                        )}
+                                        confirmLabel={t('Approve')}
+                                        disabled={!isReady}
+                                        {...(isCode && {
+                                            data: {
+                                                built: checks.built ?? null,
+                                            },
+                                        })}
+                                        // Nothing had it before a dialog that is open from the start.
+                                        focusAfter={button}
+                                        fallbackFocus={card}
+                                        form={BlockController.approve.form({
+                                            ...route(type),
+                                            hash: seen,
+                                        })}
+                                    >
+                                        {code && !isReady && (
+                                            <ChecksResult
+                                                checks={checks}
+                                                found={review.violations}
+                                                isApproved={false}
+                                            />
+                                        )}
+                                    </ConfirmDialog>
+                                ))}
+                            {state !== 'refused' && (
+                                <ConfirmDialog
+                                    trigger={
+                                        <Button variant="outline">
+                                            {t('Refuse')}
+                                        </Button>
+                                    }
+                                    title={t('Refuse this block?')}
+                                    description={
+                                        inItsPlace +
+                                        ' ' +
+                                        t(
+                                            'Authors do not find it in the builder. It stays here, and you can still approve it.',
+                                        )
+                                    }
+                                    confirmLabel={t('Refuse')}
+                                    fallbackFocus={card}
+                                    form={BlockController.refuseReview.form({
+                                        ...route(type),
+                                        hash,
+                                    })}
+                                />
+                            )}
+                        </div>
+                    )}
+                </div>
+            </SectionCard>
+        </div>
     );
 }
 
@@ -195,7 +493,8 @@ function Remove({
     );
 }
 
-function Examples({ block }: { block: Block }) {
+function Examples({ block, canManage }: { block: Block; canManage: boolean }) {
+    const isHeld = block.review !== null && block.review.state !== 'approved';
     const typical = block.fixtures.filter((fixture) => !isLimit(fixture));
     const limits = block.fixtures.filter(isLimit);
     const [name, setName] = useState([...typical, ...limits][0]?.name);
@@ -248,7 +547,21 @@ function Examples({ block }: { block: Block }) {
                 className="max-h-[70svh] overflow-auto bg-muted p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset md:p-8"
             >
                 <Appear key={name}>
-                    {nodes ? (
+                    {isHeld && canManage && name ? (
+                        // A page of the public site, so that nothing of the panel is around what nobody approved yet. Its headers let only the scripts
+                        // of the build run in it, which need the origin. At its whole width, because the style can ask for it: what is around scrolls.
+                        <iframe
+                            // Another content is at the same address.
+                            key={block.review?.hash}
+                            src={example.url(route(block.type), {
+                                query: { example: name },
+                            })}
+                            title={t('Preview')}
+                            sandbox="allow-scripts allow-same-origin"
+                            style={{ width }}
+                            className="mx-auto h-[60svh] bg-background"
+                        />
+                    ) : nodes ? (
                         <BlockStage
                             tree={nodes}
                             width={width}
@@ -257,7 +570,9 @@ function Examples({ block }: { block: Block }) {
                     ) : (
                         <p className="max-w-prose text-sm/6 text-muted-foreground">
                             {t(
-                                'This example has no preview. A block it uses is missing or has changed, or the examples of this block are too large together.',
+                                isHeld
+                                    ? 'Only an administrator sees the preview of a block that is not approved.'
+                                    : 'This example has no preview. A block it uses is missing or has changed, or the examples of this block are too large together.',
                             )}
                         </p>
                     )}
@@ -367,6 +682,10 @@ const cell = 'px-5 md:px-3 md:py-4 md:first:pl-6 md:last:pr-6';
 
 /** What an author gives for a prop, without the words of the schema. */
 function typeName(prop: PropSchema) {
+    if (prop.role === 'action') {
+        return t('What a press does to another block');
+    }
+
     if (prop.format === 'image') {
         return t('Image');
     }
@@ -401,18 +720,76 @@ function defaultText({ default: value }: PropSchema): ReactNode {
     );
 }
 
+/** The source of a markup block, to read before it is approved. */
+function Written({ markup, style }: { markup: string; style: string }) {
+    return (
+        <SectionCard
+            icon={CodeXml}
+            title={t('Markup and style')}
+            description={t(
+                'What the block draws. {{name}} is where the value of a setting goes.',
+            )}
+        >
+            <div className="space-y-5">
+                {[
+                    [t('Markup'), markup],
+                    [t('Style'), style],
+                ].map(
+                    ([title, source]) =>
+                        source !== '' && (
+                            <div key={title} className="space-y-1.5">
+                                <h3 className="text-sm/6 font-medium">
+                                    {title}
+                                </h3>
+                                <pre
+                                    // It scrolls, and holds nothing that takes the focus.
+                                    tabIndex={0}
+                                    aria-label={title}
+                                    className="max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-[0.8125rem]/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                >
+                                    {source}
+                                </pre>
+                            </div>
+                        ),
+                )}
+            </div>
+        </SectionCard>
+    );
+}
+
+/** What visitors have in place of a block with code while they do not get it. It is made of blocks that the site has, so the panel can draw it. */
+function Fallback({ tree }: { tree: BlockNode }) {
+    // A new array on each render would clear the error of a block that failed, and render it again.
+    const nodes = useMemo(() => [tree], [tree]);
+
+    return (
+        <SectionCard
+            icon={ListTree}
+            title={t('Fallback')}
+            description={t(
+                'What visitors see until the block is approved and its code is loaded, without JavaScript and after an error. Here with the settings of the first example.',
+            )}
+        >
+            {/* Narrow, so that its texts can be read in this column. */}
+            <PreviewFrame tree={nodes} width={640} className="max-h-128" />
+        </SectionCard>
+    );
+}
+
 /** The tree of a composite, to read. */
 function MadeOf({
+    title = t('Made of'),
     tree,
     parts,
 }: {
+    title?: string;
     tree: BlockNode;
     parts: Record<string, string>;
 }) {
     return (
         <SectionCard
             icon={ListTree}
-            title={t('Made of')}
+            title={title}
             description={t(
                 'Each block with those inside it. Where it says “from”, the value is that of a setting of this block.',
             )}
@@ -431,6 +808,19 @@ function Part({
     node: BlockNode;
     parts: Record<string, string>;
 }) {
+    if (node.$bind) {
+        return (
+            <li className="py-1.5 text-sm/6 text-muted-foreground">
+                {node.slot === undefined
+                    ? t('The blocks that a page puts inside it')
+                    : t(
+                          'The blocks that a page puts inside it, in the place “:slot”',
+                          { slot: node.slot },
+                      )}
+            </li>
+        );
+    }
+
     const { icon: Icon } = blockLook(node.type);
     const props = Object.entries(node.props);
 
@@ -525,6 +915,13 @@ function About({
                                           parts[type] ? t(parts[type]) : type,
                                       )
                                       .join(', ')}
+                        </Fact>
+                    )}
+                    {block.slots.length > 1 && (
+                        <Fact name={t('Places for them')}>
+                            {block.slots
+                                .map((name) => name || t('Main place'))
+                                .join(', ')}
                         </Fact>
                     )}
                     <Fact name={t('Used in')}>

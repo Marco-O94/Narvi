@@ -9,6 +9,8 @@ import type { StoredPage } from '@/components/builder/save';
 import { CheckboxField } from '@/components/checkbox-field';
 import { FieldRow } from '@/components/field-row';
 import { ShareImageField } from '@/components/share-image-field';
+import type { SiteTokens } from '@/components/blocks/site-theme';
+import { PageThemeFields } from '@/components/site/theme-fields';
 import { LinkPreview } from '@/components/site/link-preview';
 import TextLink from '@/components/text-link';
 import { Input } from '@/components/ui/input';
@@ -43,6 +45,7 @@ export function PageTab({
     page,
     isDirty,
     errors,
+    tokens,
     redirect,
     site,
     canEditSite,
@@ -55,6 +58,8 @@ export function PageTab({
     page: StoredPage | null;
     isDirty: boolean;
     errors: Record<string, string>;
+    /** The colours of the page as it is now. */
+    tokens?: SiteTokens;
     /** The question about the path that visitors know. Null while there is none. */
     redirect: {
         from: string;
@@ -277,7 +282,13 @@ export function PageTab({
                     icon={LayoutTemplate}
                     title={t('Layout')}
                     summary={doc.layout === 'blank' ? t('Blank page') : ''}
-                    problem={problem('layout', 'appearance')}
+                    problem={problem(
+                        'layout',
+                        'appearance',
+                        ...Object.keys(errors).filter((name) =>
+                            name.startsWith('theme'),
+                        ),
+                    )}
                 >
                     <FieldRow
                         id="layout"
@@ -347,6 +358,14 @@ export function PageTab({
                             </Select>
                         )}
                     </FieldRow>
+                    {doc.layout === 'blank' && (
+                        <PageThemeFields
+                            value={doc.theme}
+                            tokens={tokens}
+                            errors={errors}
+                            onChange={(theme) => onChange({ theme })}
+                        />
+                    )}
                 </Group>
             </form>
 
