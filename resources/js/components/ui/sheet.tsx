@@ -2,6 +2,7 @@ import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 import * as React from "react"
 
+import { InPlace, InPlaceContext } from "@/blocks/in-place"
 import { t } from "@/lib/t"
 import { useSentPortal } from "@/blocks/sent-portal"
 import { cn } from "@/lib/utils"
@@ -52,12 +53,7 @@ function SheetContent({
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
 }) {
-  return (
-    <SheetPortal>
-      <SheetOverlay />
-      <SheetPrimitive.Content
-        data-slot="sheet-content"
-        className={cn(
+  const look = cn(
           "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-raised transition duration-180 ease-out",
           side === "right" &&
             "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
@@ -68,7 +64,22 @@ function SheetContent({
           side === "bottom" &&
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto max-h-[85svh] overflow-y-auto rounded-t-lg border-t",
           className
-        )}
+  )
+
+  if (React.useContext(InPlaceContext)) {
+    return (
+      <InPlace className={look} style={{ ...props.style, height: "auto" }}>
+        {children}
+      </InPlace>
+    )
+  }
+
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        data-slot="sheet-content"
+        className={look}
         {...props}
       >
         {children}

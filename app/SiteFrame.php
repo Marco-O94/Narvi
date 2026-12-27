@@ -26,7 +26,7 @@ final readonly class SiteFrame
     /**
      * @param  Site  $site  in the language of the page: see Site::in()
      * @param  Page|null  $page  the one that they are around, for the blocks with a source
-     * @param  bool  $runs  for a public page alone: see BlockRegistry::expand()
+     * @param  bool  $runs  for a public page and for the builder: see BlockRegistry::expand()
      * @return array{header: list<stdClass>, footer: list<stdClass>} with composites expanded
      */
     public function of(Site $site, ?Page $page = null, bool $runs = false): array

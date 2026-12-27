@@ -3,8 +3,9 @@ import { XIcon } from "lucide-react"
 import * as React from "react"
 
 import { useCloseAll, useOpener } from "@/blocks/actions"
+import { InPlace, InPlaceContext } from "@/blocks/in-place"
 import { t } from "@/lib/t"
-import { useSentPortal } from "@/blocks/sent-portal"
+import { DialogThemeContext, useSentPortal } from "@/blocks/sent-portal"
 import { cn } from "@/lib/utils"
 
 function Dialog({
@@ -47,11 +48,21 @@ function DialogOverlay({
   )
 }
 
-/** The theme of the site, for the windows of a page that the panel shows: they are outside the element that has it. */
-const DialogThemeContext = React.createContext<React.CSSProperties | undefined>(undefined)
+const look =
+  "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100svh-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-raised duration-180 sm:max-w-lg"
+const closeLook =
+  "text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3 right-3 flex size-9 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] disabled:pointer-events-none max-md:size-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+
+/** The look of the button that closes a window, for a picture of one that is closed. Nobody can press it. */
+const DialogCloseMark = ({ className }: { className?: string }) => (
+  <span aria-hidden="true" className={cn(closeLook, className)}>
+    <XIcon />
+  </span>
+)
 
 function DialogContent({
   className,
+  style,
   children,
   closeLabel = t("Close"),
   closeClassName,
@@ -73,17 +84,26 @@ function DialogContent({
   const takeOpener = useOpener()
   const closeAll = useCloseAll()
 
+  if (React.useContext(InPlaceContext)) {
+    return (
+      <InPlace className={cn(look, theme && "font-sans", className)} style={style}>
+        {children}
+        <DialogCloseMark className={closeClassName} />
+      </InPlace>
+    )
+  }
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100svh-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-raised duration-180 sm:max-w-lg",
+          look,
           theme && "font-sans",
           className
         )}
-        style={theme}
+        style={{ ...theme, ...style }}
         onClick={({ target }) => {
           if ((target as Element).closest("a:not([target=_blank])")) {
             followed.current = true
@@ -110,7 +130,7 @@ function DialogContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className={cn("text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3 right-3 flex size-9 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] disabled:pointer-events-none max-md:size-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", closeClassName)}>
+        <DialogPrimitive.Close className={cn(closeLook, closeClassName)}>
           <XIcon />
           <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>
@@ -171,6 +191,7 @@ function DialogDescription({
 export {
   Dialog,
   DialogClose,
+  DialogCloseMark,
   DialogContent,
   DialogDescription,
   DialogFooter,

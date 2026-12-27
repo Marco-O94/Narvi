@@ -67,7 +67,7 @@
     ":title actions": "Azioni per :title",
     ":title added": "Blocco aggiunto: :title",
     ":title cannot be shown with these values.": "Non è possibile mostrare :title con questi valori.",
-    ":title is a block with code. It runs only on the public pages.": ":title è un blocco con codice. Funziona solo sulle pagine pubbliche.",
+    ":title is a block with code that does not run here: its file did not load, or it fails with these values. It has no fallback, so visitors see nothing in its place.": ":title è un blocco con codice che qui non funziona: il suo file non si è caricato, oppure dà errore con questi valori. Non ha un ripiego, quindi al suo posto i visitatori non vedono nulla.",
     ":title copied": "Blocco copiato: :title",
     ":title deleted": "Blocco eliminato: :title",
     ":title duplicated": "Blocco duplicato: :title",

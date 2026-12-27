@@ -98,7 +98,7 @@ class SiteController extends Controller
             'part' => ['name' => $part, 'language' => $language, 'blocks' => $frame->start($site, $part), 'revision' => $site->revision],
             'history' => Revision::listing($request, null),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of($site),
+            'frame' => $frame->of($site, runs: true),
         ]);
     }
 

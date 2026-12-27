@@ -13,6 +13,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { ActionButton } from '@/blocks/actions';
 import type { Action } from '@/blocks/actions';
 import { useMovement } from '@/blocks/movement';
+import { useInPage } from '@/blocks/page-width';
 import type { BlockNode } from '@/blocks/render';
 import { DetailsMenu } from '@/components/ui/details-menu';
 import { BlockImage, BlockImagesContext } from '@/lib/block-image';
@@ -468,6 +469,7 @@ export function MarkupBlock({
     const images = useContext(BlockImagesContext);
     const host = useRef<HTMLDivElement>(null);
     const { slots = [''] } = drawing;
+    const style = useInPage(drawing.style);
     useBar(host, drawing.style.includes('position:sticky'));
 
     // What names no place, or one that is not there, goes in the one without a name, or else in the first.
@@ -499,7 +501,7 @@ export function MarkupBlock({
             data-blends={drawing.blends ? '' : undefined}
         >
             {drawing.style !== '' && (
-                <style>{styleOf(drawing, use, images)}</style>
+                <style>{styleOf({ ...drawing, style }, use, images)}</style>
             )}
             {/* The style reaches what is in here, so neither the element that holds the block in its place nor itself. */}
             <div id={id} className="contents">

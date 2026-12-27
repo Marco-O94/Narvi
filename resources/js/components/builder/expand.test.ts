@@ -4,6 +4,7 @@ import {
     drawable,
     EMPTY,
     expand,
+    instead,
     NO_IMAGE,
     originOf,
 } from '@/components/builder/expand';
@@ -95,6 +96,20 @@ test('what stands in for a block with code is drawn as a composite, also inside 
     expect(expand(pair, sent)).toEqual(expand(pair, catalogue));
     expect(expand({ type: 'test/card', props: {} }, sent)?.type).toBe(
         'test/box',
+    );
+
+    // While its code runs it is a block of its own, and the fallback waits.
+    const running = sent.map((type) =>
+        type.type === 'test/card' ? { ...type, file: '/card.js' } : type,
+    );
+    const { children } = expand(pair, running)!;
+    expect(children[0]).toMatchObject({
+        type: 'test/card',
+        props: { title: 'A', note: 'Always' },
+        origins: { title: 'first' },
+    });
+    expect(instead(children[0], running)).toEqual(
+        expand(pair, catalogue)!.children[0],
     );
 });
 

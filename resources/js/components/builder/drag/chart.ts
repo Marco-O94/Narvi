@@ -74,10 +74,22 @@ function contentOf(
     box: Box,
     origin: { left: number; top: number },
 ): Pick<Holder, 'content' | 'isRow'> {
-    const [child] = block.children.flatMap(({ id }) =>
+    const [child, next] = block.children.flatMap(({ id }) =>
         elements.of(id).filter((element) => element.offsetParent !== null),
     );
+    // The element that has them all: each can be in one of its own, which may have no box, as in a block with code.
+    let around = child?.parentElement;
+
+    while (
+        around &&
+        (getComputedStyle(around).display === 'contents' ||
+            (next && !around.contains(next)))
+    ) {
+        around = around.parentElement;
+    }
+
     const holder =
+        around ??
         child?.parentElement ??
         elements.of(block.id)[0]?.querySelector('[data-empty-block]')
             ?.parentElement;

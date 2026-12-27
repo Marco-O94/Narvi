@@ -4,6 +4,7 @@ import { useTarget } from '@/blocks/actions';
 import { blockButtonVariants } from '@/components/ui/block-button';
 import {
     Dialog,
+    DialogCloseMark,
     DialogContent,
     DialogTitle,
     DialogTrigger,
@@ -130,12 +131,13 @@ export default function DialogBlock({
             {!open && (
                 <div
                     data-closed-dialog=""
-                    className={`mt-4 hidden w-full min-w-80 flex-col ${style.closed} ${own(style.widths, width)}`}
+                    className={`relative mt-4 hidden w-full min-w-80 flex-col shadow-raised ${style.closed} ${own(style.widths, width)}`}
                 >
                     <h2 className={style.title}>
                         <BlockText at="title" value={title} />
                     </h2>
                     {content}
+                    <DialogCloseMark className={style.close} />
                 </div>
             )}
         </>

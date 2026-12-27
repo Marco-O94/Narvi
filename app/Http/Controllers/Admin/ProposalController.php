@@ -46,7 +46,7 @@ class ProposalController extends Controller
     }
 
     /**
-     * The page as visitors would see it, with the fallback of each block whose code came in at runtime: none runs in the panel.
+     * The page as visitors would see it, with the fallback of each block whose code came in at runtime: none runs in a preview.
      */
     public function preview(Request $request, Page $page, PublicPage $public): SymfonyResponse
     {

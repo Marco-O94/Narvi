@@ -64,7 +64,7 @@ class SentBlockTest extends TestCase
         }
     }
 
-    public function test_a_public_page_names_its_file_and_the_panel_never_does(): void
+    public function test_a_public_page_and_the_builder_name_its_file_and_no_preview_does(): void
     {
         $this->install();
         $page = $this->pages();
@@ -85,14 +85,16 @@ class SentBlockTest extends TestCase
         // The page as visitors would see it, but for the code.
         $this->get(route('admin.pages.proposal.preview', $page))->assertOk()->assertDontSee('built.js')->assertSee('In its place');
 
-        foreach ([route('admin.pages.edit', $page), route('admin.site.part.edit', 'footer'), route('admin.blocks.index'), route('admin.blocks.show', ['site', 'counter']), route('admin.blocks.example', ['site', 'counter'])] as $address) {
+        foreach ([route('admin.blocks.index'), route('admin.blocks.show', ['site', 'counter']), route('admin.blocks.example', ['site', 'counter'])] as $address) {
             $this->get($address)->assertOk()->assertDontSee('built.js');
         }
 
         // The last of them asked for the blocks again.
         $this->build();
+        $this->get(route('admin.site.part.edit', 'footer'))->assertInertia(fn (Assert $inertia) => $inertia->where('frame.header.0.file', self::FILE));
         $this->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $inertia) => $inertia
-            ->where('catalogue', fn ($catalogue): bool => $catalogue->firstWhere('type', self::TYPE)['fallback']['type'] === 'core/stack')
+            ->where('catalogue', fn ($catalogue): bool => $catalogue->firstWhere('type', self::TYPE)['file'] === self::FILE)
+            ->where('frame.header.0.file', self::FILE)
             ->where('frame.header.0.fallback.type', 'core/stack'));
     }
 

@@ -347,7 +347,7 @@ class PageController extends Controller
             ),
             'history' => $page === null ? null : Revision::listing($request, $page->id),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of($site, $page),
+            'frame' => $frame->of($site, $page, runs: true),
             // For the preview of what search engines and shared links show.
             'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search, 'languages' => $main->allLanguages()],
             'canEditSite' => Gate::allows('administer'),

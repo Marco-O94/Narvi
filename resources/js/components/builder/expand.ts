@@ -33,6 +33,10 @@ export function originOf(
     return null;
 }
 
+/** The tree that stands for a block: that of a composite, or the fallback of one whose code does not run now. */
+const treeOf = (type: BlockType | undefined) =>
+    type?.tree ?? (type?.file ? undefined : type?.fallback);
+
 /**
  * Replace a composite by its tree, as BlockRegistry::expand() does on the server: tests/fixtures/expand.json holds the two
  * together. In the browser so that a letter written on the page is drawn at once. Null when a part is not installed.
@@ -55,7 +59,7 @@ export function expand(
         return null;
     }
 
-    const tree = definition.tree ?? definition.fallback;
+    const tree = treeOf(definition);
 
     if (!tree) {
         const children = (node.children ?? []).map((child) =>
@@ -84,6 +88,21 @@ export function expand(
     return part && node.slot !== undefined
         ? { ...part, slot: node.slot }
         : part;
+}
+
+/** What the fallback of a block that runs draws in its place, while its file is on the way and after an error. */
+export function instead(
+    node: Pick<Part, 'id' | 'type' | 'props'> & Partial<Part>,
+    catalogue: BlockType[],
+): Part | null {
+    const part = expand(
+        { id: node.id, type: node.type, props: node.props },
+        catalogue.map((type) =>
+            type.type === node.type ? { ...type, file: null } : type,
+        ),
+    );
+
+    return part && node.origins ? through(part, node.origins) : part;
 }
 
 /** The tree with ids for one instance of the composite alone, as Actions::scoped() gives it on the server. */
@@ -118,7 +137,7 @@ function bind(
     const props = resolve(node.props, given, '', bound) as Props;
     const type = typeOf(catalogue, node.type);
 
-    if (type?.tree ?? type?.fallback) {
+    if (treeOf(type)) {
         const part = expand(
             { id: node.id, slot: node.slot, type: node.type, props },
             catalogue,

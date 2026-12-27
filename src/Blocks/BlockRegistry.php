@@ -214,8 +214,8 @@ final readonly class BlockRegistry
             ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
             ...$block->data === null ? [] : ['data' => $block->data->source],
             ...$block->actions === [] ? [] : ['actions' => $block->actions],
-            // Only where the build has no component for it: the panel shows this in its place.
-            ...$block->isSent() ? ['fallback' => $block->fallback, 'held' => $block->isHeld()] : [],
+            // Only where the build has no component for it: the builder runs the file that visitors get, or shows the fallback.
+            ...$block->isSent() ? ['fallback' => $block->fallback, 'held' => $block->isHeld(), 'file' => $block->isHeld() ? null : $block->built] : [],
         ], array_values(array_filter($this->blocks, fn (BlockDefinition $block): bool => $block->isSent() || ! $block->isHeld())));
     }
 
@@ -378,7 +378,7 @@ final readonly class BlockRegistry
      * a block without an answer. So does one that no administrator approved, with nothing of it left: its fallback stands there, when it has one. Only the
      * blocks that an action can have as its target keep their id.
      *
-     * @param  bool  $runs  for a public page alone: say which file runs a primitive that came in at runtime. Any other reader gets "fallback" and never the code
+     * @param  bool  $runs  for a public page and for the header and the footer in the builder: say which file runs a primitive that came in at runtime. Any other reader gets "fallback" and never the code
      */
     public function expand(stdClass $node, bool $runs = false): stdClass
     {

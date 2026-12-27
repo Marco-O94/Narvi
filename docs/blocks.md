@@ -442,18 +442,29 @@ A primitive in `storage/app/blocks/` has the same three files as one of the repo
 - **An approved block can fail later**, such as after an update with stricter rules: the checks run again each time an administrator opens its page. Visitors keep it, because one browser that fails must take nothing from them. The page of the block says it, and the dashboard counts it under Needs attention, until somebody refuses it or sends it corrected.
 - **The last 10 approved versions** are kept, each with its files, its built file, who approved it and when, in the table `block_versions`. **Go back to it** puts one in place of the block at once, with the password. It passes the gate as anything that comes in: a version that a stored page no longer fits is refused. The dialog shows what would change, and the browser asks the source rules again, which may be stricter since: a version that they refuse, or whose last checks failed, does not come back. That is an approval too, so the version is the newest one again, with the name of who went back. The versions go away when the block is removed.
 - **"Run blocks with code"**, under Site, Identity, is on. Off, it stops all of them for every visitor at the next request, and their fallbacks stand there. The approvals stay. A page that is already open in a browser goes on until it is loaded again.
-- **In the builder** a page that has a held block shows its fallback, or a note with its title, and its settings. Authors find it under Add once visitors get it.
+- **In the builder** a page that has a held block shows its fallback, or a note with its title, and its settings. Authors find it under Add once visitors get it, and from then on [the builder runs it too](#in-the-builder).
 
 ### How it runs
 
 - **It is held.** `BlockLoader` gives it the review `waiting`, for the hash of its three files. It stays held until there is an approval for that hash **and** the address of a built file: `BlockRegistry::reviewed($answer, $built)`.
-- **Only a public page names the file.** `BlockRegistry::expand(runs: true)` gives a block its `file`, and only the answers to visitors ask for it: what `App\PublicPage` shows outside `/admin`, and the page for an address that does not exist. The builder, the previews and the Markdown never have it.
+- **Only a public page and the builder name the file.** `BlockRegistry::expand(runs: true)` gives a block its `file`, and only the answers to visitors and the header and the footer in the builder ask for it. For the blocks of the page the builder has it from `BlockRegistry::catalogue()`, as `file`, and only of a block that is not held. The previews, also that of a proposed version, and the Markdown never have it.
 - **Its source is checked** by the [source rules](#source-rules) when it comes in, where the server has Node and `node_modules`, and by the same module in the browser of the administrator on every site.
 - **It is built in that browser**, by `buildSource()` of `resources/js/blocks/build-source.ts`, with the TypeScript compiler that the source rules read it with: what was checked and what runs are one reading of the text. The build refuses the names `exports`, `require` and `module`, and every export but `export default`, because the built code uses them. The file holds no React and no helper: `sent.tsx` gives it those of the page, from the closed list in `shared.ts`, so hooks, actions and movement work as in any block.
 - **Its classes of Tailwind are built with it**, because the build of the site has only those of the repository. They hold in the block and stop at the blocks inside it. They also hold in the window, the sheet, the menu or the tooltip that the block opens from `@/components/ui`, although the page draws those at its end: `className` on `DialogContent` is its look, `overlayClassName` that of what covers the page, and `closeClassName` that of the button that closes. An older browser, without `@scope`, has only the classes of the site. Such a window can cover the whole page and hide the button that closes it: open it in the preview before you approve.
 - **It is seen before the approval in a frame of no origin**, `CodePreview` in `resources/js/components/blocks/code-preview.tsx`: `sandbox="allow-scripts"` and a policy that allows no request. The code cannot read the panel, its cookies or its storage. Nothing is loaded there, so images are empty and the texts have the fonts of the system, and the screen says so. The frame tells the panel when it starts and which examples do not render.
 - **It cannot be shown on the server.** With server-side rendering the page has the fallback until the browser has loaded the file.
 - The types and the accessibility of such a block are not checked.
+
+### In the builder
+
+The builder shows a page as visitors get it, so it draws an approved block from the same file, with the same `sent.tsx` and `shared.ts`. The block is selected, moved and written in place as any other, with the blocks in it.
+
+- **What it gets**: its own props, the blocks in it, and what the modules of `shared.ts` give it on a public page. The builder passes no callback, no prop of Inertia and nothing of the session. The one difference is that `BlockText` draws a text that can be written.
+- **Its windows are open**, each where the block stands: a `DialogContent` or a `SheetContent` that is closed on the page is drawn there with its own look, for its texts and its blocks to be written. A window that the code leaves out until it opens, a menu and a tooltip are in the preview of the builder.
+- **An error** leaves the fallback, or a note, and the rest of the builder. The next change of its values tries again. An endless loop is no error: it stops the tab, as it does on the public page.
+- **The risk**: approved code runs in a page of the panel, where a person is signed in. It already runs on the public pages, which have the same origin and the same session, and what keeps it from both is the same: the [source rules](#source-rules) give it no network, no document and no storage. A hole in those rules would now also reach the builder. So an approval is for both, and "Run blocks with code" stops both.
+- `vw` and the media queries for the width, in its style and in that of a markup block, are of the page and not of the window of the panel: see `page-width.ts`. Heights, such as `vh`, are of the window, and `vmin`, `vmax`, `orientation` and `aspect-ratio` too.
+- Nothing moves by itself while the page is changed: a drawing shows the time 0. What is `fixed` stays in the page.
 
 ### The fallback
 
@@ -462,7 +473,7 @@ after an error. An error of one block never breaks the rest of the page.
 
 - Without a fallback there is nothing in its place. Write one that says the same as the block, so that the page works with it. A decoration, such as petals in the wind, needs none.
 - It stands where the block stands, so it cannot start with a `core/section`: the rule `section` refuses that. Make it about as tall as the block, or the page jumps when the code arrives. The blocks that a page put inside the block are not in it, and it cannot hold them: visitors do not see those until the block runs.
-- The builder draws it in place of the block. Without one it shows the title of the block. The blocks that the page put inside stand under it, to be selected and written.
+- The builder draws it in place of a block that is held or that fails. Without one it shows a note with the title of the block. The blocks that the page put inside stand under it, to be selected and written.
 - It is not a review: the blocks in it are those that the site has, and a visitor sees them before anybody approved the code.
 - A block of the repository can have one too. It is checked and never shown.
 
@@ -576,8 +587,8 @@ What they cannot do yet:
 
 - What is hidden, in a closed tab, a closed window or a later slide, stays in the HTML: search engines read it. Without JavaScript the first tab is open and the slides scroll.
 - A `core/dialog` without a `label` has no button of its own, and takes no place in the page: an [action](#actions-between-blocks) of another block opens it.
-- The builder draws a `core/dialog` open, under its button, so that its blocks are edited like any other. In its preview the button opens the window.
-- The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page. In the preview of the builder that is the window of the panel, also when the page is as wide as a phone.
+- The builder draws a `core/dialog` open, under its button, with the look and the width of its window, so that its blocks are edited like any other. In its preview the button opens the window.
+- The window of a `core/dialog` is outside the page, so the blocks in it follow the width of the window and not that of the page. In the preview of the builder it opens over the panel, no wider than on a page of the width that is chosen.
 - The menu of a `core/nav` that folds is a `<details>`, as that of the [change of language](#the-change-of-language): it opens without JavaScript, and says whether it is open. Escape closes it, and so does a press on one of its links, which can lead to a part of the same page.
   The links are in the HTML twice, and the width of the page around the block shows one of the two. In the builder choose the phone to see the button.
 - `hover` of a `core/image` makes it a little larger under the pointer. It is a decoration: nothing is said only there. It is [movement](#movement), as is `reveal` of a `core/section` and a `core/box`.

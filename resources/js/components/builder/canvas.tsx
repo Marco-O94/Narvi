@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
     CSSProperties,
     MouseEvent,
@@ -9,6 +9,7 @@ import type {
 import { flushSync } from 'react-dom';
 import { ActionScope } from '@/blocks/actions';
 import { Frame } from '@/blocks/frame';
+import { PageWidthContext, pageWidthStyle } from '@/blocks/page-width';
 import type { BlockNode } from '@/blocks/render';
 import { locate, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
@@ -563,7 +564,10 @@ export function Canvas({
     const onPointerDown = (event: PointerEvent) => {
         const target = event.target as Element;
 
-        if (target.closest('[data-writing]')) {
+        if (
+            target.closest('[data-writing]') ||
+            !refs.page.current!.contains(target)
+        ) {
             return;
         }
 
@@ -593,6 +597,13 @@ export function Canvas({
 
     const onClick = (event: MouseEvent) => {
         const target = event.target as Element;
+
+        // A menu that a block with code opened is drawn over the builder. It works as for visitors, or nobody could close it.
+        if (!refs.page.current!.contains(target)) {
+            onPreviewClick(event);
+
+            return;
+        }
 
         if (
             // The builder opens a tab, to show what is in it.
@@ -716,6 +727,17 @@ export function Canvas({
             );
     };
 
+    // They open over the builder, in its whole width: here as wide as on the page.
+    const windows = useMemo(
+        () => ({
+            ...theme,
+            ...pageWidthStyle(width),
+            ...(width < DESKTOP && {
+                width: `min(100%, ${width * 0.9}px)`,
+            }),
+        }),
+        [theme, width],
+    );
     const places = blocks.map((_, index) => placeOf(blocks, index, catalogue));
     const built = (
         <ActionScope>
@@ -786,6 +808,7 @@ export function Canvas({
                         )}
                         style={{
                             ...theme,
+                            ...pageWidthStyle(width),
                             width,
                             transform: `scale(${scale})`,
                         }}
@@ -843,27 +866,29 @@ export function Canvas({
                                 'bg-background [background-image:var(--texture)] text-foreground',
                                 !isPreview &&
                                     // A dialog of the page is drawn open, or nobody could write in it.
-                                    "[&_[data-block]_[data-closed-dialog]]:flex [&_[data-closed-dialog][data-block]]:flex [&_[data-type='core/spacer']]:bg-current/5",
+                                    "[&_[data-block]_[data-closed-dialog]]:flex [&_[data-closed-dialog]]:w-[90%] [&_[data-closed-dialog][data-block]]:flex [&_[data-type='core/spacer']]:bg-current/5",
                             )}
                         >
-                            <DialogThemeContext value={theme}>
-                                <Frame
-                                    images={noImages}
-                                    isStill={!isPreview}
-                                    header={
-                                        root === 'header'
-                                            ? built
-                                            : (frame?.header ?? [])
-                                    }
-                                    footer={
-                                        root === 'footer'
-                                            ? built
-                                            : (frame?.footer ?? [])
-                                    }
-                                >
-                                    {root === 'page' ? built : <AnyPage />}
-                                </Frame>
-                            </DialogThemeContext>
+                            <PageWidthContext value={width}>
+                                <DialogThemeContext value={windows}>
+                                    <Frame
+                                        images={noImages}
+                                        isStill={!isPreview}
+                                        header={
+                                            root === 'header'
+                                                ? built
+                                                : (frame?.header ?? [])
+                                        }
+                                        footer={
+                                            root === 'footer'
+                                                ? built
+                                                : (frame?.footer ?? [])
+                                        }
+                                    >
+                                        {root === 'page' ? built : <AnyPage />}
+                                    </Frame>
+                                </DialogThemeContext>
+                            </PageWidthContext>
                         </div>
                     </div>
                     {!isPreview && (

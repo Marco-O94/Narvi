@@ -28,7 +28,7 @@ final readonly class LiveData
      * @param  list<stdClass>  $blocks
      * @param  string  $language  that of the page, for the sources
      * @param  Page|null  $page  the one that shows the blocks, for the sources
-     * @param  bool  $runs  for a public page alone: see BlockRegistry::expand()
+     * @param  bool  $runs  for a public page and for the builder: see BlockRegistry::expand()
      * @return list<stdClass>
      */
     public function expand(array $blocks, string $language, ?Page $page = null, bool $runs = false): array

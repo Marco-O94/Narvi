@@ -125,11 +125,17 @@ class CodeReviewTest extends TestCase
         $save(true);
         $isShown();
 
-        // A page of the panel names neither the file nor the address.
-        $this->get(route('admin.pages.edit', $page))->assertOk()->assertDontSee($hash);
+        // The builder draws what visitors get, and no more than that.
+        $inBuilder = fn (?string $file) => $this->get(route('admin.pages.edit', $page))->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('catalogue', fn ($catalogue): bool => $catalogue->firstWhere('type', self::TYPE)['file'] === $file));
+        $inBuilder($file);
+        $save(false);
+        $inBuilder(null);
+        $save(true);
 
         BlockReview::answer($this->block(), 'refused');
         $isHeld();
+        $inBuilder(null);
     }
 
     public function test_a_replaced_block_is_held_again_and_an_old_version_comes_back_with_the_password(): void
@@ -436,8 +442,10 @@ class CodeReviewTest extends TestCase
 
         $this->assertTrue($entry()['held']);
         $this->assertSame('core/stack', $entry()['fallback']->type);
+        $this->assertNull($entry()['file']);
         $this->approve();
         $this->assertFalse($entry()['held']);
+        $this->assertSame("/storage/blocks/{$this->block()->hash}.js", $entry()['file']);
     }
 
     /**

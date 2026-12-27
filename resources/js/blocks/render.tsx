@@ -19,7 +19,7 @@ export type BlockNode = {
     drawing?: Drawing;
     /** Of a block whose code came in at runtime, which has no component in the build: what stands in for it, or null for nothing. */
     fallback?: BlockNode | null;
-    /** The address of the file that runs it. Only a public page has it, and never the panel. */
+    /** The address of the file that runs it. Only a public page and the builder have it. */
     file?: string;
 };
 

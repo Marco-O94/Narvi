@@ -1,7 +1,17 @@
-import { Children, Component, createRef, useEffect, useState } from 'react';
+import {
+    Children,
+    Component,
+    createRef,
+    useContext,
+    useEffect,
+    useState,
+} from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { SentPortalContext } from '@/blocks/sent-portal';
+import { DialogThemeContext, SentPortalContext } from '@/blocks/sent-portal';
+import { InPlaceContext } from '@/blocks/in-place';
+import { jsxInPage, PageWidthContext, useInPage } from '@/blocks/page-width';
+import { BlockTextContext } from '@/lib/block-text';
 
 type Props = Record<string, unknown> & { children?: ReactNode };
 
@@ -17,11 +27,21 @@ export type Built = {
 };
 
 /** Make the component of a built block, with the modules of this page. This runs its code. */
-export async function assemble({ imports, style, default: run }: Built) {
+export async function assemble(
+    { imports, style, default: run }: Built,
+    isInBuilder = false,
+) {
     // Loaded here, so that a page without such a block does not download it.
     const { share } = await import('@/blocks/shared');
     const module: Parameters<typeof run>[1] = { exports: {} };
-    run(await share(imports), module);
+    const modules = await share(imports);
+    run(
+        (name) =>
+            isInBuilder && name === 'react/jsx-runtime'
+                ? jsxInPage(modules(name)!)
+                : modules(name),
+        module,
+    );
     const Block = module.exports.default;
 
     if (!Block) {
@@ -30,33 +50,45 @@ export async function assemble({ imports, style, default: run }: Built) {
 
     return function Sent({ children, ...props }: Props) {
         const [portal, setPortal] = useState<HTMLElement | null>(null);
+        const styled = useInPage(style);
+        // Where the builder writes in the page.
+        const isWritten = useContext(BlockTextContext) !== null;
+        const theme = useContext(DialogThemeContext);
 
         return (
-            <div>
+            <div data-sent="">
                 <SentPortalContext value={portal ?? undefined}>
-                    <Block {...props}>
-                        {/* The style ends here: what a page puts in the block keeps its own. Each apart, for a block that gives each a place. */}
-                        {Children.count(children) === 0
-                            ? undefined
-                            : Children.map(children, (child) => (
-                                  <div data-sent-slot="" className="contents">
-                                      <SentPortalContext value={undefined}>
-                                          {child}
-                                      </SentPortalContext>
-                                  </div>
-                              ))}
-                    </Block>
+                    <InPlaceContext value={isWritten}>
+                        <Block {...props}>
+                            {/* The style ends here: what a page puts in the block keeps its own. Each apart, for a block that gives each a place. */}
+                            {Children.count(children) === 0
+                                ? undefined
+                                : Children.map(children, (child) => (
+                                      <div
+                                          data-sent-slot=""
+                                          className="contents"
+                                      >
+                                          <SentPortalContext value={undefined}>
+                                              <InPlaceContext value={false}>
+                                                  {child}
+                                              </InPlaceContext>
+                                          </SentPortalContext>
+                                      </div>
+                                  ))}
+                        </Block>
+                    </InPlaceContext>
                 </SentPortalContext>
                 {/* It holds in the element around it alone. After the block, which is then still the first there. */}
-                <style>{style}</style>
+                <style>{styled}</style>
                 {/* And once more around the windows and the menus that the block opens, which are drawn at the end of the page. */}
                 {createPortal(
                     <div
                         ref={setPortal}
                         data-sent-portal=""
                         className="contents"
+                        style={theme}
                     >
-                        <style>{style}</style>
+                        <style>{styled}</style>
                     </div>,
                     document.body,
                 )}
@@ -66,12 +98,20 @@ export async function assemble({ imports, style, default: run }: Built) {
 }
 
 const files = new Map<string, ReturnType<typeof assemble>>();
+/** Those that are here: such a block is drawn at once, also when it moves to another place in the builder. */
+const ready = new Map<string, ComponentType<Props>>();
+
+/** A page of the panel can lead to a public one without a new document, and the builder gives the code something else. */
+const nameOf = (file: string, isInBuilder: boolean) =>
+    isInBuilder ? `${file} in the builder` : file;
 
 /** Once for each file. One that failed is asked again by the next page. */
-function load(file: string) {
-    if (!files.has(file)) {
+function load(file: string, isInBuilder: boolean) {
+    const name = nameOf(file, isInBuilder);
+
+    if (!files.has(name)) {
         files.set(
-            file,
+            name,
             Promise.all([
                 // From the address of the page: with the development server this module comes from another one.
                 import(
@@ -79,12 +119,17 @@ function load(file: string) {
                 ) as Promise<Built>,
                 // assemble() needs it: not one after the other.
                 import('@/blocks/shared'),
-            ]).then(([built]) => assemble(built)),
+            ]).then(async ([built]) => {
+                const Block = await assemble(built, isInBuilder);
+                ready.set(name, Block);
+
+                return Block;
+            }),
         );
-        files.get(file)!.catch(() => files.delete(file));
+        files.get(name)!.catch(() => files.delete(name));
     }
 
-    return files.get(file)!;
+    return files.get(name)!;
 }
 
 /**
@@ -102,12 +147,15 @@ export function SentBlock({
     fallback: ReactNode;
     children?: ReactNode;
 }) {
-    const [Block, setBlock] = useState<ComponentType<Props> | null>(null);
+    const isInBuilder = useContext(PageWidthContext) !== null;
+    const [Block, setBlock] = useState<ComponentType<Props> | null>(
+        () => ready.get(nameOf(file, isInBuilder)) ?? null,
+    );
 
     useEffect(() => {
         let isHere = true;
 
-        load(file).then(
+        load(file, isInBuilder).then(
             (Block) => isHere && setBlock(() => Block),
             // The fallback stays, and the rest of the page.
             (error: unknown) => console.error(error),
@@ -116,10 +164,10 @@ export function SentBlock({
         return () => {
             isHere = false;
         };
-    }, [file]);
+    }, [file, isInBuilder]);
 
     return Block ? (
-        <SentBoundary fallback={fallback}>
+        <SentBoundary given={props} fallback={fallback}>
             <Block {...props}>{children}</Block>
         </SentBoundary>
     ) : (
@@ -127,14 +175,21 @@ export function SentBlock({
     );
 }
 
-/** React logs the error to the console. */
+/** React logs the error to the console. Other props try again: in the builder an author corrects the value that failed. */
 class SentBoundary extends Component<
-    { fallback: ReactNode; children: ReactNode },
-    { failed: boolean }
+    { given: Props; fallback: ReactNode; children: ReactNode },
+    { given: Props; failed: boolean }
 > {
-    state = { failed: false };
+    state = { given: this.props.given, failed: false };
 
     place = createRef<HTMLDivElement>();
+
+    static getDerivedStateFromProps(
+        { given }: { given: Props },
+        state: { given: Props },
+    ) {
+        return given === state.given ? null : { given, failed: false };
+    }
 
     static getDerivedStateFromError() {
         return { failed: true };
