@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Imagick;
+use ImagickException;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -220,6 +222,97 @@ class MediaVariantsTest extends TestCase
             $size = getimagesizefromstring($copies['share']) ?: [];
 
             $this->assertSame([$shareWidth, $shareHeight, 'image/jpeg'], [$size[0], $size[1], $size['mime']]);
+        }
+    }
+
+    /**
+     * @param  'gd'|'imagick'  $library
+     */
+    #[DataProvider('libraries')]
+    public function test_each_library_gives_the_same_colours_of_an_image(string $library): void
+    {
+        if (! extension_loaded($library)) {
+            $this->markTestSkipped("The $library extension is not installed.");
+        }
+
+        $transparent = imagecreatetruecolor(64, 64);
+        imagesavealpha($transparent, true);
+        imagefill($transparent, 0, 0, (int) imagecolorallocatealpha($transparent, 0, 0, 0, 127));
+        ob_start();
+        imagepng($transparent);
+        $quarters = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
+        $images = [['png', (string) ob_get_clean(), array_fill(0, 4, [252, 241, 226])]];
+
+        foreach (['png', 'jpeg', 'webp', 'gif'] as $format) {
+            $images[] = [$format, self::image(400, 400, $format), $quarters];
+        }
+
+        // As from a program for print.
+        if (extension_loaded('imagick')) {
+            $print = new Imagick;
+            $print->readImageBlob(self::image(400, 400));
+            $print->transformImageColorspace(Imagick::COLORSPACE_CMYK);
+            $print->setImageFormat('jpeg');
+            $images[] = ['jpeg', $print->getImageBlob(), $quarters];
+        }
+
+        foreach ($images as $at => [$format, $bytes, $expected]) {
+            $shades = MediaVariants::shades($this->media("media/$at.$format", $bytes), [252, 241, 226], $library);
+            $this->assertCount(256, $shades);
+
+            foreach ([0, 15, 240, 255] as $corner => $part) {
+                foreach ($expected[$corner] as $channel => $value) {
+                    $this->assertEqualsWithDelta($value, $shades[$part][$channel], 6, "$library, image $at ($format), part $part");
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  'gd'|'imagick'  $library
+     */
+    #[DataProvider('libraries')]
+    public function test_an_image_that_moves_has_no_colours_to_check(string $library): void
+    {
+        $gif = self::image(48, 48, 'gif');
+        $frame = "\x21\xF9\x04\x00\x0A\x00\x00\x00".substr($gif, 13 + 3 * 256, -1);
+
+        $this->expectExceptionMessage('The image moves.');
+        MediaVariants::shades($this->media('media/moves.gif', substr($gif, 0, 13 + 3 * 256).$frame.$frame.';'), [255, 255, 255], $library);
+    }
+
+    public function test_imagick_takes_the_first_picture_of_a_gif_in_the_size_of_the_gif(): void
+    {
+        if (! extension_loaded('imagick')) {
+            $this->markTestSkipped('The imagick extension is not installed.');
+        }
+
+        $first = self::image(300, 200, 'gif');
+        $head = 13 + 3 * 256;
+        // Without the extension that says how long each one is shown, so that it does not count as an animation.
+        $gif = substr($first, 0, $head).substr($first, $head, -1).substr(self::image(1, 1, 'gif'), $head);
+        $image = MediaVariants::imagick('image/gif', substr_replace($gif, pack('vv', 600, 400), 6, 4));
+
+        $this->assertSame([600, 400, [480, 'share', 600]], [$image['width'], $image['height'], array_keys($image['copies'])]);
+        $copy = imagecreatefromstring($image['copies'][600]) ?: throw new RuntimeException('Not an image.');
+        $this->assertGreaterThan(200, imagecolorsforindex($copy, (int) imagecolorat($copy, 280, 20))['green']);
+    }
+
+    public function test_imagick_reads_only_the_type_that_the_image_has_in_the_library(): void
+    {
+        if (! extension_loaded('imagick')) {
+            $this->markTestSkipped('The imagick extension is not installed.');
+        }
+
+        foreach (['png', 'jpeg', 'webp', 'gif'] as $type) {
+            foreach (array_diff(['png', 'jpeg', 'webp', 'gif'], [$type]) as $content) {
+                try {
+                    MediaVariants::imagick("image/$type", self::image(10, 10, $content));
+                    $this->fail("It guessed $content for $type.");
+                } catch (ImagickException) {
+                    $this->addToAssertionCount(1);
+                }
+            }
         }
     }
 

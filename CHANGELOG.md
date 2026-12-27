@@ -123,6 +123,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - In the builder a click on a block under Add puts it at the end of the selected section also when the mouse moves a little, however long you press. It did nothing, or on a small window it made a new section.
 - Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
 - After a save that was refused, Checks counts only what there is to fix, and says each thing once.
+- On a server whose PHP has Imagick and not GD, an image is read only as the type that it has in the library, a GIF gets copies in its own size and no longer fills the disk when it holds many pictures, and a photo for print is measured in its own colours when it is chosen as the image behind the pages. An image that moves is refused there with either extension.
 
 ### Upgrade notes
 

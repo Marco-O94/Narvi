@@ -178,11 +178,12 @@ final class MediaVariants
      * The colours of an image, as the averages of 16 by 16 parts of it. What is transparent has the colour given.
      *
      * @param  array{int, int, int}  $under
+     * @param  'gd'|'imagick'|null  $library  null for the one that library() gives
      * @return list<array{int, int, int}>
      *
-     * @throws RuntimeException
+     * @throws Throwable
      */
-    public static function shades(Media $media, array $under): array
+    public static function shades(Media $media, array $under, ?string $library = null): array
     {
         // The smallest copy: what counts are large areas, and not the grain.
         $copy = $media->variants[0]['path'] ?? null;
@@ -191,7 +192,12 @@ final class MediaVariants
         $size = self::size($bytes);
         $side = 16;
 
-        if (self::library($mimeType) === 'imagick') {
+        // Its first picture says nothing about the others. An AVIF that stays as uploaded may be one that is only turned.
+        if ($mimeType !== 'image/avif' && self::mustStayAsUploaded($mimeType, $bytes)) {
+            throw new RuntimeException('The image moves.');
+        }
+
+        if (($library ?? self::library($mimeType)) === 'imagick') {
             $image = self::read($mimeType, $bytes);
             $image->setImageBackgroundColor(vsprintf('rgb(%d,%d,%d)', $under));
             $image->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
@@ -349,10 +355,6 @@ final class MediaVariants
         $image->setImageOrientation(self::orientation($mimeType, $bytes));
         $image->autoOrient();
 
-        if ($image->getImageColorspace() === Imagick::COLORSPACE_CMYK) {
-            $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
-        }
-
         [$width, $height] = [$image->getImageWidth(), $image->getImageHeight()];
         $copies = [];
 
@@ -388,8 +390,19 @@ final class MediaVariants
         Imagick::setResourceLimit(Imagick::RESOURCETYPE_MAP, 0);
 
         $image = new Imagick;
-        // Naming the format keeps ImageMagick from guessing one that runs other programs.
-        $image->readImageBlob($bytes, self::format($mimeType).':image');
+        // Naming the format keeps ImageMagick from guessing one that runs other programs: only here, because it guesses in spite of the
+        // name that readImageBlob() takes. And only the first picture: a small GIF can hold hundreds that fill the disk.
+        $image->setFilename(self::format($mimeType).':image[0]');
+        $image->readImageBlob($bytes);
+        // It would also name the format of the copies.
+        $image->setFilename('');
+
+        // The picture of a GIF can be smaller than the GIF.
+        $image = $mimeType === 'image/gif' ? $image->coalesceImages() : $image;
+
+        if ($image->getImageColorspace() === Imagick::COLORSPACE_CMYK) {
+            $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        }
 
         return $image;
     }
