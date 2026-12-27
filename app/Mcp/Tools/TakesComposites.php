@@ -35,7 +35,7 @@ trait TakesComposites
             'replace' => $schema->boolean()->default(false)
                 ->description('true replaces a different block of this type that was installed before, on every page that uses it.'),
         ])->withoutAdditionalProperties())
-            ->description('New composite blocks that "blocks" uses, installed together with the page: all or nothing. A block of kind "markup" goes here too, where "agents_send_markup" of get_site is true, and visitors see it once an administrator approves it. Send one when no block of list_blocks shows what the design needs, built from core/section, core/box, core/stack, core/grid, core/styled-text, core/badge and the others. They may use each other, in any order. One that is installed already with the same content is left as it is. Over HTTP this needs the scope "admin".');
+            ->description('New composite blocks that "blocks" uses, installed together with the page: all or nothing. A block of kind "markup" goes here too, where "agents_send_markup" of get_site is true, and visitors see it once an administrator approves it. A block with code does not: send it with submit_block before the page. Send one when no block of list_blocks shows what the design needs, built from core/section, core/box, core/stack, core/grid, core/styled-text, core/badge and the others. They may use each other, in any order. One that is installed already with the same content is left as it is. Over HTTP this needs the scope "admin".');
     }
 
     /**

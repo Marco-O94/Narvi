@@ -344,6 +344,7 @@
         "List every installed block",
         "Read one block in full",
         "Add a block made of other blocks, or replace one that was added",
+        "Send a block with code for an administrator to approve",
         "Remove for good a block that was added to the site",
         "List the images uploaded to the site, newest first unless \"sort\" says otherwise",
         "Write the default alternative text of an image of the library",

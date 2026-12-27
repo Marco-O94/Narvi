@@ -2,6 +2,7 @@
 // of the build, because the frame has no network and nothing of the panel. See components/blocks/code-preview.tsx.
 import { Component, StrictMode } from 'react';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { ActionScope } from '@/blocks/actions';
 import { components } from '@/blocks/components';
@@ -70,27 +71,31 @@ async function start({ type, built, examples }: Work) {
         (await import(/* @vite-ignore */ file)) as Built,
     );
 
-    createRoot(document.getElementById('app')!).render(
-        <StrictMode>
-            <MovementScope isStill={false}>
-                {examples.map(({ name, tree }) => (
-                    <section
-                        key={name}
-                        aria-label={name}
-                        className="@container p-6 text-foreground"
-                    >
-                        <ExampleBoundary name={name}>
-                            <ActionScope>
-                                <RenderBlock
-                                    node={tree}
-                                    components={components}
-                                />
-                            </ActionScope>
-                        </ExampleBoundary>
-                    </section>
-                ))}
-            </MovementScope>
-        </StrictMode>,
+    const root = createRoot(document.getElementById('app')!);
+    // At once: what the frame says first is after every example was tried.
+    flushSync(() =>
+        root.render(
+            <StrictMode>
+                <MovementScope isStill={false}>
+                    {examples.map(({ name, tree }) => (
+                        <section
+                            key={name}
+                            aria-label={name}
+                            className="@container p-6 text-foreground"
+                        >
+                            <ExampleBoundary name={name}>
+                                <ActionScope>
+                                    <RenderBlock
+                                        node={tree}
+                                        components={components}
+                                    />
+                                </ActionScope>
+                            </ExampleBoundary>
+                        </section>
+                    ))}
+                </MovementScope>
+            </StrictMode>,
+        ),
     );
 
     new ResizeObserver(tell).observe(document.documentElement);

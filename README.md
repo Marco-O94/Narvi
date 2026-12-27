@@ -30,21 +30,21 @@
 ---
 
 A site is assembled from blocks, each described by a JSON Schema, and modules add optional features.
-The agent writes configuration, never code, and every write is validated.
+The agent writes configuration, and every write is validated. Code that it sends runs only after a person approved it.
 
 > **Status: early.** Blocks, block packages, pages, the visual builder, the site header and footer, the media library,
 > modules and an MCP server, local and over HTTP, exist. See [Design](#design) for what does not yet.
 
 ## How it works
 
-| Piece              | What it is                                                                                                                                                                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, and a markup block holds HTML, SVG and CSS from closed lists: both are installed at runtime without a build, and an administrator approves each of the second kind before visitors see it |
-| **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                                                                                                                                                                       |
-| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. A contact form, what helps a site to be found, a shop, bookings                                                                                                                                                       |
-| **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                                                                                                                                                                               |
-| **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                                                                                                                                                                           |
-| **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                                                                                                                                                                                 |
+| Piece              | What it is                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Blocks**         | The parts of a page. A primitive is a React component with a schema and fixtures; a composite is a JSON tree of other blocks, and a markup block holds HTML, SVG and CSS from closed lists: both are installed at runtime without a build. An administrator approves each markup block before visitors see it, and so each primitive that came in at runtime |
+| **Pages**          | A tree of blocks in one JSONB column, with drafts, history, a trash and redirects                                                                                                                                                                                                                                                                            |
+| **Modules**        | Optional functions that come with every release, turned on or off in the panel under Marketplace. A contact form, what helps a site to be found, a shop, bookings                                                                                                                                                                                            |
+| **Admin panel**    | Pages, media, blocks, site settings, users and access tokens, at `/admin`                                                                                                                                                                                                                                                                                    |
+| **MCP server**     | How an agent reads and writes the site, locally or over HTTP with scoped tokens. Every write supports a dry run and is logged                                                                                                                                                                                                                                |
+| **`narvi:verify`** | The single gate for blocks: schema, fixtures, rendering, accessibility and source rules                                                                                                                                                                                                                                                                      |
 
 ## Quick start
 
@@ -103,7 +103,7 @@ a [sitemap, `robots.txt` and tags for search engines and shared links](docs/site
 [error pages](docs/install.md#error-pages) for visitors and for the panel,
 a [history](docs/pages.md#revisions-and-history) of both with restore, and writes that never overwrite a change made in the meantime,
 [pages](docs/mcp.md#paging) in the lists of the panel and of the MCP server that grow, with a search where there is much to find, a [cache](docs/install.md#caches) of the checked blocks,
-[composite and markup blocks installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
+[composite blocks, markup blocks and blocks with code installed at runtime](docs/blocks.md#installing-blocks-at-runtime) from the block catalogue of the
 admin panel or by an agent, also [in the call that saves a page](docs/mcp.md#composites-with-a-page), [modules](docs/modules.md) with a contact form as the first one, [turned on and off](docs/modules.md#on-and-off) in the panel, the [media library](docs/media.md) for images, shown to visitors at the right size, and the [MCP server](docs/mcp.md), local
 and over HTTP with access tokens, and [updates](docs/updates.md) from the panel, in the terminal or at night, from signed releases.
 A [shop](docs/modules.md#the-shop-module) with a catalogue, sales channels, a cart, payments with Stripe, PayPal and Klarna, orders, refunds and mails, which opens to visitors once a person has set [what selling needs](docs/modules.md#before-you-sell).
@@ -112,7 +112,7 @@ Not built yet: OAuth for the MCP server, caching public pages in a proxy or CDN.
 
 - **Modules** are Composer packages that add blocks, panel pages, MCP tools and more through one registry.
 - **Pages** are a tree of blocks stored in one JSONB column; each block carries its `type` and `version`.
-- **Primitive blocks** are React components with a schema and fixtures.
+- **Primitive blocks** are React components with a schema and fixtures. They come with the code, behind a review. One that an agent sends to a running site is held: it runs for visitors only once the checks passed and an administrator approved its source.
 - **Composite blocks** are JSON compositions of primitives, created at runtime without a build.
 - **Markup blocks** are HTML, SVG and CSS from closed lists, without script. One that came in at runtime waits until an administrator approves it.
 - **The theme** is data too: a few choices from lists and four colours, checked for contrast. Every block follows it.

@@ -8,7 +8,7 @@ metadata:
 
 # Build a Narvi page
 
-A page is a list of blocks, written as JSON. You never write code, and HTML and CSS only in a [markup block](#draw-something-of-its-own), where the site allows it. Use the tools of the `narvi` MCP
+A page is a list of blocks, written as JSON. HTML and CSS go only in a [markup block](#draw-something-of-its-own), and code only in a [block with code](#add-behaviour), each where the site allows it. Use the tools of the `narvi` MCP
 server. If you do not have them, connect it in one of two ways, as [docs/mcp.md](../../../docs/mcp.md) says:
 
 - **Local**, when you can run commands on the site: the client starts `php artisan mcp:start narvi`. Every tool works.
@@ -57,8 +57,7 @@ You can make nearly any design with JSON. Follow this order, and stop at the fir
 3. **Layout blocks.** `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`, for what no ready-made block shows.
 4. **Your own composites**, sent [in the same call as the page](#design-something-new). There is nothing to install first.
 5. **A markup block**, for a drawing or a layout that no block and no composite can show, such as an illustration, a diagram or parts that overlap in their own way. Never for behaviour, and only where the site allows it: see [Draw something of its own](#draw-something-of-its-own).
-6. **Code, only for behaviour** that no block has, such as a cart. You cannot add it here: tell the user that a developer must write a primitive block in the
-   repository, with the `narvi-create-block` skill and a review. Never fake it with something that only looks like it.
+6. **A block with code, only for behaviour** or a drawing over time that nothing above has, and only where the site allows it: see [Add behaviour](#add-behaviour). Never fake it with something that only looks like it.
 
 ## Set the look
 
@@ -357,6 +356,18 @@ A markup block is HTML, SVG and CSS from closed lists, without script. Use it la
 
 Never replace a markup block that visitors see: it disappears from every page until the new content is approved. Send the new one under another type, and put it in the pages after the approval. When one is `refused`, ask the user what to change: the same content sent again stays refused.
 
+## Add behaviour
+
+Tabs, windows, galleries, carousels, countdowns and actions between blocks, such as a photo that opens a window, are there already: use them. For other behaviour, or a drawing that moves, send a block with code. It runs for visitors only once an administrator approved it.
+
+1. **Look at `agents_send_code` in `get_site`.** While it is `false`, `submit_block` is refused with the rule `not_allowed`. Build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send blocks with code**.
+2. **Write the block** as the `narvi-create-block` skill says, with a **`fallback`**: a tree of other blocks that says the same without the behaviour.
+3. **Send it** with `submit_block`, first with `dry_run: true`. It needs the scope `admin`.
+4. **Build the page so that it works with the fallback**, and save it. It can be published before the approval: visitors then get the fallback, and the warning `approval` stays.
+5. **Give the user the `review_url`**, and say what visitors see until then. `review` in `get_block` says when it is `approved`, and `checks` and `violations` what to correct when it did not pass.
+
+Never replace a block with code that visitors see: they lose it until the new content is approved. Send the new one under another type. What needs a server, such as payments or bookings, is a module and no block: see `list_modules`.
+
 ## The header and the footer
 
 They belong to the site, not to a page: set them **once** with `save_site`, and every page shows them, except those with `layout: "blank"`. The rules are in
@@ -580,12 +591,12 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `texts`                             | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                                      |
 | `path`                              | The application now uses the path of the page. Ask the user for another, then save                                                                                                        |
 | `forbidden`                         | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                                                   |
-| `not_allowed`                       | The site takes no markup block from an agent. [Build it without, and tell the user](#draw-something-of-its-own)                                                                           |
+| `not_allowed`                       | The site takes no markup block, or no block with code, from an agent. [Build it without, and tell the user](#draw-something-of-its-own)                                                   |
 | any other, on `/markup` or `/style` | A mistake in a markup block that you sent: correct what the message names. The `narvi-verify-block` skill lists the rules                                                                 |
 | `person`                            | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                                                     |
 | `internal`                          | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                                                    |
 | any other, on `props`               | Compare the value with the schema from `get_block`                                                                                                                                        |
 | any other, on a block               | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`                                   |
 
-Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code, such as a cart,
-say so. Do not force it into a block made for something else.
+Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code,
+see [Add behaviour](#add-behaviour). Do not force it into a block made for something else.

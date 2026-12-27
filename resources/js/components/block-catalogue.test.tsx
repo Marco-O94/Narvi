@@ -121,6 +121,8 @@ const heading = {
     data: null,
     tree: null,
     written: null,
+    fallback: null,
+    code: null,
     review: null,
     fixtures: [example('minimal'), example('page-title')],
     props: {
@@ -315,6 +317,7 @@ const sent = {
         sentAt: '2026-12-27T10:00:00Z',
         reviewer: null,
         reviewedAt: null,
+        violations: null,
     },
 };
 

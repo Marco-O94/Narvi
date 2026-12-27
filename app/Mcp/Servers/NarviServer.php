@@ -37,6 +37,7 @@ use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
+use App\Mcp\Tools\SubmitBlock;
 use App\Mcp\Tools\TranslatePage;
 use App\Mcp\Tools\UploadMedia;
 use App\Mcp\Tools\ValidatePage;
@@ -73,7 +74,7 @@ use Throwable;
 #[Name('Narvi')]
 #[Version(Narvi::VERSION)]
 #[Instructions(<<<'MARKDOWN'
-    Narvi is a CMS. A page is a list of blocks, and you build it with JSON only: never code. HTML and CSS go only in a block of kind "markup", where the site allows it.
+    Narvi is a CMS. A page is a list of blocks, and you build it with JSON. HTML and CSS go only in a block of kind "markup", and code only in a block sent with submit_block, each where the site allows it.
 
     To build a page:
     1. list_blocks: see which blocks are installed.
@@ -88,7 +89,7 @@ use Throwable;
     2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section. A photo behind a text is the "backgroundImage" of a core/section or a core/box.
     3. When such a part repeats or deserves a name, define it as a composite block, which is a JSON tree of other blocks, and send its definition in "composites" of the same save_page call that uses it. No separate install. validate_page takes them too.
     4. For a drawing or a layout that neither shows, and only while "agents_send_markup" in get_site is true, write a block of kind "markup": HTML, SVG and CSS from closed lists, sent with "composites" or install_block. Visitors see nothing in its place until an administrator approves it in the admin panel, and each new content waits again: tell the user, and say what the page is without it. No tool approves a block or changes that setting. While it is false, do without, and tell the user what is missing.
-    5. Tabs, a window that opens over the page, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
+    5. Tabs, a window that opens over the page, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. For other behaviour, and only while "agents_send_code" in get_site is true, send a block with code with submit_block. It runs for visitors only once an administrator approves it in the admin panel: give the user its "review_url". Give it a "fallback", a tree of other blocks that says the same, and build the page so that it works with that. While the setting is false, do without, and tell the user what is missing.
 
     To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
 
@@ -120,7 +121,7 @@ use Throwable;
 
     delete_page moves a page to the trash for 30 days: list_deleted_pages shows it and restore_deleted_page brings it back. purge_deleted_page removes it for good, so call it only when the user asks.
 
-    install_block adds or replaces one composite or markup block without a page, such as one for the header or the footer. It cannot add behaviour. remove_block removes it again.
+    install_block adds or replaces one composite or markup block without a page, such as one for the header or the footer. A block with code goes through submit_block. remove_block removes either again.
 
     get_updates says whether a newer release of Narvi is available. You cannot install one: tell the user, who does it in the admin panel, under Updates.
 
@@ -143,6 +144,7 @@ class NarviServer extends Server
         ListBlocks::class,
         GetBlock::class,
         InstallBlock::class,
+        SubmitBlock::class,
         RemoveBlock::class,
         ListMedia::class,
         DescribeMedia::class,

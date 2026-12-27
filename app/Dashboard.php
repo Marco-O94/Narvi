@@ -31,7 +31,7 @@ final readonly class Dashboard
     ];
 
     private const array CORE = [
-        'core/needs-attention' => ['title' => 'Needs attention', 'description' => 'What waits for a person: a new release, accounts and markup blocks to approve, versions that an agent proposes, unread messages. Not there while nothing waits.'],
+        'core/needs-attention' => ['title' => 'Needs attention', 'description' => 'What waits for a person: a new release, accounts and blocks to approve, versions that an agent proposes, unread messages. Not there while nothing waits.'],
         'core/server-rendering' => ['title' => 'Server-side rendering', 'description' => 'Warns administrators when the pages have no text without JavaScript. Not there while all is well. A local site starts without it.'],
         'core/setup' => ['title' => 'Set up your site', 'description' => 'The steps that are left to an administrator, those of the modules included. Not there once every step is done.'],
         'core/recent-pages' => ['title' => 'Recent pages', 'description' => 'The five pages that changed last.'],

@@ -15,7 +15,7 @@ An agent builds with the first of these that is enough:
 | Pages, the theme, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
 | Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | In part: the [actions between blocks](docs/blocks.md#actions-between-blocks) |
 | Markup and style of its own, without script | Blocks of kind `markup` through the MCP server, with the scope `admin`, off until an administrator turns it on in the panel. Filtered, kept inside its block, and shown to visitors once an administrator approved exactly that content | Yes |
-| A block with code | A package that waits where no visitor sees it. The source rules check it, and an administrator who saw its source and its preview turns it on | No |
+| A block with code | `submit_block` of the MCP server, with the scope `admin`, off until an administrator turns it on in the panel, or a package in the panel. Held where no visitor gets it: the source rules check it, and it runs for visitors once an administrator, who saw its source and its preview, approved exactly that content | Yes |
 | Anything else | This repository, behind review and `narvi:verify` | Yes |
 
 A text that people read is always a prop, never part of markup or code: the builder edits it and `translate_page` translates it.
@@ -94,11 +94,11 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/MediaVariants.php`                                | Makes the copies of an uploaded image: smaller ones, one for shared links and the icons. `Media::images()` gives the smaller ones to a page, and `BlockImage` shows them                                                            |
 | `app/MediaUses.php`                                    | Where each image of the library is used, in the core and in the modules, for its details, for a refusal to delete it and for the list of those that nothing uses                                                                                       |
 | `app/Models/Proposal.php`                              | The version of a public page that an agent proposes, until a person accepts or refuses it                                                                                     |
-| `app/Models/BlockReview.php` | Who sent a markup block at runtime and what an administrator said of it, tied to a hash of the content. `BlockRegistry::expand()` leaves out a block that `isHeld()`, for every reader at once, and only `BlockController` answers |
+| `app/Models/BlockReview.php` | Who sent a markup block or a block with code at runtime and what an administrator said of it, tied to a hash of the content. Of one with code also what the checks found, and the address of its built file, in `storage/app/public/blocks/` while visitors get it: `App\Models\BlockVersion` keeps that file and the source of the last 10 approvals. `BlockRegistry::expand()` leaves out a block that `isHeld()`, for every reader at once, and only `BlockController` answers |
 | `app/Models/Redirect.php`                              | The paths that lead to a page, or that are gone for good. `Page::save(['keep_redirect' => true])` makes one, and `Redirect::add()` one written by hand                                                   |
 | `app/Rules/PagePath.php`                               | Which paths a page may take. `RedirectPath.php` is for the source of a redirect                                                                                                                                                   |
 | `blocks/<namespace>/<name>/`                           | The blocks. `blocks/core/` holds Narvi's own                                                                                                                                  |
-| `storage/app/blocks/`                                  | The composites and the markup blocks installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
+| `storage/app/blocks/`                                  | The composites, the markup blocks and the blocks with code installed at runtime. Not in the repository: only `Installer` writes there                                                                                     |
 | `storage/app/public/media/`                            | The uploaded images and their smaller copies, served at `/storage/media/`. Not in the repository: only `MediaUpload` and `MediaVariants` write there                      |
 | `resources/js/pages/modules/`, `resources/js/measurement/`, `blocks/<module>/`      | Copies made by `narvi:modules:publish`: edit the module, not these                                                                                                            |
 | `resources/js/components/motion.tsx`                   | Every movement of the panel but those of the builder, off for who asked for less. Not for blocks, layouts or the public site                                                   |
@@ -133,7 +133,7 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 - A block directory holds `block.json`, `fixtures.json` and, for a primitive, `index.tsx`. Nothing else.
 - The type is `<namespace>/<name>` and matches the directory. `core` is for the blocks shipped with Narvi,
   which live in this repository, a site's own blocks use the `site` namespace, and the name of a module is for its blocks.
-- Only a composite and a markup block can be installed at runtime, without a build. Every way in goes through
+- A composite, a markup block and, in the namespace `site`, a block with code can come in at runtime, without a build. The last two wait for an administrator. Every way in goes through
   `Narvi\Core\Blocks\Installer`: never write to `storage/app/blocks/` another way.
 - `contract` and `version` are both `1`: no other value is accepted yet.
 - `props` is a closed subset of JSON Schema: every object is closed, every array has `maxItems`,

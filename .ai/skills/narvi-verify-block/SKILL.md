@@ -24,7 +24,7 @@ php artisan narvi:verify --json
 - It exits with 1 when there is a violation.
 - `--no-execute` skips the checks that run components: `types`, `render` and `a11y`. The rules on the component source still
   run, but they need Node: without it the report lists "Component source" in `skipped`. Blocks installed at runtime are checked the
-  same way, by `install_block` and by the upload in the admin panel, not by this command. It does not prove that a block of this repository works.
+  same way, by `install_block`, by `submit_block` for one with code and by the upload in the admin panel, not by this command. Of one with code the rules on the source, the build and each example also run in the browser of the administrator who reviews it, and `get_block` gives what they found in `checks` and `violations`, with the rules below, `build` and `render`. It does not prove that a block of this repository works.
 - The rules on the component source need Node and its dependencies (`npm install`). The execution checks also need a POSIX system.
 
 ## Read the report

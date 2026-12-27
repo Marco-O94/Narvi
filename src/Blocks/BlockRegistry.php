@@ -195,7 +195,8 @@ final readonly class BlockRegistry
     }
 
     /**
-     * What the builder of the admin panel needs to know about each block that an author can use.
+     * What the builder of the admin panel needs to know about each block that an author can use, and about each one with code that came in at
+     * runtime and is held: a page may use it already, and its fallback stands there.
      *
      * @return list<array<string, mixed>>
      */
@@ -214,8 +215,8 @@ final readonly class BlockRegistry
             ...$block->data === null ? [] : ['data' => $block->data->source],
             ...$block->actions === [] ? [] : ['actions' => $block->actions],
             // Only where the build has no component for it: the panel shows this in its place.
-            ...$block->isSent() ? ['fallback' => $block->fallback] : [],
-        ], array_values(array_filter($this->blocks, fn (BlockDefinition $block): bool => ! $block->isHeld())));
+            ...$block->isSent() ? ['fallback' => $block->fallback, 'held' => $block->isHeld()] : [],
+        ], array_values(array_filter($this->blocks, fn (BlockDefinition $block): bool => $block->isSent() || ! $block->isHeld())));
     }
 
     /**

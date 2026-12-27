@@ -32,6 +32,8 @@
         "permission to train AI models",
         "who may publish",
         "whether agents may send markup blocks",
+        "whether agents may send blocks with code",
+        "whether blocks with code run",
         "header and footer in other languages",
         "Type of the block"
     ],

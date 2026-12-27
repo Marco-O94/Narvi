@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BlockPackageRequest;
 use App\Models\BlockReview;
+use App\Models\BlockVersion;
 use App\Models\Page;
 use App\Models\Proposal;
 use App\PublicPage;
 use App\Site;
 use App\StoredText;
+use App\Theme;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -67,7 +71,7 @@ class BlockController extends Controller
 
         $budget = BlockRegistry::MAX_BLOCKS;
         $bytes = BlockRegistry::MAX_BYTES;
-        $types = [...$block->children, ...($block->tree === null ? [] : self::types($block->tree))];
+        $types = [...$block->children, ...($block->inner() === null ? [] : self::types($block->inner()))];
 
         return Inertia::render('admin/blocks/show', [
             'canManage' => $request->user()?->can('administer') === true,
@@ -81,8 +85,10 @@ class BlockController extends Controller
                 'children' => $block->children,
                 'data' => $block->data->source ?? null,
                 'tree' => $block->tree,
+                'fallback' => $block->isSent() ? $block->fallback : null,
                 'written' => $block->written,
                 'review' => $this->review($block),
+                'code' => $block->isSent() && $request->user()?->can('administer') === true ? $this->code($block, $registry) : null,
                 'fixtures' => $this->examples($registry, $block, $block->fixtures, $budget, $bytes),
             ],
             // The blocks of the tree and those it can hold that are there, for their names.
@@ -99,8 +105,10 @@ class BlockController extends Controller
         // For an approval, the content that the administrator looked at before the password.
         $hash = $request->query('approve');
 
-        if ($hash === null || $hash === ($registry->blocks["$namespace/$name"] ?? null)?->hash) {
-            // Which dialog, on a screen with more than one: "approve", or the one that changes the files.
+        if (ctype_digit($version = $request->query('version'))) {
+            Inertia::flash('unlocked', "version $version");
+        } elseif ($hash === null || $hash === ($registry->blocks["$namespace/$name"] ?? null)?->hash) {
+            // Which dialog, on a screen with more than one: "approve", "version" with an id, or the one that changes the files.
             Inertia::flash('unlocked', $hash === null ? true : 'approve');
         } else {
             Inertia::flash('toast', ['type' => 'warning', 'message' => __('This block was replaced after you opened it. Look at what it is now, and approve it only then.')]);
@@ -156,12 +164,106 @@ class BlockController extends Controller
         }
     }
 
-    public function approve(string $namespace, string $name, string $hash, BlockRegistry $registry): RedirectResponse
+    public function approve(string $namespace, string $name, string $hash, Request $request, BlockRegistry $registry): RedirectResponse
     {
-        BlockReview::answer($this->reviewable($registry, "$namespace/$name", $hash), 'approved');
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Approved. Visitors see :type on the pages that use it.', ['type' => "$namespace/$name"])]);
+        $block = $this->reviewable($registry, "$namespace/$name", $hash);
+
+        if ($block->isSent()) {
+            $this->approveCode($block, $request);
+        } else {
+            BlockReview::answer($block, 'approved');
+        }
+
+        return $this->approved($block->type);
+    }
+
+    /**
+     * A block with code is approved with the file that the browser built from its source, and only once the checks passed.
+     */
+    private function approveCode(BlockDefinition $block, Request $request): void
+    {
+        if (BlockReview::query()->firstWhere(['type' => $block->type, 'hash' => $block->hash])?->violations !== []) {
+            throw ValidationException::withMessages(['checks' => __('The checks of this block did not pass, so it cannot be approved. Wait until they end, or have what they found corrected.')]);
+        }
+
+        $built = $request->validate([
+            'built' => ['required', 'string', 'not_regex:/\x00/', fn (string $attribute, mixed $value, Closure $fail) => is_string($value) && strlen($value) > BlockVersion::MAX_BUILT ? $fail(__('The built file is larger than :size KB.', ['size' => intdiv(BlockVersion::MAX_BUILT, 1024)])) : null],
+        ])['built'];
+        $files = self::files($block);
+
+        try {
+            // Another process may have replaced the files since the registry read them.
+            $isSame = (new BlockLoader)->load($block->directory, installed: true)->hash === $block->hash;
+        } catch (InvalidBlock) {
+            $isSame = false;
+        }
+
+        $isSame ? BlockReview::run($block, $files, $built) : throw self::replaced();
+    }
+
+    private function approved(string $type): RedirectResponse
+    {
+        // Read again: what visitors get now, which for one with code depends on the switch of the site too.
+        Inertia::flash('toast', app(BlockRegistry::class)->blocks[$type]->isHeld()
+            ? ['type' => 'warning', 'message' => __('Approved, but visitors do not see :type yet: “Run blocks with code” is off under Site, Identity, or its file could not be written.', ['type' => $type])]
+            : ['type' => 'success', 'message' => __('Approved. Visitors see :type on the pages that use it.', ['type' => $type])]);
+
+        return redirect()->route('admin.blocks.show', explode('/', $type));
+    }
+
+    /**
+     * Keep what the checks found in the browser of the administrator, for the approval and for who wrote the block.
+     */
+    public function check(string $namespace, string $name, string $hash, Request $request, BlockRegistry $registry): RedirectResponse
+    {
+        $block = $this->reviewable($registry, "$namespace/$name", $hash);
+
+        abort_unless($block->isSent(), 404);
+
+        $text = fn (int $max): array => ['present', 'nullable', 'string', "max:$max", 'not_regex:/\x00/'];
+        $violations = $request->validate([
+            'violations' => ['present', 'array', 'list', 'max:100'],
+            'violations.*' => ['array:file,path,rule,message'],
+            'violations.*.file' => ['required', 'in:'.implode(',', [BlockLoader::MANIFEST, BlockLoader::FIXTURES, BlockLoader::COMPONENT])],
+            'violations.*.path' => $text(500),
+            'violations.*.rule' => $text(50),
+            'violations.*.message' => $text(2000),
+        ])['violations'];
+
+        // An empty text arrives as null.
+        BlockReview::note($block, ['violations' => array_map(fn (array $violation): array => array_map(strval(...), $violation), $violations)]);
 
         return redirect()->route('admin.blocks.show', [$namespace, $name]);
+    }
+
+    /**
+     * Put a version that was approved before in place of the block there is, at once.
+     */
+    public function goBack(string $namespace, string $name, int $version, Installer $installer): RedirectResponse
+    {
+        $version = BlockVersion::query()->where('type', "$namespace/$name")->findOrFail($version);
+
+        // The files and the approval together, or none of them.
+        $violations = $installer->together(fn (): array => DB::transaction(function () use ($installer, $version): array {
+            $block = null;
+            $violations = $installer->install([$version->type => $version->files], inspect: function (BlockRegistry $future) use ($version, &$block): array {
+                $block = $future->blocks[$version->type];
+
+                return [];
+            });
+
+            if ($violations === [] && $block !== null) {
+                BlockReview::run($block, $version->files, $version->built);
+            }
+
+            return $violations;
+        }));
+
+        if ($violations !== []) {
+            $this->refuse($violations);
+        }
+
+        return $this->approved($version->type);
     }
 
     public function refuseReview(string $namespace, string $name, string $hash, BlockRegistry $registry): RedirectResponse
@@ -191,11 +293,54 @@ class BlockController extends Controller
 
         return $hash === null || $block->hash === $hash
             ? $block
-            : throw ValidationException::withMessages(['hash' => __('This block was replaced after you opened it. Close this, and look at what it is now.')]);
+            : throw self::replaced();
+    }
+
+    private static function replaced(): ValidationException
+    {
+        return ValidationException::withMessages(['hash' => __('This block was replaced after you opened it. Close this, and look at what it is now.')]);
     }
 
     /**
-     * What an administrator said of a markup block, and who sent it. Null for a block that needs no approval.
+     * @return array<string, string> the content of the three files of a block with code, by name
+     */
+    private static function files(BlockDefinition $block): array
+    {
+        return array_map(fn (string $file): string => (string) file_get_contents("$block->directory/$file"), array_combine($names = [BlockLoader::COMPONENT, BlockLoader::MANIFEST, BlockLoader::FIXTURES], $names));
+    }
+
+    /**
+     * What an administrator needs to check, build, look at and compare a block with code. Its code runs only in the frame of the screen.
+     *
+     * @return array<string, mixed>
+     */
+    private function code(BlockDefinition $block, BlockRegistry $registry): array
+    {
+        $versions = BlockVersion::query()->with('user:id,name')->where('type', $block->type)->latest('approved_at')->latest('id')->get(['id', 'type', 'hash', 'user_id', 'approved_at']);
+        $before = $versions->firstWhere(fn (BlockVersion $version): bool => $version->hash !== $block->hash);
+        $revealed = $registry->revealed();
+        $budget = BlockRegistry::MAX_BLOCKS;
+        $bytes = BlockRegistry::MAX_BYTES;
+
+        return [
+            'files' => self::files($block),
+            // The version that was approved before this content, to compare with.
+            'before' => $before === null ? null : BlockVersion::query()->whereKey($before->id)->sole()->files,
+            'examples' => $this->examples($revealed, $revealed->blocks[$block->type], $block->fixtures, $budget, $bytes),
+            'theme' => Theme::css(Site::current()->theme),
+            // Approved, and still not shown: the switch of the site is off.
+            'isOff' => $block->review === 'approved' && $block->isHeld(),
+            'versions' => $versions->map(fn (BlockVersion $version): array => [
+                'id' => $version->id,
+                'isCurrent' => $version->hash === $block->hash && $block->review === 'approved',
+                'user' => $version->user?->name,
+                'at' => $version->approved_at,
+            ])->all(),
+        ];
+    }
+
+    /**
+     * What an administrator said of a block, and who sent it. Null for a block that needs no approval.
      *
      * @return array<string, mixed>|null
      */
@@ -216,6 +361,8 @@ class BlockController extends Controller
             'sentAt' => $review?->created_at,
             'reviewer' => $review?->reviewer?->name,
             'reviewedAt' => $review?->reviewed_at,
+            // Only of a block with code: null until the checks ran.
+            'violations' => $review?->violations,
         ];
     }
 
@@ -347,7 +494,7 @@ class BlockController extends Controller
             [$says, $href] = match (true) {
                 $violation->rule === 'in_use' => [__('The :name uses this block.', ['name' => $place['name']]), $place['href']],
                 $violation->file === 'package' => [StoredText::inPanel($violation->message), null],
-                preg_match('~^(.+)/((?:block|fixtures)\.json)$~D', $violation->file, $file) === 1 => [$violation->path === ''
+                preg_match('~^(.+)/((?:block|fixtures)\.json|index\.tsx)$~D', $violation->file, $file) === 1 => [$violation->path === ''
                     ? __('In the block ":type": :message. See in :file.', ['type' => $file[1], 'message' => $message, 'file' => $file[2]])
                     : __('In the block ":type": :message. See :path in :file.', ['type' => $file[1], 'message' => $message, 'path' => $violation->path, 'file' => $file[2]]), null],
                 // Something of the site that would break, which the message names as the Installer does.

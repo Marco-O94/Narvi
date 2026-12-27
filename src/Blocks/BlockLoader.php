@@ -54,7 +54,7 @@ final class BlockLoader
 
         // Whoever sends only the JSON of a primitive took a way in that is not for code. Alone, because to fix whatever else is wrong with it would lead nowhere.
         if ($installed && ($manifest->kind ?? null) === 'primitive' && ! file_exists($directory.'/'.self::COMPONENT)) {
-            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite or a markup block can be installed in this way. A primitive is code, and its index.tsx is missing.', $manifest->kind)]);
+            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite or a markup block can be installed in this way. A primitive is code, and its index.tsx is missing: an agent sends the three files together with submit_block, and a package holds all three.', $manifest->kind)]);
         }
 
         [$fixtures, $fixtureViolations] = $this->read($directory, self::FIXTURES, 'fixtures.json');
@@ -181,6 +181,7 @@ final class BlockLoader
         return match (true) {
             $namespace === 'core' => [new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi. Use "site".', $manifest->type)],
             in_array($namespace, $this->reserved, true) => [new Violation(self::MANIFEST, '/type', 'namespace', "The \"$namespace\" namespace is for the blocks of the module \"$namespace\".", $manifest->type)],
+            $manifest->kind === 'primitive' && $namespace !== 'site' => [new Violation(self::MANIFEST, '/type', 'namespace', 'A block with code that comes in at runtime is in the namespace "site".', $manifest->type)],
             default => [],
         };
     }

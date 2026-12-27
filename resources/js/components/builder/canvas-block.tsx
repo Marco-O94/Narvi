@@ -147,7 +147,7 @@ function Drawn({
     const Block = componentOf(type);
 
     if (type?.fallback === null) {
-        return <StandIn title={type.title} />;
+        return <StandIn {...type} />;
     }
 
     if (!type || !Block) {
@@ -220,7 +220,7 @@ function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
     const Block = componentOf(type);
 
     if (type?.fallback === null) {
-        return <StandIn title={type.title} />;
+        return <StandIn {...type} />;
     }
 
     if (!Block || !type) {
@@ -284,11 +284,14 @@ const Missing = ({ children }: { children: ReactNode }) => (
 );
 
 /** In the place of a block whose code came in at runtime: it never runs here. */
-const StandIn = ({ title }: { title: string }) => (
+const StandIn = ({ title, held }: Pick<BlockType, 'title' | 'held'>) => (
     <p className="rounded-md border border-dashed border-current/45 p-4 font-sans text-sm text-current">
-        {t(':title is a block with code. It runs only on the public pages.', {
-            title,
-        })}
+        {t(
+            held
+                ? ':title is a block with code that visitors do not get now: an administrator has to approve it, or to turn on “Run blocks with code”. It has no fallback, so they see nothing here.'
+                : ':title is a block with code. It runs only on the public pages.',
+            { title },
+        )}
     </p>
 );
 

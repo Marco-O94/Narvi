@@ -7,6 +7,7 @@ use App\Mcp\Servers\NarviServer;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Revision;
+use App\PageWarnings;
 use App\RevisionConflict;
 use App\Site;
 use Closure;
@@ -139,7 +140,35 @@ abstract class NarviTool extends Tool
     }
 
     /**
-     * What visitors lose now, because a markup block that they see gets a new content that no administrator approved.
+     * What to know about a block that a call puts in place: that visitors do not see it yet, and what they lose.
+     *
+     * @return list<Violation>
+     */
+    protected static function warningsOf(string $type, BlockRegistry $future, BlockRegistry $current): array
+    {
+        return [...self::held($type, $future), ...self::lost([$type], $future, $current)];
+    }
+
+    /**
+     * Why visitors do not see a block, with the block as the file. Empty when they do.
+     *
+     * @return list<Violation>
+     */
+    protected static function held(string $type, BlockRegistry $registry): array
+    {
+        return array_map(fn (Violation $held): Violation => new Violation("$held->found/block.json", '', $held->rule, $held->message, $held->found), PageWarnings::held([(object) ['type' => $type, 'children' => []]], $registry));
+    }
+
+    /**
+     * Where an administrator looks at a block and answers.
+     */
+    protected static function reviewUrl(string $type): string
+    {
+        return Site::url(route('admin.blocks.show', explode('/', $type), false));
+    }
+
+    /**
+     * What visitors lose now, because a block that they see gets a new content that no administrator approved.
      *
      * @param  list<string>  $types  what the call puts in place. Ask before it does
      * @return list<Violation>
@@ -147,7 +176,7 @@ abstract class NarviTool extends Tool
     protected static function lost(array $types, BlockRegistry $future, BlockRegistry $current): array
     {
         return array_values(array_map(
-            fn (string $type): Violation => new Violation("$type/block.json", '', 'approval', "Visitors see the block \"$type\" now, and its new content waits for an administrator: until it is approved they see nothing in its place, on every page that uses it. To keep the present one until then, do not replace it: send the new one under another type, and put it in the pages once it is approved.", $type),
+            fn (string $type): Violation => new Violation("$type/block.json", '', 'approval', "Visitors see the block \"$type\" now, and its new content waits for an administrator: until it is approved they see ".($future->blocks[$type]->fallback === null ? 'nothing' : 'its fallback').' in its place, on every page that uses it. To keep the present one until then, do not replace it: send the new one under another type, and put it in the pages once it is approved.', $type),
             array_filter($types, fn (string $type): bool => ($future->blocks[$type] ?? null)?->isHeld() === true && ($current->blocks[$type] ?? null)?->isHeld() === false && self::isShown($type)),
         ));
     }
@@ -324,13 +353,13 @@ abstract class NarviTool extends Tool
     }
 
     /**
-     * The same for the definition of a composite and the blocks of its tree.
+     * The same for the definition of a composite and the blocks of its tree, and for a block with code and those of its fallback.
      *
      * @return list<array{path: string, added: array<string, mixed>}>
      */
     protected static function completeComposite(mixed $block, string $path): array
     {
-        return [...self::complete(['block' => $block], $path, false), ...self::complete(['tree' => $block->tree ?? null], "$path/block", false)];
+        return [...self::complete(['block' => $block], $path, false), ...self::complete(['tree' => $block->tree ?? null, 'fallback' => $block->fallback ?? null], "$path/block", false)];
     }
 
     /**

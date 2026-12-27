@@ -58,6 +58,7 @@ class NarviServerTest extends TestCase
             'list_blocks' => $readOnly,
             'get_block' => $readOnly,
             'install_block' => $write,
+            'submit_block' => $write,
             'remove_block' => $write,
             'list_media' => $readOnly,
             'describe_media' => $write,

@@ -22,6 +22,7 @@ use App\Mcp\Tools\SaveDashboard;
 use App\Mcp\Tools\SavePage;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
+use App\Mcp\Tools\SubmitBlock;
 use App\Mcp\Tools\TranslatePage;
 use App\Mcp\Tools\UploadMedia;
 use App\Models\Media;
@@ -43,7 +44,7 @@ class PersonPublishesTest extends TestCase
     public function test_no_tool_changes_what_visitors_see_while_a_person_publishes(): void
     {
         Site::current()->save(['name' => 'Oak', 'languages' => (object) ['it' => (object) []]]);
-        Site::current()->save(['person_publishes' => true]);
+        Site::current()->save(['person_publishes' => true, 'agents_send_code' => true]);
 
         $this->install('site/title');
         $this->install('site/outer', tree: 'site/title');
@@ -99,6 +100,7 @@ class PersonPublishesTest extends TestCase
             [RestorePageRevision::class, ['id' => $draft->id, 'restore' => 1, 'revision' => 4]],
             [PurgeDeletedPage::class, ['id' => $trashed->id, 'revision' => 2]],
             [InstallBlock::class, (array) self::sent('site/other')],
+            [SubmitBlock::class, [...array_map(json_decode(...), ['block' => self::code()['block.json'], 'fixtures' => self::code()['fixtures.json']]), 'code' => self::code()['index.tsx']]],
             [RemoveBlock::class, ['type' => 'site/other']],
             // The text that a block gets when a person adds the image later.
             [DescribeMedia::class, ['id' => $image->id, 'alt' => 'An oak chair']],

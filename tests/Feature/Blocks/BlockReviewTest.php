@@ -296,7 +296,7 @@ class BlockReviewTest extends TestCase
         Proposal::leave($page, false);
         $this->get(route('admin.pages.proposal.show', $page))->assertInertia(fn (Assert $inertia) => $inertia->has('held', 1)->where('held.0.type', self::TYPE)->has('held.0.message'));
         $this->post(route('admin.pages.proposal.accept', [$page, Proposal::sole()]))->assertSessionHasNoErrors()
-            ->assertInertiaFlash('toast.type', 'warning')->assertInertiaFlash('toast.message', "Visitors now see the new version of $page->title. Visitors see nothing in the place of site/growth-ring until an administrator approves it.");
+            ->assertInertiaFlash('toast.type', 'warning')->assertInertiaFlash('toast.message', "Visitors now see the new version of $page->title. Visitors do not see site/growth-ring until an administrator approves it.");
 
         $draft = Page::factory()->draft()->create(['path' => '/draft', 'blocks' => $page->blocks]);
         $this->post(route('admin.pages.publish', $draft), ['revision' => 1])->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'warning');

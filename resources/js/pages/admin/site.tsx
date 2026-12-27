@@ -3,6 +3,7 @@ import {
     ArrowRight,
     BadgeCheck,
     Bot,
+    CodeXml,
     CornerDownRight,
     History as HistoryIcon,
     IdCard,
@@ -68,6 +69,8 @@ type Props = {
         allow_ai_training: boolean;
         person_publishes: boolean;
         agents_send_markup: boolean;
+        agents_send_code: boolean;
+        runs_code_blocks: boolean;
         theme: Theme;
         revision: number;
     };
@@ -99,6 +102,8 @@ const sections: Section[] = [
             'icon',
             'person_publishes',
             'agents_send_markup',
+            'agents_send_code',
+            'runs_code_blocks',
         ],
     },
     { id: 'theme', title: msg('Theme'), icon: Palette, settings: ['theme'] },
@@ -167,6 +172,8 @@ export default function Site({
         allow_ai_training: site.allow_ai_training,
         person_publishes: site.person_publishes,
         agents_send_markup: site.agents_send_markup,
+        agents_send_code: site.agents_send_code,
+        runs_code_blocks: site.runs_code_blocks,
     });
     // Not the prop: a refused save brings the site as it is now, and what is open here is still based on the old one.
     const [revision, setRevision] = useState(site.revision);
@@ -485,7 +492,47 @@ export default function Site({
                                                         )
                                                     }
                                                 />
+                                                <CheckboxField
+                                                    label={t(
+                                                        'Agents may send blocks with code',
+                                                    )}
+                                                    hint={t(
+                                                        'For behaviour that no other block has. The code of each one runs for visitors only after you read it and approve it under Blocks.',
+                                                    )}
+                                                    checked={
+                                                        form.data
+                                                            .agents_send_code
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'agents_send_code',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
                                             </div>
+                                        </SectionCard>
+                                        <SectionCard
+                                            icon={CodeXml}
+                                            title={t('Blocks with code')}
+                                        >
+                                            <CheckboxField
+                                                label={t(
+                                                    'Run blocks with code',
+                                                )}
+                                                hint={t(
+                                                    'Those that came in while the site was running and that you approved. Off stops all of them at once for every visitor, who sees their fallback, or nothing for one that has none.',
+                                                )}
+                                                checked={
+                                                    form.data.runs_code_blocks
+                                                }
+                                                onChange={(checked) =>
+                                                    form.setData(
+                                                        'runs_code_blocks',
+                                                        checked,
+                                                    )
+                                                }
+                                            />
                                         </SectionCard>
                                     </div>
                                 </CardGrid>

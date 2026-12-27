@@ -21,7 +21,7 @@ it includes the blocks installed at runtime.
 
 - **composite** whenever existing blocks can express it: it is JSON, with no code and no build.
 - **markup** for a drawing or a layout that no block has, such as an illustration or parts that overlap: HTML, SVG and CSS from closed lists, with no code and no build. Never for behaviour.
-- **primitive** only when behaviour is needed, such as a cart. It is code: it needs this repository, a review and a build.
+- **primitive** only when behaviour or a drawing over time is needed. It is code: it needs this repository, a review and a build, or on a running site the approval of an administrator: see [Send one with code](#send-one-with-code-to-a-running-site).
 
 Most designs that no block has are not new markup: build them as a composite of `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge`, inside
 a `core/section`. See "Layout blocks" in `docs/blocks.md` for what each one does and what they cannot do, and `tests/fixtures/composites/site/` for a pricing table, an opening beside an image and a row of logos.
@@ -37,6 +37,18 @@ pages use already (`block` and `fixtures` are the content of the two files):
 
 A markup block on a running site is refused with the rule `not_allowed` until an administrator turns on "Agents may send markup blocks" in the panel, under Site, Identity. It then waits: visitors see nothing in its place until an administrator approves it at the `review_url` of the answer, and each new content waits again.
 No tool does either: tell the user. To change one that visitors see, install the new one under another type. In the repository it needs no approval.
+
+### Send one with code to a running site
+
+1. Look at `agents_send_code` in `get_site`. While it is `false`, `submit_block` is refused with the rule `not_allowed`: tell the user that an administrator turns on "Agents may send blocks with code" in the panel, under Site, Identity. No tool does.
+2. Write the three files as steps 4 to 6 say, with a type in `site`. Add a `fallback` to `block.json`: a tree of other blocks, as the `tree` of a composite, that says the same without the behaviour. Visitors have it until the approval, without JavaScript and after an error.
+3. Call `submit_block` with `block`, `fixtures`, `code`, which is the text of `index.tsx`, and `dry_run: true`. Fix every violation, then call it without `dry_run`.
+4. Give the user the `review_url`. An administrator sees the source and the preview there, and approves or refuses it.
+5. When `source_checked` was `false`, or the user says that the checks did not pass, read `checks` and `violations` of `get_block`, correct the files and send all three again.
+
+Never replace one that visitors see: they lose it until the new content is approved. Send the new one under another type.
+
+### Whatever you send
 
 Skip steps 3 and 7. The type cannot be in `core` or in the namespace of a module, or be one that ships in `blocks/`, and every block in the tree must be
 installed already. To change the block, install the same type again: that is refused when a stored page, or the

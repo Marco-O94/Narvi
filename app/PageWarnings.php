@@ -137,9 +137,28 @@ final class PageWarnings
             $look($block, "/$index");
         }
 
-        return array_map(fn (string $type, string $path): Violation => new Violation($file, $path, 'approval', $held[$type]->review === 'refused'
-            ? __('An administrator refused the block ":type", so visitors see nothing in its place, nor the blocks inside it. Use another block, or ask what to change in this one.', ['type' => $type])
-            : __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see nothing in its place, nor the blocks inside it.', ['type' => $type]), $type), array_keys($found), $found);
+        return array_map(fn (string $type, string $path): Violation => new Violation($file, $path, 'approval', self::whyHeld($held[$type]), $type), array_keys($found), $found);
+    }
+
+    private static function whyHeld(BlockDefinition $block): string
+    {
+        $type = ['type' => $block->type];
+
+        if ($block->fallback !== null) {
+            return match ($block->review) {
+                'refused' => __('An administrator refused the block ":type", so visitors see its fallback in its place, without the blocks inside it. Use another block, or ask what to change in this one.', $type),
+                'approved' => __('Visitors see the fallback of the block ":type" in its place, without the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
+                default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see its fallback in its place, without the blocks inside it.', $type),
+            };
+        }
+
+        $why = match ($block->review) {
+            'refused' => __('An administrator refused the block ":type", so visitors see nothing in its place, nor the blocks inside it. Use another block, or ask what to change in this one.', $type),
+            'approved' => __('Visitors see nothing in the place of the block ":type", nor the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
+            default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see nothing in its place, nor the blocks inside it.', $type),
+        };
+
+        return $block->isSent() ? $why.' '.__('It has no "fallback": send it again with one in block.json, a tree of other blocks that says the same, so that visitors and search engines find that in its place.') : $why;
     }
 
     /**
@@ -195,12 +214,14 @@ final class PageWarnings
      */
     private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, ?stdClass $window = null): void
     {
+        $block = $this->registry->blocks[$node->type] ?? null;
+
         // One that is not there, or is of a module that is off, shows nothing. Nor does one that no administrator approved: see held().
-        if (! isset($this->registry->blocks[$node->type]) || $this->registry->blocks[$node->type]->isHeld()) {
+        if ($block === null || ($block->isHeld() && $block->fallback === null)) {
             return;
         }
 
-        if ($this->registry->blocks[$node->type]->tree !== null) {
+        if ($block->tree !== null || $block->isHeld()) {
             $this->visit($this->registry->expand($node), $path, true, window: $window);
 
             return;

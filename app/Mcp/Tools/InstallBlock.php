@@ -3,8 +3,6 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Administration;
-use App\PageWarnings;
-use App\Site;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -22,7 +20,7 @@ use Narvi\Core\Blocks\StyleFilter;
 use Narvi\Core\Blocks\Violation;
 
 #[Name('install_block')]
-#[Description('Add a block made of other blocks, or replace one that was added. It is a composite block: a JSON tree of blocks that are already installed, usable in pages at once, without a build. Kind "composite" is accepted, outside the "core" namespace and those of the modules, and only a block with source "installed" can be replaced, never one with source "shipped". Replacing a block changes every page that uses it at once, and is refused when it would make a stored page, the header or footer of the site, or another block not valid. Every fixture is checked against the tree. Blocks of the tree sent without a version or children get them, and "filled" lists each. A block of kind "markup" is a drawing or a layout of its own in HTML, SVG and CSS, for what no block and no composite can show, and never for behaviour. It is refused unless "agents_send_markup" of get_site is true, and visitors see it only once an administrator approved it in the admin panel: "review" in the answer is "waiting" until then, and a new content waits again. No tool approves it: give the user the "review_url". For a block that a page you are about to save needs, send it in "composites" of save_page instead.')]
+#[Description('Add a block made of other blocks, or replace one that was added. It is a composite block: a JSON tree of blocks that are already installed, usable in pages at once, without a build. Kind "composite" is accepted, outside the "core" namespace and those of the modules, and only a block with source "installed" can be replaced, never one with source "shipped". Replacing a block changes every page that uses it at once, and is refused when it would make a stored page, the header or footer of the site, or another block not valid. Every fixture is checked against the tree. Blocks of the tree sent without a version or children get them, and "filled" lists each. A block of kind "markup" is a drawing or a layout of its own in HTML, SVG and CSS, for what no block and no composite can show, and never for behaviour, which submit_block takes. It is refused unless "agents_send_markup" of get_site is true, and visitors see it only once an administrator approved it in the admin panel: "review" in the answer is "waiting" until then, and a new content waits again. No tool approves it: give the user the "review_url". For a block that a page you are about to save needs, send it in "composites" of save_page instead.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -83,7 +81,7 @@ class InstallBlock extends NarviTool implements Administration
         // Before the change: after it, the blocks may not be read again until the call ends.
         $violations = $installer->install([$type => $files], $dryRun, inspect: function (BlockRegistry $future) use ($type, $registry, &$warnings, &$review): array {
             $review = $future->blocks[$type]->review;
-            $warnings = [...array_map(fn (Violation $held): Violation => new Violation("$type/block.json", '', $held->rule, $held->message, $held->found), PageWarnings::held([(object) ['type' => $type, 'children' => []]], $future)), ...self::lost([$type], $future, $registry)];
+            $warnings = self::warningsOf($type, $future, $registry);
 
             return [];
         });
@@ -98,8 +96,7 @@ class InstallBlock extends NarviTool implements Administration
             'action' => isset($registry->blocks[$type]) ? 'replace' : 'install',
             'type' => $type,
             'filled' => $filled,
-            // Where an administrator looks at it.
-            ...$review === null ? [] : ['review' => $review, 'review_url' => Site::url(route('admin.blocks.show', explode('/', $type), false))],
+            ...$review === null ? [] : ['review' => $review, 'review_url' => self::reviewUrl($type)],
             'warnings' => $warnings,
         ]);
     }

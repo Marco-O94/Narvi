@@ -249,8 +249,8 @@ class BlocksTest extends TestCase
             'violations/1',
         ]);
 
-        $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/a' => self::composite('site/a') + ['index.tsx' => 'alert(1)']])])
-            ->assertSessionHasErrors(['violations/0' => 'Unexpected entry "site/a/index.tsx". A package holds only <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json, without entries for directories.']);
+        $this->post(route('admin.blocks.store'), ['package' => $this->package(['site/a' => self::composite('site/a') + ['script.js' => 'alert(1)']])])
+            ->assertSessionHasErrors(['violations/0' => 'Unexpected entry "site/a/script.js". A package holds only <namespace>/<name>/block.json and <namespace>/<name>/fixtures.json, with <namespace>/<name>/index.tsx for a block with code, and no entries for directories.']);
         $this->post(route('admin.blocks.store'), ['package' => UploadedFile::fake()->createWithContent('blocks.zip', 'not a zip')])
             ->assertSessionHasErrors(['violations/0']);
         $this->post(route('admin.blocks.store'), ['package' => UploadedFile::fake()->create('blocks.zip', 2049)])->assertSessionHasErrors(['package']);

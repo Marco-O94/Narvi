@@ -307,7 +307,7 @@ class PageController extends Controller
 
         Inertia::flash('toast', $held === []
             ? ['type' => 'success', 'message' => $message]
-            : ['type' => 'warning', 'message' => $message.' '.__('Visitors see nothing in the place of :held until an administrator approves it.', ['held' => implode(', ', $held)])]);
+            : ['type' => 'warning', 'message' => $message.' '.__('Visitors do not see :held until an administrator approves it.', ['held' => implode(', ', $held)])]);
     }
 
     private function editor(Request $request, ?Page $page, BlockRegistry $registry, SiteFrame $frame): Response

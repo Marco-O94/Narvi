@@ -1,7 +1,7 @@
 {
     "about": "The components of the dashboard, from App\\Dashboard, the scopes of the tokens, and the errors of the package of the passkeys.",
     "keys": [
-        "What waits for a person: a new release, accounts and markup blocks to approve, versions that an agent proposes, unread messages. Not there while nothing waits.",
+        "What waits for a person: a new release, accounts and blocks to approve, versions that an agent proposes, unread messages. Not there while nothing waits.",
         "Server-side rendering",
         "Warns administrators when the pages have no text without JavaScript. Not there while all is well. A local site starts without it.",
         "The steps that are left to an administrator, those of the modules included. Not there once every step is done.",

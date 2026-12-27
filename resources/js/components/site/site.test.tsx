@@ -227,6 +227,8 @@ beforeEach(() => {
                     allow_ai_training: true,
                     person_publishes: false,
                     agents_send_markup: false,
+                    agents_send_code: false,
+                    runs_code_blocks: true,
                     theme: { radius: 'md' } as never,
                     revision: 3,
                 }}
@@ -265,6 +267,8 @@ test('one save sends the changes of every section, also from one that is not on 
             allow_ai_training: true,
             person_publishes: false,
             agents_send_markup: false,
+            agents_send_code: false,
+            runs_code_blocks: true,
             theme: { radius: 'lg' },
             revision: 3,
         },

@@ -107,7 +107,7 @@ final class Verifier
         $primitives = array_filter($definitions, fn (BlockDefinition $block): bool => $block->kind === 'primitive');
 
         if ($primitives !== []) {
-            $missing = (new ExecutableFinder)->find('node') === null || ! is_dir($this->tools().'/node_modules/typescript');
+            $missing = ! self::readsSource($this->tools());
 
             if ($missing && ! $execute) {
                 $skipped[] = 'Component source: it needs Node and the Node dependencies.';
@@ -495,6 +495,14 @@ final class Verifier
             fn (Violation $violation): Violation => new Violation($directory.'/'.$violation->file, $violation->path, $violation->rule, $violation->message, $violation->found),
             $violations,
         );
+    }
+
+    /**
+     * Whether there is Node with what the source rules need, in a directory that holds them.
+     */
+    public static function readsSource(string $tools): bool
+    {
+        return (new ExecutableFinder)->find('node') !== null && is_dir("$tools/node_modules/typescript");
     }
 
     private function tools(): string

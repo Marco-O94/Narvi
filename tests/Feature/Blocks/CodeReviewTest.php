@@ -1,0 +1,377 @@
+<?php
+
+namespace Tests\Feature\Blocks;
+
+use App\Mcp\Servers\NarviServer;
+use App\Mcp\Tools\GetBlock;
+use App\Mcp\Tools\GetSite;
+use App\Mcp\Tools\InstallBlock;
+use App\Mcp\Tools\RemoveBlock;
+use App\Mcp\Tools\RestoreSiteRevision;
+use App\Mcp\Tools\SaveSite;
+use App\Mcp\Tools\SubmitBlock;
+use App\Mcp\Tools\ValidatePage;
+use App\Models\BlockReview;
+use App\Models\BlockVersion;
+use App\Models\Page;
+use App\Models\User;
+use App\Site;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Blocks\BlockDefinition;
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Installer;
+use Symfony\Component\HttpFoundation\Response;
+use Tests\InstallsBlocks;
+use Tests\TestCase;
+use ZipArchive;
+
+/**
+ * What a site does with a block with code: who may send it, who approves it and with what, and what visitors get.
+ */
+class CodeReviewTest extends TestCase
+{
+    use InstallsBlocks, RefreshDatabase;
+
+    private const string TYPE = 'site/counter';
+
+    private const string BUILT = 'export const imports = []; // built';
+
+    public function test_only_an_administrator_who_typed_the_password_approves_a_block_that_passed(): void
+    {
+        $this->install();
+        $hash = (string) $this->block()->hash;
+        $checks = route('admin.blocks.check', ['site', 'counter', $hash]);
+        $approve = route('admin.blocks.approve', ['site', 'counter', $hash]);
+        $built = ['built' => self::BUILT];
+
+        $this->put($checks, ['violations' => []])->assertRedirect(route('login'));
+        $this->post($approve, $built)->assertRedirect(route('login'));
+
+        $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()]);
+        $this->put($checks, ['violations' => []])->assertForbidden();
+        $this->post($approve, $built)->assertForbidden();
+        $this->get(route('admin.blocks.show', ['site', 'counter']))->assertInertia(fn (Assert $page) => $page->where('block.code', null));
+
+        $this->flushSession();
+        $this->actingAs($admin = User::factory()->admin()->create());
+        $this->post($approve, $built)->assertRedirect(route('password.confirm'));
+        $this->withSession(['auth.password_confirmed_at' => time()]);
+
+        // The checks did not run, and then they did not pass.
+        $this->post($approve, $built)->assertSessionHasErrors('checks');
+        $this->put($checks, ['violations' => [['file' => 'index.tsx', 'path' => '2:5', 'rule' => 'global', 'message' => 'No fetch.']]])->assertSessionHasNoErrors();
+        $this->post($approve, $built)->assertSessionHasErrors('checks');
+        NarviServer::tool(GetBlock::class, ['type' => self::TYPE])->assertStructuredContentPaths(['checks' => 'failed', 'violations.0.message' => 'No fetch.', 'review_url' => Site::url('/admin/blocks/site/counter')]);
+
+        $this->put($checks, ['violations' => []])->assertSessionHasNoErrors();
+        $this->put(route('admin.blocks.check', ['site', 'counter', 'other']), ['violations' => []])->assertSessionHasErrors('hash');
+        $this->post(route('admin.blocks.approve', ['site', 'counter', 'other']), $built)->assertSessionHasErrors('hash');
+        $this->post($approve)->assertSessionHasErrors('built');
+        $this->post($approve, ['built' => str_repeat('a', BlockVersion::MAX_BUILT + 1)])->assertSessionHasErrors('built');
+        $this->assertSame(['waiting', true], [$this->block()->review, $this->block()->isHeld()]);
+        $this->assertDatabaseEmpty('block_versions');
+
+        $this->post($approve, $built)->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame(['approved', false], [$this->block()->review, $this->block()->isHeld()]);
+        $this->assertSame([$admin->id, self::BUILT], [BlockVersion::sole()->user_id, BlockVersion::sole()->built]);
+        $this->assertEquals(self::code(), BlockVersion::sole()->files);
+        $this->assertSame(self::BUILT, File::get($this->served($hash)));
+    }
+
+    public function test_visitors_get_the_code_only_while_it_is_approved_and_the_site_runs_it(): void
+    {
+        $this->install();
+        $hash = (string) $this->block()->hash;
+        $page = $this->page();
+        $file = "/storage/blocks/$hash.js";
+
+        $isHeld = function () use ($hash): void {
+            foreach (['/count', '/count.md', '/sitemap.xml', '/llms.txt'] as $path) {
+                $this->visit($path)->assertOk()->assertDontSee('site/counter')->assertDontSee($hash)->assertDontSee('useState');
+            }
+
+            $this->visit('/count')->assertSee('In its place');
+            $this->assertFileDoesNotExist($this->served($hash));
+        };
+        $isShown = fn () => $this->visit('/count')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.children.0.file', $file)->has('blocks.0.children.0.fallback'));
+
+        $isHeld();
+        $this->approve();
+        $isShown();
+        $this->assertFileExists($this->served($hash));
+
+        // The switch, which the panel changes and no tool.
+        $this->actingAs(User::factory()->admin()->create());
+        $save = fn (bool $runs) => $this->putJson(route('admin.site.update'), ['name' => 'Oak', 'language' => 'en', 'revision' => Site::current()->revision, 'runs_code_blocks' => $runs])->assertSessionHasNoErrors();
+        $save(false);
+        $isHeld();
+        $this->assertSame('approved', $this->block()->review);
+        $this->get(route('admin.blocks.show', ['site', 'counter']))->assertInertia(fn (Assert $inertia) => $inertia->where('block.code.isOff', true));
+        NarviServer::tool(GetBlock::class, ['type' => self::TYPE])->assertStructuredContentPaths(['review' => 'approved', 'warnings.0.message' => fn (string $message): bool => str_contains($message, 'Run blocks with code')]);
+
+        NarviServer::tool(SaveSite::class, ['revision' => Site::current()->revision, 'runs_code_blocks' => true])->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'person');
+        NarviServer::tool(RestoreSiteRevision::class, ['restore' => 0, 'revision' => 1]);
+        $this->assertFalse(Site::current()->runs_code_blocks);
+        $isHeld();
+
+        $save(true);
+        $isShown();
+
+        // A page of the panel names neither the file nor the address.
+        $this->get(route('admin.pages.edit', $page))->assertOk()->assertDontSee($hash);
+
+        BlockReview::answer($this->block(), 'refused');
+        $isHeld();
+    }
+
+    public function test_a_replaced_block_is_held_again_and_an_old_version_comes_back_with_the_password(): void
+    {
+        $this->install();
+        $first = (string) $this->block()->hash;
+        $this->page();
+        $this->approve();
+
+        $this->install(['title' => 'Another counter']);
+        $second = (string) $this->block()->hash;
+        $this->assertSame(['waiting', true], [$this->block()->review, $this->block()->isHeld()]);
+        $this->assertNull(BlockReview::sole()->violations);
+        $this->assertFileDoesNotExist($this->served($first));
+        $this->visit('/count')->assertSee('In its place')->assertDontSee($first);
+
+        $this->actingAs($admin = User::factory()->admin()->create());
+        $this->get(route('admin.blocks.show', ['site', 'counter']))->assertInertia(fn (Assert $page) => $page
+            ->where('block.code.before', self::code())->has('block.code.versions', 1)->where('block.code.versions.0.isCurrent', false)->has('block.code.examples.1.tree'));
+        $version = BlockVersion::sole();
+        $goBack = route('admin.blocks.go-back', ['site', 'counter', $version->id]);
+
+        $this->post($goBack)->assertRedirect(route('password.confirm'));
+        $this->get(route('admin.blocks.unlock', ['site', 'counter', 'version' => $version->id]))->assertRedirect(route('password.confirm'));
+        $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()])->post($goBack)->assertForbidden();
+        $this->assertSame($second, $this->block()->hash);
+
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()]);
+        $this->get(route('admin.blocks.unlock', ['site', 'counter', 'version' => $version->id]))->assertInertiaFlash('unlocked', "version $version->id");
+        $this->post(route('admin.blocks.go-back', ['site', 'other', $version->id]))->assertNotFound();
+        $this->post($goBack)->assertSessionHasNoErrors()->assertInertiaFlash('toast.type', 'success');
+        $this->assertSame([$first, 'approved', false], [$this->block()->hash, $this->block()->review, $this->block()->isHeld()]);
+        $this->visit('/count')->assertInertia(fn (Assert $inertia) => $inertia->where('blocks.0.children.0.file', "/storage/blocks/$first.js"));
+    }
+
+    public function test_a_version_that_no_longer_fits_the_site_does_not_come_back(): void
+    {
+        $this->install(['props' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['title'], 'properties' => ['title' => ['type' => 'string', 'role' => 'text', 'maxLength' => 8, 'description' => 'The words.']]]]);
+        $this->approve();
+        $version = BlockVersion::sole();
+        $this->install();
+        $hash = $this->block()->hash;
+        $this->page();
+
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('admin.blocks.go-back', ['site', 'counter', $version->id]))->assertSessionHasErrors('violations/0');
+        $this->assertSame([$hash, 'waiting'], [$this->block()->hash, $this->block()->review]);
+    }
+
+    public function test_the_last_ten_versions_are_kept_and_go_with_the_block(): void
+    {
+        foreach (range(0, BlockVersion::KEPT) as $number) {
+            $this->travel(1)->minutes();
+            $this->install(['title' => "Counter $number"]);
+            $this->approve();
+        }
+
+        $this->assertSame(BlockVersion::KEPT, BlockVersion::query()->count());
+        $this->assertStringContainsString('Counter 1"', BlockVersion::query()->oldest('approved_at')->firstOrFail()->files['block.json']);
+
+        $hash = (string) $this->block()->hash;
+        $this->app->make(BlockRegistry::class);
+        $this->assertSame([], $this->app->make(Installer::class)->remove(self::TYPE));
+        $this->assertDatabaseEmpty('block_versions');
+        $this->assertFileDoesNotExist($this->served($hash));
+    }
+
+    public function test_a_file_that_is_missing_is_written_again(): void
+    {
+        $this->install();
+        $this->approve();
+        $hash = (string) $this->block()->hash;
+        File::delete($this->served($hash));
+        $this->app->forgetInstance(BlockRegistry::class);
+
+        $this->assertFalse($this->block()->isHeld());
+        $this->assertSame(self::BUILT, File::get($this->served($hash)));
+    }
+
+    public function test_a_block_that_somebody_put_on_the_disk_can_be_checked_and_approved(): void
+    {
+        File::ensureDirectoryExists("$this->installed/".self::TYPE);
+
+        foreach (self::code() as $name => $content) {
+            File::put("$this->installed/".self::TYPE."/$name", $content);
+        }
+
+        $this->app->forgetInstance(BlockRegistry::class);
+        $this->assertSame('waiting', $this->block()->review);
+        $this->answer()->assertSessionHasNoErrors();
+        $this->assertFalse($this->block()->isHeld());
+        $this->assertNull(BlockReview::sole()->created_at);
+    }
+
+    public function test_an_agent_sends_a_block_only_where_an_administrator_allows_it(): void
+    {
+        NarviServer::tool(GetSite::class)->assertStructuredContentPaths(['agents_send_code' => false, 'runs_code_blocks' => true]);
+        NarviServer::tool(SubmitBlock::class, self::sent())->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'not_allowed');
+        NarviServer::tool(SaveSite::class, ['revision' => 0, 'agents_send_code' => true])->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'person');
+        $this->assertStringNotContainsString('code', (string) json_encode(array_keys(new SaveSite()->toArray()['inputSchema']['properties'])));
+        $this->assertSame([], $this->installedFiles());
+
+        Site::current()->save(['agents_send_code' => true]);
+
+        NarviServer::tool(SubmitBlock::class, [...self::sent(), 'dry_run' => true])->assertOk()->assertStructuredContentPaths(['review' => 'waiting', 'source_checked' => true]);
+        $this->assertSame([], $this->installedFiles());
+        NarviServer::tool(SubmitBlock::class, self::sent())->assertOk()
+            ->assertStructuredContentPaths(['review' => 'waiting', 'review_url' => Site::url('/admin/blocks/site/counter'), 'warnings.0.rule' => 'approval']);
+        $this->assertTrue($this->block()->isHeld());
+
+        NarviServer::tool(GetBlock::class, ['type' => self::TYPE])->assertStructuredContentPaths(['checks' => 'not_run', 'code' => self::code()['index.tsx'], 'review' => 'waiting']);
+        NarviServer::tool(ValidatePage::class, ['blocks' => [self::pageBlock(self::TYPE, ['title' => 'A'])]])->assertOk()
+            ->assertStructuredContentPath('warnings.0.message', fn (string $message): bool => str_contains($message, 'visitors see its fallback'));
+
+        // Sending it again, or any other call, never answers for the administrator.
+        BlockReview::answer($this->block(), 'refused');
+        NarviServer::tool(SubmitBlock::class, self::sent())->assertOk()->assertStructuredContentPath('review', 'refused');
+        NarviServer::tool(RemoveBlock::class, ['type' => self::TYPE])->assertOk();
+        NarviServer::tool(SubmitBlock::class, self::sent())->assertOk()->assertStructuredContentPath('review', 'waiting');
+    }
+
+    public function test_the_answers_to_an_agent_say_what_to_correct(): void
+    {
+        Site::current()->save(['agents_send_code' => true]);
+
+        NarviServer::tool(SubmitBlock::class, self::sent(code: "export default function Counter({ title }: { title: string }) {\n    fetch(title);\n    return <p>{title}</p>;\n}\n"))
+            ->assertHasErrors()->assertStructuredContentPaths(['violations.0.file' => 'site/counter/index.tsx', 'violations.0.path' => '2:5']);
+        NarviServer::tool(SubmitBlock::class, self::sent(['type' => 'shopfront/counter']))->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'namespace');
+        NarviServer::tool(SubmitBlock::class, self::sent(['kind' => 'composite']))->assertHasErrors()->assertStructuredContentPath('violations.0.message', fn (string $message): bool => str_contains($message, 'install_block'));
+        NarviServer::tool(InstallBlock::class, array_diff_key(self::sent(), ['code' => null]))->assertHasErrors()->assertStructuredContentPath('violations.0.message', fn (string $message): bool => str_contains($message, 'submit_block'));
+
+        // Without a fallback the page has a hole, and with one its blocks may leave out what nobody chooses.
+        $sent = self::sent();
+        unset($sent['block']->fallback);
+        NarviServer::tool(SubmitBlock::class, $sent)->assertOk()->assertStructuredContentPath('warnings.0.message', fn (string $message): bool => str_contains($message, 'It has no "fallback"'));
+        NarviServer::tool(SubmitBlock::class, self::sent(['fallback' => (object) ['type' => 'core/text', 'props' => (object) ['text' => 'Here']]]))->assertOk()
+            ->assertStructuredContentPath('filled.0.path', '/block/fallback');
+
+        // Who replaces one that visitors see reads what they have in its place.
+        $this->approve();
+        $this->page();
+        NarviServer::tool(SubmitBlock::class, [...self::sent(['title' => 'New']), 'dry_run' => true])->assertOk()
+            ->assertStructuredContentPath('warnings.1.message', fn (string $message): bool => str_contains($message, 'they see its fallback in its place'));
+        $this->assertFalse($this->block()->isHeld());
+    }
+
+    public function test_an_administrator_uploads_a_package_with_code_and_downloads_it_again(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()]);
+        $path = dirname($this->installed).'/package.zip';
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE);
+
+        foreach (self::code() as $name => $content) {
+            $zip->addFromString(self::TYPE."/$name", $content);
+        }
+
+        $zip->close();
+        $this->post(route('admin.blocks.store'), ['package' => new UploadedFile($path, 'blocks.zip', test: true)])->assertSessionHasNoErrors();
+        $this->assertTrue($this->block()->isHeld());
+
+        $download = $this->get(route('admin.blocks.download', ['site', 'counter']))->assertOk()->baseResponse->getFile();
+        $zip->open($download->getPathname());
+        $this->assertSame(self::code()['index.tsx'], $zip->getFromName(self::TYPE.'/index.tsx'));
+    }
+
+    public function test_the_builder_knows_a_held_block_to_draw_it_where_a_page_has_it(): void
+    {
+        $this->install();
+        $entry = fn (): array => array_find($this->app->make(BlockRegistry::class)->catalogue(), fn (array $block): bool => $block['type'] === self::TYPE) ?? [];
+
+        $this->assertTrue($entry()['held']);
+        $this->assertSame('core/stack', $entry()['fallback']->type);
+        $this->approve();
+        $this->assertFalse($entry()['held']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     */
+    private function install(array $manifest = []): void
+    {
+        $this->assertSame([], $this->app->make(Installer::class)->install([self::TYPE => self::code($manifest)]));
+    }
+
+    private function block(): BlockDefinition
+    {
+        return $this->app->make(BlockRegistry::class)->blocks[self::TYPE];
+    }
+
+    /**
+     * As an administrator does in the panel.
+     *
+     * @return TestResponse<Response>
+     */
+    private function answer(): TestResponse
+    {
+        $route = ['site', 'counter', $this->block()->hash];
+        $this->actingAs(User::factory()->admin()->create())->withSession(['auth.password_confirmed_at' => time()]);
+        $this->put(route('admin.blocks.check', $route), ['violations' => []])->assertSessionHasNoErrors();
+
+        return $this->post(route('admin.blocks.approve', $route), ['built' => self::BUILT]);
+    }
+
+    /**
+     * A page of the public site in a request of its own: a route keeps its controller, and with it the blocks that it read before.
+     *
+     * @return TestResponse<Response>
+     */
+    private function visit(string $path): TestResponse
+    {
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $route->flushController();
+        }
+
+        return $this->withoutVite()->get($path);
+    }
+
+    private function approve(): void
+    {
+        $this->answer()->assertSessionHasNoErrors();
+        $this->flushSession();
+        $this->app->make('auth')->forgetGuards();
+    }
+
+    private function served(string $hash): string
+    {
+        return dirname($this->installed)."/public/blocks/$hash.js";
+    }
+
+    private function page(): Page
+    {
+        return Page::factory()->published()->create(['path' => '/count', 'title' => 'Count', 'blocks' => [(object) ['id' => 's', 'type' => 'core/section', 'version' => 1, 'props' => (object) [], 'children' => [self::pageBlock(self::TYPE, ['title' => 'Press here'])]]]]);
+    }
+
+    /**
+     * The block as an agent sends it.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array{block: \stdClass, fixtures: mixed, code: string}
+     */
+    private static function sent(array $manifest = [], ?string $code = null): array
+    {
+        $files = self::code($manifest, $code);
+
+        return ['block' => json_decode($files['block.json']), 'fixtures' => json_decode($files['fixtures.json']), 'code' => $files['index.tsx']];
+    }
+}

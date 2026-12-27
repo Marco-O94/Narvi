@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Models\BlockReview;
 use App\Models\Media;
 use App\Models\Page;
 use App\Models\Revision;
@@ -30,8 +31,8 @@ final readonly class Site
     /** The settings that are lists of blocks. */
     public const array BLOCKS = ['header', 'footer'];
 
-    /** The settings about what an agent may do: no tool of the MCP server changes them, and no old revision brings them back. */
-    public const array FOR_A_PERSON = ['person_publishes', 'agents_send_markup'];
+    /** The settings about what an agent may do and what code runs: no tool of the MCP server changes them, and no old revision brings them back. */
+    public const array FOR_A_PERSON = ['person_publishes', 'agents_send_markup', 'agents_send_code', 'runs_code_blocks'];
 
     /**
      * The crawlers that /robots.txt names, by the setting that lets them in. The panel shows them. Those that open a page because a
@@ -65,6 +66,8 @@ final readonly class Site
      * @param  bool  $allow_ai_training  lets the crawlers that collect text to train AI models read the site
      * @param  bool  $person_publishes  refuses every call of the MCP server that would change what visitors see
      * @param  bool  $agents_send_markup  lets the MCP server take markup blocks, each of which waits for an administrator
+     * @param  bool  $agents_send_code  the same for blocks with code
+     * @param  bool  $runs_code_blocks  gives visitors the blocks with code that came in at runtime and that an administrator approved. Without it they get the fallbacks
      * @param  stdClass  $theme  the look of the public site, as schemas/theme.json describes it
      * @param  list<stdClass>|null  $dashboard  the sections of the dashboard of the panel, which App\Dashboard reads and checks. Null until somebody changes them
      * @param  int  $revision  goes up by one with each change, 0 before the first
@@ -82,6 +85,8 @@ final readonly class Site
         public bool $allow_ai_training,
         public bool $person_publishes,
         public bool $agents_send_markup,
+        public bool $agents_send_code,
+        public bool $runs_code_blocks,
         public array $modules,
         public array $header,
         public array $footer,
@@ -112,6 +117,8 @@ final readonly class Site
             allow_ai_training: $stored['site.allow_ai_training'] ?? true,
             person_publishes: $stored['site.person_publishes'] ?? false,
             agents_send_markup: $stored['site.agents_send_markup'] ?? false,
+            agents_send_code: $stored['site.agents_send_code'] ?? false,
+            runs_code_blocks: $stored['site.runs_code_blocks'] ?? true,
             modules: (array) ($stored['site.modules'] ?? []),
             header: $stored['site.header'] ?? [],
             footer: $stored['site.footer'] ?? [],
@@ -584,6 +591,11 @@ final readonly class Site
 
             if ($changed === []) {
                 return $this->revision;
+            }
+
+            if (in_array('runs_code_blocks', $changed, true)) {
+                app()->forgetInstance(BlockRegistry::class);
+                BlockReview::withdraw();
             }
 
             Revision::record(null, $this->revision, $state, $summary ?? str_replace('_', ' ', implode(', ', $changed)).' changed');

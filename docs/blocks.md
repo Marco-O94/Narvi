@@ -20,11 +20,11 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 
 ## Three kinds
 
-| Kind                       | What it is                                          | Written by       | Needs a build |
-| -------------------------- | --------------------------------------------------- | ---------------- | ------------- |
-| `primitive`                | a React component                                   | a human or agent | yes           |
-| `composite`                | a tree of other blocks, as JSON                     | an agent         | no            |
-| [`markup`](#markup-blocks) | HTML, SVG and CSS from closed lists, without script | an agent         | no            |
+| Kind                       | What it is                                          | Written by       | Needs a build                                                               |
+| -------------------------- | --------------------------------------------------- | ---------------- | --------------------------------------------------------------------------- |
+| `primitive`                | a React component                                   | a human or agent | yes, or [in the browser of an administrator](#code-that-came-in-at-runtime) |
+| `composite`                | a tree of other blocks, as JSON                     | an agent         | no                                                                          |
+| [`markup`](#markup-blocks) | HTML, SVG and CSS from closed lists, without script | an agent         | no                                                                          |
 
 ## block.json
 
@@ -375,7 +375,22 @@ repository is its review.
 
 ## Code that came in at runtime
 
-A primitive in `storage/app/blocks/` has the same three files as one of the repository, and none of its rights. This is what the engine does with it. **No way in takes one yet**: `Installer::install()` does, and nobody calls it with an `index.tsx`.
+A primitive in `storage/app/blocks/` has the same three files as one of the repository, and none of its rights. It comes with `submit_block` of the [MCP server](mcp.md#a-block-with-code) or in a [package](#packages), in the namespace `site`, and it never runs because it came in.
+
+### From sent to seen
+
+1. **It comes in.** `Installer` checks its contract and its fixtures, and its source too where the server has Node. What is refused is not stored. The rest is `waiting`, as [a markup block](#the-approval) is: the same count in the menu and on the dashboard, and the same answers, for the hash of its three files. Replaced by any other content, it waits again.
+2. **An administrator opens its page** under **Blocks**. The browser runs the source rules, builds the block and draws each example in the frame. What it finds is stored with the review, so an agent reads it in `checks` and `violations` of `get_block`, and the page says it. A problem of the browser itself, such as an engine that does not load, is shown and not stored.
+3. **They look.** The page has the examples in three widths, in light and in dark, the three files with what changed since the version approved before, the fallback, and who sent the block and when. Whoever is not an administrator reads that it waits, and gets no preview.
+4. **Approve** asks for the password and sends the built file. The server refuses it when the stored result for that content is not "passed", when the block was replaced meanwhile, and when the file is missing or over 1 MB. It cannot know that the file was built from that source: it trusts the browser of an administrator who typed the password.
+5. **Visitors get it**, from `/storage/blocks/<hash>.js`, on the pages that use it. The file is on the disk only while they do: a refusal, a replacement and the switch take it away.
+
+- **Refuse** needs no password, and takes an approved block from visitors at once.
+- **The last 10 approved versions** are kept, each with its files, its built file, who approved it and when, in the table `block_versions`. **Go back to it** puts one in place of the block at once, with the password. It passes the gate as anything that comes in: a version that a stored page no longer fits is refused. That is an approval too, so the version is the newest one again, with the name of who went back. The versions go away when the block is removed.
+- **"Run blocks with code"**, under Site, Identity, is on. Off, it stops all of them for every visitor at the next request, and their fallbacks stand there. The approvals stay. A page that is already open in a browser goes on until it is loaded again.
+- **In the builder** a page that has a held block shows its fallback, or a note with its title, and its settings. Authors find it under Add once visitors get it.
+
+### How it runs
 
 - **It is held.** `BlockLoader` gives it the review `waiting`, for the hash of its three files. It stays held until there is an approval for that hash **and** the address of a built file: `BlockRegistry::reviewed($answer, $built)`.
 - **Only a public page names the file.** `BlockRegistry::expand(runs: true)` gives a block its `file`, and only the answers to visitors ask for it: what `App\PublicPage` shows outside `/admin`, and the page for an address that does not exist. The builder, the previews and the Markdown never have it.
@@ -1031,15 +1046,15 @@ import { measure } from '@/lib/measure';
 ## Installing blocks at runtime
 
 A composite and a [markup block](#markup-blocks) are JSON, so a site can install one without a build and without touching the repository. A primitive is
-code: it enters only through the repository, so a site with a primitive of its own [updates with git](updates.md#a-site-deployed-with-git).
+code: it comes in too, and is [held until an administrator approves it](#code-that-came-in-at-runtime). A site with one of its own in `blocks/` [updates with git](updates.md#a-site-deployed-with-git).
 
 There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
 
 - the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
   catalogue and downloads installed blocks. Each block has a page of its own, `/admin/blocks/<namespace>/<name>`, with
   its examples, its settings, the tree of a composite to read, and where it is used. Only an administrator installs and removes, after confirming their password, which
-  is asked for before the window opens. A block that something uses cannot be removed. A markup block then waits for [the approval](#the-approval);
-- the `install_block` and `remove_block` tools of the [MCP server](mcp.md), which take a markup block only where [an administrator allows it](mcp.md#a-markup-block);
+  is asked for before the window opens. A block that something uses cannot be removed. A markup block and a block with code then wait for [the approval](#the-approval);
+- the `install_block` and `remove_block` tools of the [MCP server](mcp.md), which take a markup block only where [an administrator allows it](mcp.md#a-markup-block), and `submit_block`, for [one with code](mcp.md#a-block-with-code);
 - `composites` of its tool `save_page`, which saves a page together with the blocks it needs: see [Composites with a page](mcp.md#composites-with-a-page).
 
 An installed block is stored in `storage/app/blocks/<namespace>/<name>/`, outside the repository: include it in the
@@ -1051,21 +1066,21 @@ both be able to write there. Pages, the editor and the validator see it at the n
 The candidate is checked together with the blocks already there, with the rules of `narvi:verify --no-execute`. These
 rules are added:
 
-| Rule        | Meaning                                                                                                                                         |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | The block is a primitive.                                                                                                                       |
-| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory.                         |
-| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                 |
-| `pattern`   | The type is not `namespace/name`.                                                                                                               |
-| `installed` | In `composites` only: a different block of this type is installed, and the call does not ask to replace it.                                     |
-| `in_use`    | On removal only: a stored page, drafts included but not the trash, the header or footer of the site, or another block uses it. `path` is where. |
-| `exists`    | On removal only: no block of that type was installed at runtime.                                                                                |
+| Rule        | Meaning                                                                                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | The block is a primitive, and its `index.tsx` is missing: it came with a way in that is only for JSON.                                                        |
+| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory. Or it has code, and is not in `site`. |
+| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                               |
+| `pattern`   | The type is not `namespace/name`.                                                                                                                             |
+| `installed` | In `composites` only: a different block of this type is installed, and the call does not ask to replace it.                                                   |
+| `in_use`    | On removal only: a stored page, drafts included but not the trash, the header or footer of the site, or another block uses it. `path` is where.               |
+| `exists`    | On removal only: no block of that type was installed at runtime.                                                                                              |
 
 `file` is `<namespace>/<name>/block.json` or `fixtures.json`, or only `block.json` when the type is not `namespace/name`. It is `page <path>` for a stored page, or
 `header` or `footer` for those of the site.
 
 - A package is installed whole or not at all.
-- Installing a type that is already installed replaces it, and the pages that use it change at once: with a markup block they show nothing in its place until it is approved again. It is refused when
+- Installing a type that is already installed replaces it, and the pages that use it change at once: with a markup block they show nothing in its place until it is approved again, and with a block with code its fallback. It is refused when
   another block, a stored page, or the header or footer of the site, that was valid would no longer be: the version is still `1`, so what is stored must
   keep working.
 - Accessibility and rendering are not checked, because nothing is run. Look at the examples in the catalogue: it shows
@@ -1077,7 +1092,7 @@ rules are added:
 ### Packages
 
 A package is a `.zip` that holds, for each block, exactly `<namespace>/<name>/block.json` and
-`<namespace>/<name>/fixtures.json`. Any other entry is refused, also one for a directory:
+`<namespace>/<name>/fixtures.json`, and `<namespace>/<name>/index.tsx` for one with code. Any other entry is refused, also one for a directory:
 
 ```sh
 zip -r -D blocks.zip site/intro site/hero   # -D leaves out the directories

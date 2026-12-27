@@ -14,7 +14,7 @@ use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 
 #[Name('list_blocks')]
-#[Description('List every installed block: type, version, kind, title, when to use it, the child types it accepts ("*" is any block, an empty list is none), and its source: "shipped" with the code, or "installed" at runtime. "review" is there for a markup block that was sent to the site: visitors see it only when it is "approved", which an administrator does in the admin panel. "waiting" has no answer yet, and "refused" was turned down. A block with "data" shows what the site knows at each view, such as the newest products: its props only ask for it. "actions" is what a press on another block of the page can make it do, with the prop "action" of that one. Start here, then call get_block for the props of the ones you need.')]
+#[Description('List every installed block: type, version, kind, title, when to use it, the child types it accepts ("*" is any block, an empty list is none), and its source: "shipped" with the code, or "installed" at runtime. "review" is there for a markup block and a block with code that were sent to the site: visitors see it only when it is "approved", which an administrator does in the admin panel. "waiting" has no answer yet, and "refused" was turned down: get_block says more. A block with "data" shows what the site knows at each view, such as the newest products: its props only ask for it. "actions" is what a press on another block of the page can make it do, with the prop "action" of that one. Start here, then call get_block for the props of the ones you need.')]
 #[IsReadOnly]
 #[IsIdempotent]
 #[IsOpenWorld(false)]

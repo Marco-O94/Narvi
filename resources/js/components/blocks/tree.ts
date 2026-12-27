@@ -26,6 +26,8 @@ export type BlockType = {
     tree?: BlockNode | null;
     /** Of a block whose code came in at runtime and never runs in the panel: the tree that stands in for it, or null when it has none. */
     fallback?: BlockNode | null;
+    /** Of the same block: visitors do not get its code, so authors do not find it, and it stands where a page has it already. */
+    held?: boolean;
     /** What a markup block draws. */
     drawing?: Drawing;
     /** The function of a module that says what the block shows, on each view of the page. */

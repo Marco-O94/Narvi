@@ -46,7 +46,7 @@ type Block = {
     source: 'shipped' | 'installed';
     title: string;
     description: string;
-    /** What an administrator said of a markup block that was sent to the site. Null for a block that needs no approval. */
+    /** What an administrator said of a markup block or a block with code that was sent to the site. Null for a block that needs no approval. */
     review: 'waiting' | 'approved' | 'refused' | null;
     /** Only the first one: the others are on the page of the block. */
     fixtures: { name: string; tree: BlockNode | null }[];
@@ -352,7 +352,7 @@ function InstallDialog({ isLocked }: { isLocked: boolean }) {
                             <Alert variant="warning" role="note">
                                 <AlertDescription>
                                     {t(
-                                        'A block that is already installed is replaced, and the pages that use it change at once. Visitors see a markup block only after you approve it.',
+                                        'A block that is already installed is replaced, and the pages that use it change at once. Visitors see a markup block or a block with code only after you approve it.',
                                     )}
                                 </AlertDescription>
                             </Alert>
@@ -406,7 +406,7 @@ function FileDrop() {
             </label>
             <p id="package-hint" className="text-xs/5 text-muted-foreground">
                 {t(
-                    'A .zip of blocks built from other blocks, or of markup blocks, 2 MB at most.',
+                    'A .zip of blocks built from other blocks, of markup blocks or of blocks with code, 2 MB at most.',
                 )}
             </p>
             <input
