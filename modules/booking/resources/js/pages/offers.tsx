@@ -13,7 +13,7 @@ import { ListSearch, Pagination } from '@/components/pagination';
 import { SectionNav } from '@/components/section-nav';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
-import { digitsOf, written } from '@/lib/amounts';
+import { bare } from '@/lib/amounts';
 import { t, tn, tx } from '@/lib/t';
 import { Picture } from '@/pages/modules/booking/parts';
 import type { Paginated } from '@/types';
@@ -189,10 +189,7 @@ export default function Offers({
                                         >
                                             {offer.from === null
                                                 ? t('None', {}, 'price')
-                                                : written(
-                                                      offer.from,
-                                                      digitsOf(currency),
-                                                  )}
+                                                : bare(offer.from, currency)}
                                         </DataCell>
                                         <DataCell>
                                             {offer.published ? (

@@ -88,6 +88,30 @@ class BusinessTest extends TestCase
         $this->assertSame('Oak', Business::current()->facts['name']);
     }
 
+    public function test_the_panel_offers_the_published_pages_and_still_shows_one_that_is_gone(): void
+    {
+        Page::factory()->create(['title' => 'Reach us', 'path' => '/contact']);
+        Page::factory()->create(['title' => 'About', 'path' => '/about']);
+        Page::factory()->draft()->create(['path' => '/draft']);
+        $old = Page::factory()->create(['path' => '/old']);
+        Business::save(['about_page' => '/old', 'contact_page' => '/draft'], 0);
+        $old->delete();
+
+        $this->actingAs(User::factory()->admin()->create())->get('/admin/seo/business')->assertInertia(fn (Assert $page) => $page
+            ->where('pages', [['title' => 'About', 'path' => '/about'], ['title' => 'Reach us', 'path' => '/contact']])
+            ->where('facts.about_page', '/old')
+            ->where('facts.contact_page', '/draft'));
+        NarviServer::tool(GetBusiness::class)->assertStructuredContentPaths(['facts.about_page' => null, 'facts.contact_page' => '/draft']);
+
+        // The screen leaves out a page that is gone and that nobody changed.
+        $this->put('/admin/seo/business', ['revision' => 1, 'name' => 'Oak', 'contact_page' => ''])->assertSessionHasNoErrors();
+        $this->assertSame([$old->id, null], [Business::current()->facts['about_page'], Business::current()->facts['contact_page']]);
+
+        // Another page at its path is not the one that was chosen.
+        Page::factory()->create(['path' => '/old']);
+        $this->get('/admin/seo/business')->assertInertia(fn (Assert $page) => $page->where('facts.about_page', null));
+    }
+
     /**
      * @param  array<string, mixed>  $facts
      */

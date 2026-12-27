@@ -36,6 +36,10 @@ export function typed(text: string, digits: number): number | string | null {
 export const priced = (amount: number, currency: string): string =>
     `${written(amount, digitsOf(currency)).replace('.', point())} ${currency}`;
 
+/** An amount to read, where the currency is said elsewhere. */
+export const bare = (amount: number, currency: string) =>
+    priced(amount, currency).slice(0, -currency.length - 1);
+
 const point = () => new Intl.NumberFormat(language()).format(0.5).charAt(1);
 
 export const day = (moment: string) =>

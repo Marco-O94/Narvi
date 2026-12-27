@@ -83,7 +83,9 @@ class CreateArticleTest extends TestCase
         $path(['title' => 'Città d’arte', 'language' => 'it'])->assertStructuredContentPaths(['page.path' => '/it/articles/citta-d-arte', 'page.language' => 'it']);
         $path(['title' => str_repeat('a', 199).' b'])->assertStructuredContentPath('page.path', '/articles/'.str_repeat('a', 199));
         $path(['title' => 'Roses', 'path' => '/guides/roses'])->assertStructuredContentPath('page.path', '/guides/roses');
-        $path(['title' => '???'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/path');
+        $path(['title' => '???'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/path')->assertSee('No path can be made from this title');
+        $path(['title' => '???', 'noindex' => 'no', 'blocks' => 'no'])->assertStructuredContentPath('violations.0.message', fn (string $message): bool => str_starts_with($message, 'No path can be made'))
+            ->assertStructuredContentPath('violations.1.path', '/noindex')->assertStructuredContentPath('violations.2.path', '');
         $path(['title' => 'Roses', 'language' => 'fr'])->assertHasErrors()->assertStructuredContentPath('violations.0.path', '/language');
     }
 

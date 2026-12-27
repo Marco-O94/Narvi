@@ -13,7 +13,7 @@ import { Page, PageHeader } from '@/components/page';
 import { Pagination } from '@/components/pagination';
 import { SectionNav } from '@/components/section-nav';
 import TextLink from '@/components/text-link';
-import { msg, t } from '@/lib/t';
+import { msg, t, tn } from '@/lib/t';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -22,6 +22,8 @@ type Finding = {
     /** Null for a rule of another module that has only its message. */
     name: string | null;
     text: string;
+    /** How many links of the page it is about, when they lead to the same address. */
+    links: number;
     /** Where a person says that a page is still right. Null for another finding. */
     reviewsUrl: string | null;
 };
@@ -173,7 +175,7 @@ function PlaceRow({ place }: { place: Place }) {
 }
 
 function FindingItem({
-    finding: { question, name, text, reviewsUrl },
+    finding: { question, name, text, links, reviewsUrl },
 }: {
     finding: Finding;
 }) {
@@ -194,7 +196,13 @@ function FindingItem({
                 <Icon aria-hidden="true" className="size-4" />
             </span>
             <div className="min-w-0 wrap-anywhere">
-                {name && <p className="font-medium">{name}</p>}
+                {name && (
+                    <p className="font-medium">
+                        {name}
+                        {links > 1 &&
+                            ` (${tn(':count link|:count links', links)})`}
+                    </p>
+                )}
                 <p className="max-w-[72ch] text-pretty text-muted-foreground">
                     {text}
                     {reviewsUrl && (

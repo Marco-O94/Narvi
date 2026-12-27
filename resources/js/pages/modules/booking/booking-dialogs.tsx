@@ -158,6 +158,7 @@ export function CancelDialog({ booking, ...opened }: Own) {
                     : t('The place is free at once. This cannot be undone.')
             }
             confirmLabel={t('Cancel booking')}
+            dismissLabel={t('Back')}
             data={{
                 revision: booking.revision,
                 give_back: paid > 0 ? back : null,
@@ -271,15 +272,18 @@ export function PaidDialog({ booking, ...opened }: Own) {
         written(most, digitsOf(currency)),
     );
     const paid = amountOf(amount, currency);
+    const title = t(
+        booking.left_to_pay > 0 ? 'Mark as paid' : 'Correct the amount paid',
+    );
 
     return (
         <ConfirmDialog
             {...opened}
-            title={t('Paid at the desk')}
+            title={title}
             description={t(
                 'It only records it. An online payment counts by itself, once its provider has it.',
             )}
-            confirmLabel={t('Record payment')}
+            confirmLabel={title}
             tone="default"
             data={{ amount: paid, revision: booking.revision }}
             disabled={paid === null || paid > most}

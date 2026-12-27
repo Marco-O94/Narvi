@@ -352,7 +352,11 @@ export function Trial({
                         )}
                         {answer.near.length > 0 && (
                             <p className="text-sm/6">
-                                {t('Free near it:')}{' '}
+                                {t(
+                                    isByNight
+                                        ? 'Free on days near it:'
+                                        : 'Free near it:',
+                                )}{' '}
                                 {answer.near.map(({ date, time }, index) => (
                                     <span key={`${date} ${time}`}>
                                         {index > 0 && ', '}

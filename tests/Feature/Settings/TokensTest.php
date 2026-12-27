@@ -95,6 +95,14 @@ class TokensTest extends TestCase
         ];
     }
 
+    public function test_a_last_day_in_the_past_says_which_day_is_the_first(): void
+    {
+        $this->signIn(User::factory()->create());
+
+        $this->post(route('tokens.store'), ['name' => 'Agent', 'scope' => 'read', 'expires_on' => '2020-01-01'], ['Accept-Language' => 'it'])
+            ->assertSessionHasErrors(['expires_on' => 'Scegli oggi o un giorno successivo.']);
+    }
+
     public function test_an_administrator_can_grant_the_admin_scope_to_their_own_token(): void
     {
         $this->signIn($admin = User::factory()->admin()->create());

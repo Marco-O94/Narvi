@@ -15,13 +15,17 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * @phpstan-type Finding array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null}
+ * @phpstan-type Finding array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null, links: int}
  */
 class AuditController extends Controller
 {
     public function __invoke(Request $request, Audit $audit): Response
     {
-        $findings = collect($audit->run());
+        // Links of one page to the same address say the same: once here, while the tool has the place of each.
+        $findings = collect($audit->run())
+            ->groupBy(fn (array $finding, int $index): string => $finding['rule'] === 'link' && $finding['text'] !== null ? "$finding[file] $finding[text]" : "$index")
+            ->map(fn (Collection $same): array => [...$same[0], 'links' => $same->count()])
+            ->values();
         [$questions, $improvements] = $findings->partition('question');
         $view = $request->query('view');
         $view = in_array($view, ['improve', 'questions'], true) ? $view : 'all';
@@ -90,7 +94,7 @@ class AuditController extends Controller
 
     /**
      * @param  Finding  $finding
-     * @return array{question: bool, name: string|null, text: string, reviewsUrl: string|null}
+     * @return array{question: bool, name: string|null, text: string, links: int, reviewsUrl: string|null}
      */
     private function short(array $finding): array
     {
@@ -99,6 +103,7 @@ class AuditController extends Controller
                 'question' => true,
                 'name' => __('Is it still right?'),
                 'text' => __('It was to be checked again by :day. When it is, say so under', ['day' => Carbon::parse($finding['found'])->isoFormat('ll')]),
+                'links' => 1,
                 'reviewsUrl' => route('seo.reviews.index', absolute: false),
             ];
         }
@@ -109,6 +114,7 @@ class AuditController extends Controller
             'question' => $finding['question'],
             'name' => count($sentences) === 2 ? "$sentences[0]?" : $finding['name'],
             'text' => $sentences[1] ?? $finding['text'] ?? $finding['message'],
+            'links' => $finding['links'],
             'reviewsUrl' => null,
         ];
     }

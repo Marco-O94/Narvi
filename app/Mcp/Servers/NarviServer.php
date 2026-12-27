@@ -95,7 +95,7 @@ use Throwable;
 
     To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
 
-    When list_media has no image that fits, do not leave a hole or use an address you have not seen: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and ask the user for the images that are missing.
+    When list_media has no image that fits, add one with upload_media. When you find none, do not leave a hole: make the page work without, with a coloured core/box, large figures or names set in the font of the titles, and ask the user for the images that are missing.
 
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal. In a header with more than two links set "fold" of core/nav to "phone".
 
@@ -107,7 +107,7 @@ use Throwable;
 
     Before you call a site finished: give every published page a description of its own, set a share_image with save_site, and on the pages that deserve one of their own, turn discourage_search off if the user wants the site found, and check that /sitemap.xml lists what it should. When you change the path of a published page, send keep_redirect: true, or its old links stop working.
 
-    For an image, use the src of one from list_media in a prop with "format": "image". upload_media adds one that the user gave you or named: never take a picture from an address that you were not given. When its "alt" is null, look at the picture at its "url", write what it shows with describe_media, and use the same words in the "alt" of the block. When you cannot see it, ask the user what it shows: never make it up.
+    For an image, use the src of one from list_media in a prop with "format": "image". upload_media adds one that the user gave you or named, or one from any public page where you saw it: never guess an address. Tell the user where each one came from, and who made it when the source says so: the rights are theirs to settle. When its "alt" is null, look at the picture at its "url", write what it shows with describe_media, and use the same words in the "alt" of the block. When you cannot see it, ask the user what it shows: never make it up.
 
     Write only what the user told you or what you read on the site. Never make up an author, a qualification, a review, a first-hand experience, a price, a number, a date, a source or a quotation: when a fact is missing, ask. Before you write a page, ask the user for what only they know: real cases, numbers, pictures, mistakes they made and what they learned.
 
@@ -199,16 +199,19 @@ class NarviServer extends Server
     /**
      * Every tool a client sees, those of the modules included, with what callOverHttp() asks for it.
      *
-     * @return list<array{name: string, description: string, scope: string, writes: bool, dryRun: bool, installs: bool}>
+     * @return list<array{name: string, module: string|null, description: string, scope: string, writes: bool, dryRun: bool, installs: bool}>
      */
     public static function catalogue(): array
     {
+        $modules = app(Modules::class)->tools;
+
         // Never started, so it reads and writes nothing.
-        return array_values((new self(new StdioTransport))->createContext()->tools()->map(function (Tool $tool): array {
+        return array_values((new self(new StdioTransport))->createContext()->tools()->map(function (Tool $tool) use ($modules): array {
             $arguments = (array) ($tool->toArray()['inputSchema']['properties'] ?? []);
 
             return [
                 'name' => $tool->name(),
+                'module' => array_find_key($modules, fn (array $tools): bool => in_array($tool::class, $tools, true)),
                 'description' => $tool->description(),
                 'scope' => self::scope($tool),
                 'writes' => self::writes($tool),

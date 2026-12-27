@@ -76,6 +76,12 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Changed
 
+- In the facts of the business, the page about you, the contact page and the page on how you work are chosen from a list of the published pages, with a search, and no longer typed as a path.
+- The button of an unpaid booking that writes down a payment at the desk, its window and its entry in the menu say Mark as paid, and no longer Paid at the desk, which read like a state. Once nothing is left to pay, they say Correct the amount paid.
+- An AI agent can add an image from any public page where it saw the picture: the MCP server and the skills narvi-build-page and narvi-import-page say so. It says where each one came from, and the rights are yours to settle.
+- On the page AI of the panel the tools of each module that is on have a group of their own, with the name of the module, and no longer stand together under Other.
+- The recent changes beside the numbers of the visits say each change of a page once, with how many times it was made that day, such as edit (blocks) ×3.
+- A message of the contact form is marked as read as soon as somebody opens it in the panel, without a second button.
 - Before you turn off a module, the Marketplace lists what is deleted for good, what stays and what to know while it is off, in place of one long paragraph. The command narvi:modules:turn prints the same lists. A module of your own that gives turningOff() a text must give it lists now.
 - The screens of the panel, those of the modules included, say less and are quieter: shorter texts, the help of a choice in a tooltip, a mark only on what needs a look, and in most lists a click anywhere in a row opens it. What is said about money, tax, law, privacy or what cannot be undone stays in sight. Sign-in is now called Login in the menu. The public site does not change.
 - At a glance, on the dashboard, is a row of counters at the top, each with its icon, what it counts and a link to its list. The requests to answer, the bookings with a problem and the prices to confirm open the list with only what they count.
@@ -114,6 +120,20 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Fixed
 
+- While visitors cannot buy in the shop yet, the structured data of a product says its price and currency and no longer that it is in stock. The files for the sales channels stay as they are.
+- The dialogs that cancel a booking or an order, and the one that undoes a change, close with Back and no longer with Cancel, which in Italian was the same word as the action itself.
+- When a night is taken, a new booking in the panel proposes near days and not near times, and the page where visitors book speaks of a day or a time.
+- The lowest price in the list of the booking offers, and the price before in the list of the prices to confirm, have the decimal sign of the language of the panel.
+- The preview of a markup block that waits for approval is made smaller to fit the panel, and no longer scrolls sideways. The block still has the width that you choose.
+- An AI agent that sends a markup block with mistakes in its settings and in its markup or style gets all of them in one answer, and no longer those of the markup only after the others are corrected.
+- The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
+- A block whose action lists something that is not a text among what it can do is refused with the reason, and no longer with an error of the server.
+- The tool create_article says that no path can be made from a title without letters or digits, together with the other mistakes, and asks for the language of the text.
+- Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.
+- The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account, also when the mail is slow or cannot be sent: that goes to the log.
+- After too many attempts to log in, with a password, with a code or with a passkey, the page says how many seconds to wait. Before, the message of the last wrong attempt stayed.
+- A wrong code of the two-factor authentication and the errors of a passkey are in Italian when the panel is.
+- An access token with a last day in the past says in Italian too to choose today or a later day.
 - A text of a markup block that moves with the scroll of the page is no longer hidden for good in a browser without that kind of movement, such as Safari before 26: it stands where it is without the movement.
 - The command narvi:starter says what to run when the database does not answer, also on a site where a block waits for an approval. There it stopped with the raw error of the database.
 - The panel in another language names a module that is off in that language too, in the history of the site and in the message after you turn it on or off.

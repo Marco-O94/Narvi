@@ -758,7 +758,7 @@ The day is in a table of the module and visitors never see it. A draft is not co
 ### Business facts
 
 One record, which administrators change: the kind, the name, the legal name, the tax number, the address, the position, the telephone, the email, the opening hours and the days with others, the official profiles, and the pages about the business, for contacts and on how it works. A page is
-stored by its id, so it can move. An agent reads the facts before it writes them in a text, and changes them with a token of the scope `admin`.
+stored by its id, so it can move. The panel offers the published pages, and still shows one that was chosen and is a draft or deleted by now. An agent reads the facts before it writes them in a text, and changes them with a token of the scope `admin`.
 
 The home page, the page about the business and the contact page give search engines what is filled in, and nothing else, as `Organization` or, for a place, `LocalBusiness`, with `@id` `<APP_URL>/#organization`. The home page names it as the publisher of the site.
 The logo is the [icon of the site](site.md#site-icon). The facts change no text: a block that shows them does not exist.
@@ -1144,7 +1144,7 @@ each change of a public product waits. **The limit counts from the last price th
 - All of them are in the sitemap, as Markdown with `.md` at the end, and in `/llms.txt`. A page of the site can be under `/products/` too, and so can a redirect. A product that is published at the same path hides it.
 - `narvi:starter` adds a draft of `/products` with the list of them all.
 - The page announces a reduction with the price before it, the lowest price of the days before and its last day. A card in a list shows the price of now with the one before it struck through and the word for a reduction. The rest is on the page of the product.
-- The structured data is a `Product`, or a `ProductGroup` with its variants, from the same methods as the page. It has only what the page shows, so the MPN and the reduction are only of the variant that is open. Its `Offer` says the price and the stock, not that somebody can buy.
+- The structured data is a `Product`, or a `ProductGroup` with its variants, from the same methods as the page. It has only what the page shows, so the MPN and the reduction are only of the variant that is open. Its `Offer` always says the price, and the `availability` only while [visitors can buy](#selling).
 - The check of the [search engines module](#the-search-engines-module) finds a link to a product or a category that is not there.
 
 Two blocks show products on any page. The page keeps the question, and the answer is asked on each view:
@@ -1505,7 +1505,7 @@ The module adds Calendar, Bookings, Offers, Resources, Closing days and Settings
 - Whether an offer goes by the night, and what one booking takes, stay as they are once somebody booked it. Its address can change, and the old one leads to the new one. Its code never does.
 - **Fewer places, a closing day or an offer that is deleted cancel no booking.** The screen of a resource lists the bookings to come for which there is no room any more, and Closing days counts those on the days. With more places, a booking that has all of a resource keeps all of it.
 - Nothing goes back by itself. A cancelled booking waits under "To give back" until an administrator gives the money back, or says that nothing more goes back.
-- "Paid at the desk" takes all that was paid there, not one more payment, and the history keeps each change with its difference.
+- "Mark as paid", which is "Correct the amount paid" once nothing is left to pay, takes all that was paid at the desk, not one more payment, and the history keeps each change with its difference.
 - The file for the books has a row for each amount that came in, online or at the desk, and one for each that went back, on its own day in the time of the place. It names nobody. The list of who comes has the names, for the desk and for the time while the module is off.
 
 ### Requests that a person answers

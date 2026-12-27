@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Site;
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,6 +23,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 use Laravel\Sanctum\PersonalAccessToken;
 use Narvi\Core\Modules\AccountPolicy;
+use SensitiveParameter;
 
 /**
  * @property int $id
@@ -90,6 +92,17 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     public function preferredLocale(): ?string
     {
         return $this->language;
+    }
+
+    /**
+     * Once the answer is sent: how long the mail takes, or that it fails, which goes to the log, would tell a stranger that the account is there.
+     */
+    public function sendPasswordResetNotification(#[SensitiveParameter] $token): void
+    {
+        // The language of the page is gone by then.
+        $notification = (new ResetPassword($token))->locale($this->preferredLocale() ?? app()->getLocale());
+
+        defer(fn () => $this->notify($notification));
     }
 
     /**

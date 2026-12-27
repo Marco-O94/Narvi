@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { passkeyError } from '@/lib/passkey-error';
 import { t } from '@/lib/t';
 import { dashboard } from '@/routes';
 
@@ -62,7 +63,10 @@ export default function PasskeyVerify({
                     </Button>
                 )}
                 {error && (
-                    <InputError message={t(error)} className="text-center" />
+                    <InputError
+                        message={passkeyError(error)}
+                        className="text-center"
+                    />
                 )}
                 {children}
             </div>

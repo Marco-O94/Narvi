@@ -22,8 +22,8 @@ final class Shop
     private const string SETTING = 'shop';
 
     /**
-     * Whether a visitor can buy on this site. Everything that would claim it asks here, such as a feed. The page of a product
-     * and its "Offer" say only the price and the stock, which are true without a checkout.
+     * Whether a visitor can buy on this site. Everything that would claim it asks here, such as a feed or the
+     * availability in the "Offer" of a product. The page of a product says only the price and the stock, which are true without a checkout.
      */
     public static function sells(): bool
     {

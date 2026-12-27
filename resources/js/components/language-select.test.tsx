@@ -3,7 +3,8 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
-import { LanguageSelect, matching } from '@/components/language-select';
+import { LanguageSelect } from '@/components/language-select';
+import { matching } from '@/components/search-select';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -33,12 +34,12 @@ function Field({ chosen }: { chosen: string }) {
 const field = () => screen.querySelector<HTMLInputElement>('#language')!;
 const names = () =>
     [...screen.querySelectorAll('[role=option]')].map(
-        ({ firstChild }) => firstChild?.textContent,
+        ({ firstChild }) => firstChild?.firstChild?.textContent,
     );
 const active = () =>
     document.getElementById(
         field().getAttribute('aria-activedescendant') ?? '-',
-    )?.firstChild?.textContent;
+    )?.firstChild?.firstChild?.textContent;
 const press = (key: string) =>
     act(() => {
         const event = new KeyboardEvent('keydown', {
@@ -123,12 +124,12 @@ test('what is typed only searches, by name and by tag', () => {
 
 test('the tag comes first, then what starts with the text', () => {
     const languages = [
-        { tag: 'hy', name: 'Armenian' },
-        { tag: 'en-GB', name: 'British English' },
-        { tag: 'en', name: 'English' },
+        { value: 'hy', name: 'Armenian' },
+        { value: 'en-GB', name: 'British English' },
+        { value: 'en', name: 'English' },
     ];
 
-    expect(matching(languages, ' EN ').map(({ tag }) => tag)).toEqual([
+    expect(matching(languages, ' EN ').map(({ value }) => value)).toEqual([
         'en',
         'en-GB',
         'hy',

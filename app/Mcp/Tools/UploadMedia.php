@@ -24,7 +24,7 @@ use Narvi\Core\Blocks\Violation;
 use RuntimeException;
 
 #[Name('upload_media')]
-#[Description('Add an image to the library: the answer is the same entry that list_media gives, so use its "src" at once in a prop with "format": "image". Send exactly one of the two: "data", the file as base64 with its "filename", or "url", an https address that the server reads. A JPEG, PNG, WebP, GIF or AVIF of 10 MB at most, and 8192 pixels at most on each side: the type is read from the content, and SVG is refused. Upload only a picture that the user gave you or named: never one from an address that you were not given. Search with list_media first, because the same image sent twice is there twice. The file is public at its address at once, with its metadata, such as the place where a photo was taken.')]
+#[Description('Add an image to the library: the answer is the same entry that list_media gives, so use its "src" at once in a prop with "format": "image". Send exactly one of the two: "data", the file as base64 with its "filename", or "url", an https address that the server reads. A JPEG, PNG, WebP, GIF or AVIF of 10 MB at most, and 8192 pixels at most on each side: the type is read from the content, and SVG is refused. Upload a picture that the user gave you or named, or one from any public page where you saw it: never guess an address. Tell the user where it came from, and who made it when the source says so: the rights are theirs to settle. Search with list_media first, because the same image sent twice is there twice. The file is public at its address at once, with its metadata, such as the place where a photo was taken.')]
 #[IsReadOnly(false)]
 #[IsDestructive(false)]
 #[IsIdempotent(false)]

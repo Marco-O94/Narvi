@@ -79,8 +79,15 @@ const facts = (changed: Partial<Facts> = {}) =>
 
 let root: Root;
 
-const show = (value: Facts) =>
-    act(() => root.render(<Business facts={value} revision={3} />));
+const contactPage = { title: 'Reach us', path: '/contact' };
+
+const show = (
+    value: Facts,
+    pages = [contactPage, { title: 'Who we are', path: '/about' }],
+) =>
+    act(() =>
+        root.render(<Business facts={value} revision={3} pages={pages} />),
+    );
 
 const press = (name: string) =>
     act(() => {
@@ -204,4 +211,60 @@ test('the focus goes to the button that adds when the last row goes', () => {
 
     expect(document.querySelector('[aria-label="Row 1"]')).toBeNull();
     expect(document.activeElement?.textContent).toBe('Add days');
+});
+
+const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+const options = () => [...document.querySelectorAll('[role=option]')];
+const choose = (id: string, text: string) => {
+    act(() => field(id).click());
+    act(() =>
+        (
+            options().find(({ textContent }) =>
+                textContent?.startsWith(text),
+            ) as HTMLElement
+        ).click(),
+    );
+};
+
+test('a page is one of those that visitors can open, and one that is gone stays until it is changed', () => {
+    show(
+        facts({
+            about_page: '/old',
+            contact_page: '/contact',
+            policies_page: '/draft',
+        }),
+    );
+    expect(field('about_page').value).toBe('/old');
+    expect(document.body.textContent).toContain('cannot open this page now');
+    expect(field('contact_page').value).toBe('Reach us (/contact)');
+
+    choose('contact_page', 'No page');
+    expect(field('contact_page').value).toBe('');
+    type('policies_page', '/ab');
+    expect(options().map(({ textContent }) => textContent)).toEqual([
+        'Who we are/about',
+    ]);
+    choose('policies_page', 'Who we are');
+    press('Save');
+
+    const stored = JSON.parse(JSON.stringify(sent.mock.calls[0][1]));
+    expect(stored).not.toHaveProperty('about_page');
+    expect(stored).toMatchObject({
+        contact_page: '',
+        policies_page: '/about',
+    });
+
+    choose('about_page', 'No page');
+    press('Save');
+    expect(sent.mock.calls[1][1].about_page).toBe('');
+});
+
+test('a page that was chosen and is gone before the save is sent again, and not left out', () => {
+    show(facts({ about_page: '/old' }));
+    choose('about_page', 'Who we are');
+    answer.errors = { about_page: 'No page has this path.' };
+    press('Save');
+    show(facts({ about_page: '/old' }), [contactPage]);
+    press('Save');
+    expect(sent.mock.calls[1][1].about_page).toBe('/about');
 });

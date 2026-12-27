@@ -31,4 +31,12 @@ class TokenRequest extends FormRequest
             'expires_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['expires_on.after_or_equal' => __('Choose today or a later day.')];
+    }
 }

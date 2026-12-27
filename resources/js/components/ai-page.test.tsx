@@ -39,7 +39,7 @@ beforeEach(() => {
                         ],
                     },
                     {
-                        title: 'Other',
+                        title: 'Shop',
                         tools: [
                             {
                                 name: 'shop_total',

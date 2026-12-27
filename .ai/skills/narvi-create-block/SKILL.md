@@ -414,7 +414,7 @@ It has `markup` and `style` in `block.json`, and no `index.tsx`:
 - The name of a part for the links to it is `<section id="{{anchor}}">`, with the `pattern` of `anchor` in `core/box`. A written `id` is for the block alone.
 - Use `header`, `nav`, `main`, `aside` and `footer` for the parts of a page, and `lang="ja"` for words in another language. One `<main>` in a page.
 - `@container (width >= 42rem)` is for a wider page. No `position: fixed`, no `:root`, no rule inside another one, and no `!important` for what moves. `position: sticky` stays in the block.
-- The violations of the markup and the style come in one answer, once the rest of `block.json` is valid: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block, and `tests/fixtures/import/` a whole page made of such blocks.
+- The violations of the markup and the style come in one answer, with those of the rest of `block.json` when its `props` and `children` can be read: correct them together. `tests/fixtures/markup/site/photo-cover/` shows most of this in one block, and `tests/fixtures/import/` a whole page made of such blocks.
 - What moves stops with the page by itself. "Markup blocks" in `docs/blocks.md` has the lists, the variables and the limits.
 
 ## 7. Verify

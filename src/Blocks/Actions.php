@@ -119,7 +119,7 @@ final readonly class Actions
             && ($next === null || (($next->type ?? null) === 'array' && ($next->items ?? null) instanceof stdClass && self::isSchema($next->items, true)))
             && array_diff(['do', 'target'], $schema->required ?? []) === []
             && isset($props['do']->enum, $props['target'])
-            && array_diff($props['do']->enum, self::ALL) === []
+            && array_all($props['do']->enum, fn (mixed $do): bool => in_array($do, self::ALL, true))
             && $props['target']->type === 'string'
             && ($props['target']->pattern ?? null) === self::ID
             && ($props['index']->type ?? 'integer') === 'integer';

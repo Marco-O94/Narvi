@@ -1,4 +1,5 @@
 {
+    ":count link|:count links": ":count link|:count link",
     ":count visit|:count visits": ":count visita|:count visite",
     ":day, after the break, closes": ":day, dopo la pausa, chiusura",
     ":day, after the break, opens": ":day, dopo la pausa, apertura",
@@ -90,6 +91,7 @@
     "No description of its own": "Nessuna descrizione propria",
     "No heading of level 1": "Nessun titolo di livello 1",
     "No missing addresses": "Nessun indirizzo mancante",
+    "No page": "Nessuna pagina",
     "No page has a date to come": "Nessuna pagina ha una data futura",
     "No page is due": "Nessuna pagina da ricontrollare",
     "No page links here": "Nessuna pagina ha un link a questa",
@@ -177,6 +179,7 @@
     "What to look at": "Cosa guardare",
     "What visitors asked for and did not find. An address leaves the list after :days days without a visit. Nothing is kept about who asked.": "Ciò che i visitatori hanno cercato e non hanno trovato. Un indirizzo esce dall'elenco dopo :days giorni senza visite. Di chi lo ha cercato non si conserva nulla.",
     "When it is empty, the name of the site is used.": "Se è vuoto, si usa il nome del sito.",
+    "Visitors cannot open this page now, so search engines are not told of it.": "Ora i visitatori non possono aprire questa pagina, quindi ai motori di ricerca non viene indicata.",
     "Where and how to reach you": "Dove e come contattarti",
     "Where it is said": "Dove se ne parla",
     "Which page says who runs the site? People trust a site when they know who is behind it. Name the page in the facts of the business, or write it.": "Quale pagina dice chi gestisce il sito? Le persone si fidano di un sito quando sanno chi c'è dietro. Indica la pagina nei dati dell'attività, o scrivila.",

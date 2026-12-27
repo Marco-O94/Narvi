@@ -78,6 +78,18 @@ const around = (change: Change, tool: string | undefined) =>
 const nameOf = (change: Change) =>
     change.page_id === null ? t('The whole site') : (change.title ?? '');
 
+/** What changed that day, each once in the order it came first, with how many times. */
+const summaryOf = ({ summaries }: Change) =>
+    capital(
+        [...new Set(summaries)]
+            .map((summary) => {
+                const count = summaries.filter((one) => one === summary).length;
+
+                return count > 1 ? `${summary} ×${count}` : summary;
+            })
+            .join('; '),
+    );
+
 /** The changes come with the newest first, and the oldest is number 1. */
 function numbered(changes: Change[], sources: SiteSource[]): Numbered[] {
     const isCharted = (change: Change) =>
@@ -325,7 +337,7 @@ function SourceCard({
                                     {shown.mark.number}. {shortDay(shown.day)},{' '}
                                     {nameOf(shown)}
                                 </span>
-                                {capital(shown.summaries.join('; '))}.{' '}
+                                {summaryOf(shown)}.{' '}
                                 <Around events={around(shown, source.tool)} />
                             </>
                         )}
@@ -547,7 +559,7 @@ function Changes({
                                 title={nameOf(row)}
                                 meta={
                                     <span className="wrap-anywhere">
-                                        {capital(row.summaries.join('; '))}
+                                        {summaryOf(row)}
                                         {row.path && `, ${row.path}`}
                                     </span>
                                 }

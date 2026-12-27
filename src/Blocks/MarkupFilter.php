@@ -74,7 +74,7 @@ final class MarkupFilter
     }
 
     /**
-     * @param  stdClass  $manifest  the block.json of a markup block, valid against its schema
+     * @param  stdClass  $manifest  the block.json of a markup block, valid against its schema or at least as BlockLoader::READABLE_MARKUP asks
      * @return array{stdClass, list<Violation>} for the browser, only to use when nothing is wrong: "nodes" and "style", and where there are some "images", the props
      *                                          that the style shows, "slots", the names of the places for blocks, and "blends", for one that mixes its colours with the page
      */
@@ -534,7 +534,7 @@ final class MarkupFilter
             // A default is part of the block, which loads nothing from another address by itself. Any other comes from who writes the page.
             'image' => match (true) {
                 $schema->type !== 'string' || ($schema->format ?? null) !== 'image' || ($schema->pattern ?? null) !== SchemaValidator::ADDRESS => 'An image comes from a prop with "format": "image" and the "pattern" of "src" in core/image.',
-                isset($schema->default) && ! str_starts_with($schema->default, '/') => 'The "default" of an image is a path of this site, such as "/storage/media/...". Upload the image there, or leave the default out.',
+                is_string($schema->default ?? null) && ! str_starts_with($schema->default, '/') => 'The "default" of an image is a path of this site, such as "/storage/media/...". Upload the image there, or leave the default out.',
                 default => null,
             },
             default => 'This attribute takes no prop.',

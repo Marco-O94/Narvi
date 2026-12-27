@@ -5,7 +5,7 @@ import { Change, keepFocus, ProposalBand } from '@/components/proposal-band';
 import { Refusal } from '@/components/refusal';
 import { Button } from '@/components/ui/button';
 import { useLastResult } from '@/hooks/use-last-result';
-import { digitsOf, priced, said, written } from '@/pages/modules/shop/amounts';
+import { bare, priced, said } from '@/pages/modules/shop/amounts';
 import type { Asked } from '@/pages/modules/shop/amounts';
 import { Picture } from '@/pages/modules/shop/product-parts';
 import { t } from '@/lib/t';
@@ -83,9 +83,7 @@ export function AskedPrices({
     const change = (price: AskedPrice) => (
         <Change
             from={
-                price.now === null
-                    ? t('no price')
-                    : written(price.now, digitsOf(currency))
+                price.now === null ? t('no price') : bare(price.now, currency)
             }
             to={priced(price.sale_price ?? price.price!, currency)}
         />

@@ -321,6 +321,34 @@ test('a booking by hand takes a start of the answer', async () => {
     );
 });
 
+test('a night that is taken proposes days, and a time proposes times', async () => {
+    const near = [{ date: '2027-06-18', time: '15:00' }];
+    const taken = start('15:00', { refusal: 'full', says: 'It is taken.' });
+    const ask = (unit: 'night' | 'slot') => (
+        <NewBooking
+            key={unit}
+            offers={[{ ...dinner, unit }]}
+            preset={{
+                offer: null,
+                resource: null,
+                date: '2027-06-19',
+                time: null,
+            }}
+            languages={['en']}
+            canAskToPay
+            needsTimeZone={false}
+            formKey="key"
+        />
+    );
+    answers({ starts: [taken], near });
+    await show(ask('night'));
+    expect(container.textContent).toContain('Free on days near it:');
+
+    answers({ starts: [taken], near });
+    await show(ask('slot'));
+    expect(container.textContent).toContain('Free near it:');
+});
+
 test('children are counted apart from the adults, and sent by their kind', async () => {
     answers({ starts: [start('19:00')] });
     await show(
@@ -382,7 +410,7 @@ test('a request is accepted or refused, and nothing else', async () => {
     await show(page({ booking: asked }));
     expect(container.textContent).toContain('Waits for your answer');
     expect(container.textContent).toContain('2 adults, 1 × Under 3');
-    expect(button('Paid at the desk')).toBeUndefined();
+    expect(button('Mark as paid')).toBeUndefined();
 
     button('Accept')!.focus();
     await click(button('Accept'));
@@ -773,13 +801,37 @@ test('the calendar puts who shares a resource under each other', async () => {
 
 test('the header has one button, for what is due', async () => {
     const buttons = () =>
-        ['Refund', 'Paid at the desk', 'Move'].filter((text) => button(text));
+        ['Refund', 'Mark as paid', 'Move'].filter((text) => button(text));
     await show(page({ trial: dinner }));
-    expect(buttons()).toEqual(['Paid at the desk']);
+    expect(buttons()).toEqual(['Mark as paid']);
     await show(page({ booking: { ...booking, left_to_give_back: 100 } }));
     expect(buttons()).toEqual(['Refund']);
     await show(page({ booking: { ...booking, left_to_pay: 0 } }));
     expect(buttons()).toEqual([]);
+});
+
+test('once all is paid, what was paid at the desk is only corrected', async () => {
+    await show(
+        page({ booking: { ...booking, left_to_pay: 0, paid_outside: 23800 } }),
+    );
+    expect(button('Mark as paid')).toBeUndefined();
+    await act(async () =>
+        document
+            .querySelector('[aria-label^="More actions for"]')!
+            .dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+            ),
+    );
+    await click(
+        [...document.querySelectorAll('[role="menuitem"]')].find(
+            ({ textContent }) => textContent === 'Correct the amount paid',
+        ) as HTMLElement,
+    );
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.querySelector('h2')!.textContent).toBe(
+        'Correct the amount paid',
+    );
+    expect(button('Correct the amount paid', dialog)).toBeDefined();
 });
 
 test('until when it is held is in the time of the place', async () => {

@@ -49,16 +49,30 @@ class AiTest extends TestCase
         }
     }
 
-    public function test_tools_are_grouped_and_one_without_an_area_is_in_other(): void
+    public function test_the_tools_of_the_core_are_grouped_by_area_and_those_of_a_module_under_its_title(): void
     {
         $this->app->instance(Modules::class, $modules = new Modules);
+        $modules->include(['demo' => ['title' => 'Demo shop'], 'idle' => ['title' => 'Off']]);
         $modules->tool('demo', DemoTotal::class);
+        $modules->tool('demo', DemoPage::class);
 
         $groups = array_column($this->areas(User::factory()->create()), 'tools', 'title');
 
-        $this->assertSame(['Pages', 'Site and theme', 'Blocks', 'Media', 'Redirects', 'History', 'Modules', 'Dashboard', 'Updates', 'Other'], array_keys($groups));
-        $this->assertSame(['demo_total'], array_column($groups['Other'], 'name'));
+        $this->assertSame(['Pages', 'Site and theme', 'Blocks', 'Media', 'Redirects', 'History', 'Modules', 'Dashboard', 'Updates', 'Demo shop'], array_keys($groups));
+        $this->assertSame(['demo_total', 'demo_page'], array_column($groups['Demo shop'], 'name'));
         $this->assertSame(['list_page_revisions', 'restore_page_revision', 'list_site_revisions', 'restore_site_revision'], array_column($groups['History'], 'name'));
+    }
+
+    public function test_a_module_with_the_title_of_an_area_keeps_its_own_group(): void
+    {
+        $this->app->instance(Modules::class, $modules = new Modules);
+        $modules->include(['demo' => ['title' => 'Media']]);
+        $modules->tool('demo', DemoTotal::class);
+
+        $groups = array_values(array_filter($this->areas(User::factory()->create()), fn (array $group): bool => $group['title'] === 'Media'));
+
+        $this->assertCount(2, $groups);
+        $this->assertSame(['demo_total'], array_column($groups[1]['tools'], 'name'));
     }
 
     public function test_the_snippets_are_for_this_site_and_hold_no_token(): void
@@ -124,3 +138,7 @@ class AiTest extends TestCase
 #[Name('demo_total')]
 #[Description('Add up the orders.')]
 class DemoTotal extends NarviTool {}
+
+#[Name('demo_page')]
+#[Description('Read a page of the shop.')]
+class DemoPage extends NarviTool {}

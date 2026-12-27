@@ -83,6 +83,19 @@ class AuditTest extends TestCase
         $this->assertSame(['footer/0/children/1/props/href link', 'page /a/1/props/href link', 'page /a/2/props/href link', 'page /a/3/props/href link', 'page /a/4/props/text link'], $this->found('link'));
     }
 
+    public function test_people_see_links_of_a_page_to_the_same_address_once(): void
+    {
+        $this->page('/a', [$this->link('/nowhere'), $this->link('/nowhere?from=menu'), $this->link('/lost')]);
+        $this->linkTo('/a');
+
+        $this->assertCount(3, $this->found('link'));
+        $this->actingAs(User::factory()->create())->get('/admin/seo/audit')->assertInertia(fn (Assert $page) => $page
+            ->where('places.data', fn ($places): bool => array_column($places->firstWhere('path', '/a')['findings'], 'links', 'text') === [
+                'Nothing of the site is at /nowhere. Correct the link, or publish the page.' => 2,
+                'Nothing of the site is at /lost. Correct the link, or publish the page.' => 1,
+            ]));
+    }
+
     public function test_a_link_to_the_markdown_of_a_page_leads_there_while_the_site_offers_it(): void
     {
         $this->page('/thanks', [], ['noindex' => true]);

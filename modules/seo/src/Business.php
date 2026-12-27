@@ -56,13 +56,18 @@ final readonly class Business
 
     /**
      * @param  bool  $published  only those that visitors see
+     * @param  bool  $trashed  also those that were deleted
      * @return array<string, string|null> the path of each of PAGES
      */
-    public function pages(bool $published = false): array
+    public function pages(bool $published = false, bool $trashed = false): array
     {
         $ids = Arr::only($this->facts, self::PAGES);
         $paths = array_filter($ids) === [] ? [] : Page::query()->whereKey(array_filter($ids))
-            ->when($published, fn ($query) => $query->whereNotNull('published_at'))->pluck('path', 'id')->all();
+            ->when($published, fn ($query) => $query->whereNotNull('published_at'))
+            // Not when another page has taken its path: that one would seem to be chosen.
+            ->when($trashed, fn ($query) => $query->withTrashed()->where(fn ($query) => $query
+                ->whereNull('deleted_at')->orWhereNotIn('path', Page::query()->select('path'))))
+            ->pluck('path', 'id')->all();
 
         return array_map(fn (?int $id): ?string => $paths[$id ?? 0] ?? null, $ids);
     }

@@ -3,6 +3,7 @@
 namespace Narvi\Seo;
 
 use App\Http\Controllers\Controller;
+use App\Models\Page;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,7 +15,13 @@ class BusinessController extends Controller
     {
         $business = Business::current();
 
-        return Inertia::render('modules/seo/business', ['facts' => $business->toArray(), 'revision' => $business->revision]);
+        return Inertia::render('modules/seo/business', [
+            // A page that was deleted stays there to be seen, until somebody chooses another.
+            'facts' => [...$business->toArray(), ...$business->pages(trashed: true)],
+            'revision' => $business->revision,
+            // Not the drafts: search engines would be told nothing of them.
+            'pages' => Page::query()->whereNotNull('published_at')->orderBy('title')->orderBy('path')->toBase()->get(['title', 'path']),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse
