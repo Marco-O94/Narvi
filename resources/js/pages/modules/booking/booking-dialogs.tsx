@@ -272,15 +272,18 @@ export function PaidDialog({ booking, ...opened }: Own) {
         written(most, digitsOf(currency)),
     );
     const paid = amountOf(amount, currency);
+    const title = t(
+        booking.left_to_pay > 0 ? 'Mark as paid' : 'Correct the amount paid',
+    );
 
     return (
         <ConfirmDialog
             {...opened}
-            title={t('Mark as paid')}
+            title={title}
             description={t(
                 'It only records it. An online payment counts by itself, once its provider has it.',
             )}
-            confirmLabel={t('Mark as paid')}
+            confirmLabel={title}
             tone="default"
             data={{ amount: paid, revision: booking.revision }}
             disabled={paid === null || paid > most}

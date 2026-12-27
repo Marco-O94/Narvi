@@ -431,7 +431,11 @@ export default function BookingPage({
                                                 onSelect={() => show('paid')}
                                             >
                                                 <HandCoins aria-hidden="true" />
-                                                {t('Mark as paid')}
+                                                {t(
+                                                    booking.left_to_pay > 0
+                                                        ? 'Mark as paid'
+                                                        : 'Correct the amount paid',
+                                                )}
                                             </DropdownMenuItem>
                                         )}
                                         {mayGiveBack && due !== 'refund' && (

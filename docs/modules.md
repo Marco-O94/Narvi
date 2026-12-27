@@ -1505,7 +1505,7 @@ The module adds Calendar, Bookings, Offers, Resources, Closing days and Settings
 - Whether an offer goes by the night, and what one booking takes, stay as they are once somebody booked it. Its address can change, and the old one leads to the new one. Its code never does.
 - **Fewer places, a closing day or an offer that is deleted cancel no booking.** The screen of a resource lists the bookings to come for which there is no room any more, and Closing days counts those on the days. With more places, a booking that has all of a resource keeps all of it.
 - Nothing goes back by itself. A cancelled booking waits under "To give back" until an administrator gives the money back, or says that nothing more goes back.
-- "Mark as paid" takes all that was paid at the desk, not one more payment, and the history keeps each change with its difference.
+- "Mark as paid", which is "Correct the amount paid" once nothing is left to pay, takes all that was paid at the desk, not one more payment, and the history keeps each change with its difference.
 - The file for the books has a row for each amount that came in, online or at the desk, and one for each that went back, on its own day in the time of the place. It names nobody. The list of who comes has the names, for the desk and for the time while the module is off.
 
 ### Requests that a person answers

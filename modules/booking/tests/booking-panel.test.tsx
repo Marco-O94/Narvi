@@ -810,6 +810,30 @@ test('the header has one button, for what is due', async () => {
     expect(buttons()).toEqual([]);
 });
 
+test('once all is paid, what was paid at the desk is only corrected', async () => {
+    await show(
+        page({ booking: { ...booking, left_to_pay: 0, paid_outside: 23800 } }),
+    );
+    expect(button('Mark as paid')).toBeUndefined();
+    await act(async () =>
+        document
+            .querySelector('[aria-label^="More actions for"]')!
+            .dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+            ),
+    );
+    await click(
+        [...document.querySelectorAll('[role="menuitem"]')].find(
+            ({ textContent }) => textContent === 'Correct the amount paid',
+        ) as HTMLElement,
+    );
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.querySelector('h2')!.textContent).toBe(
+        'Correct the amount paid',
+    );
+    expect(button('Correct the amount paid', dialog)).toBeDefined();
+});
+
 test('until when it is held is in the time of the place', async () => {
     await show(
         page({
