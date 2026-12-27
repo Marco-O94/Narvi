@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Dialog",
-    "description": "A button that opens a window over the page, with the blocks inside it. Use it for details that some visitors want and that would interrupt the others, such as a size guide, the full terms or a form. What everybody must read does not belong in it: many never open it. For questions with answers use core/faq, and for alternatives core/tabs. Put it inside a core/section, and no core/section inside it.",
+    "description": "A button that opens a window over the page, with the blocks inside it. Without a \"label\" it has no button, and the \"action\" of another block opens it. Use it for details that some visitors want and that would interrupt the others, such as a size guide, the full terms or a form. What everybody must read does not belong in it: many never open it. For questions with answers use core/faq, and for alternatives core/tabs. Put it inside a core/section, and no core/section inside it.",
     "props": {
         "type": "object",
         "additionalProperties": false,

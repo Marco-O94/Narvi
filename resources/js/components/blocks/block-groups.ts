@@ -4,6 +4,7 @@ import {
     BadgeCheck,
     Blocks,
     CircleHelp,
+    CirclePause,
     Columns2,
     Frame,
     GalleryHorizontal,
@@ -92,6 +93,7 @@ const looks: Record<
     'core/map': ['Media', MapPin, 640, true],
     'core/button': ['Links and forms', MousePointerClick, 400, true],
     'core/nav': ['Links and forms', Menu, 640, true],
+    'core/motion-toggle': ['Links and forms', CirclePause, 400, true],
     'core/language-switch': ['Links and forms', Languages, 400, true],
 };
 

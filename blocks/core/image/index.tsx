@@ -27,7 +27,7 @@ const corners = {
 };
 
 const zoomed =
-    'transition-transform duration-500 ease-out motion-safe:hover:scale-105';
+    'transition-transform duration-500 ease-out moves:hover:scale-105';
 
 type Props = {
     src: string;

@@ -192,7 +192,7 @@ final readonly class Actions
 
             return ['target', "No block here has the id \"$id\". ".($able === []
                 ? 'Add the block that the press acts on, such as a core/dialog, and give it this id.'
-                : 'Send the id of one of these: '.implode(', ', array_map(fn (int|string $id, stdClass $target): string => "\"$id\" ($target->type)", array_keys(array_slice($able, 0, self::NAMED, true)), array_slice($able, 0, self::NAMED))).'.')];
+                : 'Send the id of one of these: '.implode(', ', array_map(fn (int|string $id, stdClass $target): string => "\"$id\" ($target->type)", array_keys(array_slice($able, 0, self::NAMED, true)), array_slice($able, 0, self::NAMED))).', or give this id to the block that the press acts on.')];
         }
 
         $block = $this->registry->blocks[$node->type];

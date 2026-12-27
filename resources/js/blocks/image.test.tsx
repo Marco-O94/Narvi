@@ -161,7 +161,7 @@ test('a zoom stays in the frame of the image, and is only for who did not ask fo
     container.innerHTML = html({ hover: 'zoom' });
     const image = container.querySelector('img')!;
 
-    expect(image.className).toContain('motion-safe:hover:scale-105');
+    expect(image.className).toContain('moves:hover:scale-105');
     expect(image.className).not.toMatch(/(^| )hover:scale/);
     expect(image.parentElement!.className).toContain(
         'overflow-hidden rounded-lg',

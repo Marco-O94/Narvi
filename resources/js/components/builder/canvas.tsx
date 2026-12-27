@@ -849,6 +849,7 @@ export function Canvas({
                             <DialogThemeContext value={theme}>
                                 <Frame
                                     images={noImages}
+                                    isStill={!isPreview}
                                     header={
                                         root === 'header'
                                             ? built

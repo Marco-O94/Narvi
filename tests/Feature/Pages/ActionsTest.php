@@ -57,7 +57,7 @@ class ActionsTest extends TestCase
         yield 'a tab, by a text' => ['core/styled-text', ['text' => 'Go', 'action' => ['do' => 'show', 'target' => 'tabs', 'index' => 2]], []];
         yield 'the last slide, by an image' => ['core/image', ['src' => '/a.png', 'alt' => 'Go', 'action' => ['do' => 'show', 'target' => 'slides', 'index' => 3]], []];
         yield 'the next slide' => [...$button('next', 'slides'), []];
-        yield 'no such block' => [...$button('open', 'nowhere'), ['/3/props/action/target No block here has the id "nowhere". Send the id of one of these: "window" (core/dialog), "tabs" (core/tabs), "slides" (core/carousel).']];
+        yield 'no such block' => [...$button('open', 'nowhere'), ['/3/props/action/target No block here has the id "nowhere". Send the id of one of these: "window" (core/dialog), "tabs" (core/tabs), "slides" (core/carousel), or give this id to the block that the press acts on.']];
         yield 'a block that does nothing' => [...$button('open', 'text'), ['/3/props/action/do The block "text" is a core/text, which cannot do "open". Nothing']];
         yield 'what another kind does' => [...$button('next', 'window'), ['/3/props/action/do The block "window" is a core/dialog, which cannot do "next". It can do: open, close, toggle.']];
         yield 'a tab without a label' => [...$button('show', 'tabs', index: 3), ['/3/props/action/index "show" needs an "index" from 1 to 2']];

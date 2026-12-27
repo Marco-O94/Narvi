@@ -8,6 +8,18 @@
 @custom-variant dark (&:is(.dark *));
 /* What goes to another place in the builder. Who asked for less movement sees it stay. */
 @custom-variant lively (:root:not([data-calm]) &);
+/* What moves in a page, unless the visitor asked for less movement or stopped it: see resources/js/blocks/movement.tsx. */
+@custom-variant moves {
+    @media (prefers-reduced-motion: no-preference) {
+        :root:not([data-movement='paused']) & {
+            @slot;
+        }
+    }
+
+    :root[data-movement='playing'] & {
+        @slot;
+    }
+}
 
 @theme {
     /* The curves of the builder, the same as in components/builder/motion.ts. "settle" goes a little past the end and back. */
@@ -273,15 +285,25 @@
 
 /* For dialogs, menus and other movement written in CSS. components/motion.tsx does the same for the rest of the panel. */
 @media (prefers-reduced-motion: reduce) {
-    :root:not([data-calm]),
-    :root:not([data-calm]) *,
-    :root:not([data-calm]) ::before,
-    :root:not([data-calm]) ::after {
+    :root:not([data-calm], [data-movement='playing']),
+    :root:not([data-calm], [data-movement='playing']) *,
+    :root:not([data-calm], [data-movement='playing']) ::before,
+    :root:not([data-calm], [data-movement='playing']) ::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* The same, for who stopped the movement of a page with core/motion-toggle. */
+:root[data-movement='paused'] *,
+:root[data-movement='paused'] ::before,
+:root[data-movement='paused'] ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
 }
 
 /* In the builder, where the system or its own menu asked for less movement: nothing travels, and what comes or goes still fades. */

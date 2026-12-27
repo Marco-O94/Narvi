@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Image",
-    "description": "One image, with an optional caption. Use it for photos, illustrations, diagrams and logos. Do not use it for an image that is mostly text (write the text in core/text), or for a photo behind other blocks, which is \"backgroundImage\" of core/section or core/box.",
+    "description": "One image, with an optional caption. Use it for photos, illustrations, diagrams and logos. With \"action\" a press on it acts on another block of the page, such as a core/dialog that it opens. Do not use it for an image that is mostly text (write the text in core/text), or for a photo behind other blocks, which is \"backgroundImage\" of core/section or core/box.",
     "props": {
         "type": "object",
         "additionalProperties": false,

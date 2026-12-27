@@ -1,0 +1,10 @@
+[
+    { "name": "default", "props": {} },
+    {
+        "name": "another-language",
+        "props": {
+            "pauseLabel": "Ferma le animazioni",
+            "playLabel": "Riprendi le animazioni"
+        }
+    }
+]

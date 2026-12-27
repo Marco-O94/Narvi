@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Reveal } from '@/blocks/movement';
 import { Backdrop } from '@/components/ui/backdrop';
 import { own } from '@/lib/own';
 
@@ -54,6 +55,7 @@ type Props = {
     overlay?: keyof typeof overlays;
     minHeight?: keyof typeof heights;
     contentPosition?: keyof typeof contentPositions;
+    reveal?: 'none' | 'fade' | 'rise';
     children?: ReactNode;
 };
 
@@ -65,6 +67,7 @@ export default function Section({
     overlay = 'dark',
     minHeight = 'none',
     contentPosition = 'start',
+    reveal = 'none',
     children,
 }: Props) {
     return (
@@ -74,11 +77,12 @@ export default function Section({
             {backgroundImage && (
                 <Backdrop image={backgroundImage} overlay={overlay} />
             )}
-            <div
+            <Reveal
+                effect={reveal}
                 className={`mx-auto flex w-full flex-col gap-[calc(--spacing(5)*var(--density))] ${own(widths, width)}`}
             >
                 {children}
-            </div>
+            </Reveal>
         </section>
     );
 }

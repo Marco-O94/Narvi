@@ -165,5 +165,18 @@
             "overlay": "none",
             "minHeight": "half"
         }
+    },
+    {
+        "name": "fading",
+        "props": { "background": "card", "padding": "md", "reveal": "fade" },
+        "children": [
+            {
+                "id": "text",
+                "type": "core/text",
+                "version": 1,
+                "props": { "text": "Oak from the valley." },
+                "children": []
+            }
+        ]
     }
 ]

@@ -237,5 +237,18 @@
                 ]
             }
         ]
+    },
+    {
+        "name": "rising",
+        "props": { "background": "muted", "reveal": "rise" },
+        "children": [
+            {
+                "id": "title",
+                "type": "core/heading",
+                "version": 1,
+                "props": { "text": "Made in our workshop", "level": 2 },
+                "children": []
+            }
+        ]
     }
 ]

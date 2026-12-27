@@ -148,6 +148,8 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
         - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.
         - On a site that is not in English also write the props that name a button or a unit, such as `nextLabel`, `buttonLabel` and `daysLabel`: their defaults are in English.
+    - **Movement only where it helps to read.** `reveal` of a `core/section` or a `core/box` lets it appear when the visitor scrolls to it: `fade`, or `rise`. Use it for a few parts far down the page, such as the tiles of one group or the photos of a story. Leave it out for the opening, for a text, a price or a form that everybody must read
+      at once, and for most pages: a page where all appears is slow to read. Give it to the section or to the boxes in it, never to both. When several parts move, add one `core/motion-toggle`, with its two labels in the language of the page. When the footer of the site has one, the page needs none.
     - Space comes from the `gap` and the `padding` of what holds the blocks. `core/spacer` is for the one place where that is not enough.
     - Write real content. If you miss a fact, ask: [never make it up](#what-you-never-make-up).
 
@@ -545,30 +547,31 @@ A refused call changes nothing and returns `"ok": false` with a list:
   block.
 - `found` is the value there, only its start when it is long, and always `null` for the rule `argument`. Here the prop `link` does not exist: it is called `href`.
 
-| Rule                  | What to do                                                                                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `published`           | The page is public, so it is saved only without the other violations. Fix them, or call `publish_page` with `published: false` first                                |
-| `format`              | In a text, a link whose address is not accepted. Write one that is, or a backslash before the `[` when no link is meant                                             |
-| `reference`           | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                     |
-| `version`             | Use the version from `list_blocks`                                                                                                                                  |
-| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                    |
-| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                                |
-| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                                    |
-| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                                 |
-| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                            |
-| `exists`              | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions            |
-| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                               |
-| `contrast`            | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                    |
-| `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page |
-| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                            |
-| `language`            | The site does not have that language, or another page of the group is in it already. The message says which                                                         |
-| `texts`               | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                |
-| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                  |
-| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                             |
-| `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                               |
-| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                              |
-| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                  |
-| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`             |
+| Rule                  | What to do                                                                                                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `published`           | The page is public, so it is saved only without the other violations. Fix them, or call `publish_page` with `published: false` first                                                      |
+| `format`              | In a text, a link whose address is not accepted. Write one that is, or a backslash before the `[` when no link is meant                                                                   |
+| `reference`           | The block is not installed. Pick one from `list_blocks`, or send its definition in `composites`                                                                                           |
+| `version`             | Use the version from `list_blocks`                                                                                                                                                        |
+| `children`            | The parent does not accept that block. Move it: `core/section` accepts any block                                                                                                          |
+| `unique`              | Two blocks have the same `id`. Change the second one                                                                                                                                      |
+| `size`                | Over 5000 blocks or 1 MB of props once expanded, or over 64 levels. Use fewer or flatter blocks, or shorter text                                                                          |
+| `maxItems`, on a list | Over 200 blocks in one list. Group them in sections                                                                                                                                       |
+| `storage`             | Remove NUL characters and numbers too large to represent                                                                                                                                  |
+| `exists`              | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions                                  |
+| `conflict`            | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                                                     |
+| `action`              | What a press does is wrong: follow the message. The `target` is the `id` of a block that you wrote yourself, in the same list, and `actions` of `list_blocks` says what that block can do |
+| `contrast`            | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                                          |
+| `installed`           | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page                       |
+| `argument`            | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                                                  |
+| `language`            | The site does not have that language, or another page of the group is in it already. The message says which                                                                               |
+| `texts`               | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                                      |
+| `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                                        |
+| `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                                                   |
+| `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                                                     |
+| `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                                                    |
+| any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                                        |
+| any other, on a block | `required`, `additionalProperties`, `type` or `pattern`: a block has exactly the five fields above, and its `id` is 1 to 64 letters, digits, `-` or `_`                                   |
 
 Fix all of them, then validate again: fixing one can reveal another. When the user wants something that needs code, such as a cart,
 say so. Do not force it into a block made for something else.

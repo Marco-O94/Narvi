@@ -78,7 +78,7 @@ function Carousel({
         }}
         className={cn(
           // The padding keeps the focus outlines of the slides from being cut.
-          "-m-1 flex snap-x snap-mandatory scroll-px-1 overflow-x-auto scroll-smooth rounded-sm p-1 focus-visible:outline-2 focus-visible:outline-current",
+          "-m-1 flex snap-x snap-mandatory scroll-px-1 overflow-x-auto overflow-y-hidden scroll-smooth rounded-sm p-1 focus-visible:outline-2 focus-visible:outline-current",
           className
         )}
       >

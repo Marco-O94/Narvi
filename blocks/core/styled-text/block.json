@@ -4,7 +4,7 @@
     "version": 1,
     "kind": "primitive",
     "title": "Styled text",
-    "description": "One short text in the size, weight, colour and font you choose. Use it for a label above a title, a price, a figure, or a title larger or smaller than its level. For the plain titles of a page use core/heading, and for paragraphs core/text.",
+    "description": "One short text in the size, weight, colour and font you choose. Use it for a label above a title, a price, a figure, or a title larger or smaller than its level. For the plain titles of a page use core/heading, and for paragraphs core/text. With \"href\" it is a link, and with \"action\" a press on it acts on another block of the page.",
     "props": {
         "type": "object",
         "additionalProperties": false,

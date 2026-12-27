@@ -4,6 +4,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { ActionScope } from '@/blocks/actions';
 import { LanguageHint } from '@/blocks/language-hint';
 import type { AlsoIn } from '@/blocks/language-hint';
+import { MovementScope } from '@/blocks/movement';
 import { publicComponents } from '@/blocks/public-components';
 import { RenderBlock } from '@/blocks/render';
 import type { BlockNode } from '@/blocks/render';
@@ -44,6 +45,7 @@ export function Frame({
     skip = null,
     alsoIn = null,
     measurement,
+    isStill = false,
     children,
 }: {
     /** The builder draws by itself the one that it changes. */
@@ -54,6 +56,8 @@ export function Frame({
     skip?: SkipWords | null;
     alsoIn?: AlsoIn | null;
     measurement?: Measurement | null;
+    /** The builder, while it changes the page: no block moves by itself. */
+    isStill?: boolean;
     children: ReactNode;
 }) {
     const draw = (part: BlockNode[] | ReactElement) =>
@@ -76,38 +80,40 @@ export function Frame({
                     <MeasurementContext value={measurement}>
                         <LeadImageContext value={lead}>
                             <ButtonIconContext value={null}>
-                                {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
-                                <div className="@container relative flex min-h-svh flex-col">
-                                    {hasSkip && (
-                                        <a
-                                            href={`#${contentId}`}
-                                            lang={skip.lang ?? undefined}
-                                            className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-5 focus:font-semibold focus:text-primary-foreground focus:outline-2 focus:-outline-offset-4 focus:outline-current"
+                                <MovementScope isStill={isStill}>
+                                    {/* The blocks follow the width of this element, not of the window: a preview of the panel gives them another. */}
+                                    <div className="@container relative flex min-h-svh flex-col">
+                                        {hasSkip && (
+                                            <a
+                                                href={`#${contentId}`}
+                                                lang={skip.lang ?? undefined}
+                                                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-primary focus:px-5 focus:font-semibold focus:text-primary-foreground focus:outline-2 focus:-outline-offset-4 focus:outline-current"
+                                            >
+                                                {skip.words}
+                                            </a>
+                                        )}
+                                        {alsoIn && <LanguageHint {...alsoIn} />}
+                                        {!isEmpty(header) && (
+                                            <header className="outline-none">
+                                                {draw(header)}
+                                            </header>
+                                        )}
+                                        <main
+                                            className="flex-1 outline-none"
+                                            {...(hasSkip && {
+                                                id: contentId,
+                                                tabIndex: -1,
+                                            })}
                                         >
-                                            {skip.words}
-                                        </a>
-                                    )}
-                                    {alsoIn && <LanguageHint {...alsoIn} />}
-                                    {!isEmpty(header) && (
-                                        <header className="outline-none">
-                                            {draw(header)}
-                                        </header>
-                                    )}
-                                    <main
-                                        className="flex-1 outline-none"
-                                        {...(hasSkip && {
-                                            id: contentId,
-                                            tabIndex: -1,
-                                        })}
-                                    >
-                                        {children}
-                                    </main>
-                                    {!isEmpty(footer) && (
-                                        <footer className="border-t">
-                                            {draw(footer)}
-                                        </footer>
-                                    )}
-                                </div>
+                                            {children}
+                                        </main>
+                                        {!isEmpty(footer) && (
+                                            <footer className="border-t">
+                                                {draw(footer)}
+                                            </footer>
+                                        )}
+                                    </div>
+                                </MovementScope>
                             </ButtonIconContext>
                         </LeadImageContext>
                     </MeasurementContext>

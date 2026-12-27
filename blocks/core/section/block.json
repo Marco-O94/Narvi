@@ -52,6 +52,12 @@
                 "enum": ["start", "center", "end"],
                 "default": "start",
                 "description": "Where the content stands from top to bottom, when the section is higher than it. \"start\" is the top and \"end\" the bottom."
+            },
+            "reveal": {
+                "type": "string",
+                "enum": ["none", "fade", "rise"],
+                "default": "none",
+                "description": "How the content appears when it first comes into view, once; the background is there from the start. \"fade\" makes it visible little by little, and \"rise\" also moves it up a little. It stays still when it is in view as the page opens, and for visitors who asked for less movement. Use it for a few sections far down the page, never for all, and not on a text that everybody must read at once."
             }
         }
     },
