@@ -122,7 +122,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
 - The tool create_article says that no path can be made from a title without letters or digits, and asks for the language of the text.
 - Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.
-- The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account.
+- The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account, also when the mail is slow or cannot be sent: that goes to the log.
 - After too many attempts to log in, with a password, with a code or with a passkey, the page says how many seconds to wait. Before, the message of the last wrong attempt stayed.
 - A wrong code of the two-factor authentication and the errors of a passkey are in Italian when the panel is.
 - An access token with a last day in the past says in Italian too to choose today or a later day.

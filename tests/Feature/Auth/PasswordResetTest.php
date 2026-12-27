@@ -5,8 +5,11 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -126,5 +129,33 @@ class PasswordResetTest extends TestCase
         }
 
         Notification::assertCount(1);
+    }
+
+    public function test_a_mail_that_cannot_be_sent_does_not_tell_who_has_an_account(): void
+    {
+        Exceptions::fake();
+        config(['mail.default' => 'broken', 'mail.mailers.broken' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1]]);
+        $user = User::factory()->create();
+
+        foreach (['nobody@example.com' => 0, $user->email => 1] as $email => $failures) {
+            $this->from(route('password.request'))->post(route('password.email'), ['email' => $email])
+                ->assertRedirect(route('password.request'))
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('status', __('passwords.sent'));
+            Exceptions::assertReportedCount($failures);
+            $this->flushSession();
+        }
+
+        Exceptions::assertReported(TransportException::class);
+    }
+
+    public function test_the_mail_is_in_the_language_of_the_page_for_an_account_that_chose_none(): void
+    {
+        config(['mail.default' => 'array']);
+        $user = User::factory()->create();
+
+        $this->post(route('password.email'), ['email' => $user->email], ['Accept-Language' => 'it']);
+
+        $this->assertSame('Reimposta la tua password', Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getSubject());
     }
 }
