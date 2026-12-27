@@ -88,6 +88,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 - `actions` lists what a press on another block can make this one do, for a primitive: see [Actions between blocks](#actions-between-blocks).
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
 - `markup` and `style` are for a [markup block](#markup-blocks).
+- `fallback` is for a primitive whose code came in at runtime: [what stands in for it](#the-fallback).
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data. The builder shows the usual values
   in words for people, such as "Small", "Normal" and "Large", and makes words of any other: `with-seconds` is "With seconds".
 
@@ -372,6 +373,32 @@ repository is its review.
 | Depth               | 32 levels                                                             |
 | All that a page has | Each use counts with its whole drawing in the 1 MB of the rule `size` |
 
+## Code that came in at runtime
+
+A primitive in `storage/app/blocks/` has the same three files as one of the repository, and none of its rights. This is what the engine does with it. **No way in takes one yet**: `Installer::install()` does, and nobody calls it with an `index.tsx`.
+
+- **It is held.** `BlockLoader` gives it the review `waiting`, for the hash of its three files. It stays held until there is an approval for that hash **and** the address of a built file: `BlockRegistry::reviewed($answer, $built)`.
+- **Only a public page names the file.** `BlockRegistry::expand(runs: true)` gives a block its `file`, and only the answers to visitors ask for it: what `App\PublicPage` shows outside `/admin`, and the page for an address that does not exist. The builder, the previews and the Markdown never have it.
+- **Its source is checked** by the [source rules](#source-rules) when it comes in, where the server has Node and `node_modules`, and by the same module in the browser of the administrator on every site.
+- **It is built in that browser**, by `buildSource()` of `resources/js/blocks/build-source.ts`, with `esbuild-wasm`. The site serves both itself. The file holds no React and no helper: `sent.tsx` gives it those of the page, from the closed list in `shared.ts`, so hooks, actions and movement work as in any block.
+- **Its classes of Tailwind are built with it**, because the build of the site has only those of the repository. They hold in the block and stop at the blocks inside it. They do not reach what a window or a menu shows outside the block, which has only the classes of the site. An older browser, without `@scope`, too.
+- **It is seen before the approval in a frame of no origin**, `CodePreview` in `resources/js/components/blocks/code-preview.tsx`: `sandbox="allow-scripts"` and a policy that allows no request. The code cannot read the panel, its cookies or its storage. Nothing is loaded there, so images are empty and the texts have the fonts of the system. The frame tells the panel which examples do not render.
+- **It cannot be shown on the server.** With server-side rendering the page has the fallback until the browser has loaded the file.
+- The types and the accessibility of such a block are not checked.
+
+### The fallback
+
+`fallback` in `block.json` is a tree of other blocks, with `{"$bind": "name"}` where a prop goes, as the `tree` of a [composite](#composite-blocks), and with the same checks. Visitors, search engines and who has no JavaScript get it while the code does not run: before the approval, after a refusal, until the file is loaded and
+after an error. An error of one block never breaks the rest of the page.
+
+- Without a fallback there is nothing in its place. Write one that says the same as the block, so that the page works with it.
+- It stands where the block stands, so it is not a `core/section`. The blocks that a page put inside the block are not in it.
+- The builder draws it in place of the block. Without one it shows the title of the block.
+- It is not a review: the blocks in it are those that the site has, and a visitor sees them before anybody approved the code.
+- A block of the repository can have one too. It is checked and never shown.
+
+`tests/fixtures/sent/site/counter/` is a whole example.
+
 ## Layout blocks
 
 Five primitives have no design of their own. A composite made of them can have nearly any design with no code, so a site gets a new one at
@@ -578,6 +605,23 @@ The choice holds until the page is left: nothing is stored. The header, the page
 - **In CSS** write `moves:` in front of what moves, such as `moves:hover:scale-105`, and never `motion-safe:`. While the movement is stopped, `data-movement` of the `<html>` element also cuts every transition and animation short.
 - **What appears** is a `<Reveal effect={reveal} className="...">` from `@/blocks/movement`, in place of the `<div>` that holds the content.
 - **What moves by itself**, such as slides that change, reads `const { isMoving } = useMovement()` from the same module, and stands still while it is `false`. It is also `false` in the builder and in an example.
+- **A drawing that changes with the time** is a `<Canvas>` from `@/blocks/canvas`. It repeats `draw` while the page moves and the canvas is in view. Otherwise it shows one picture, so draw something whole at the time `0`:
+
+```tsx
+import { Canvas } from '@/blocks/canvas';
+
+<Canvas
+    className="aspect-video text-highlight"
+    label={label}
+    draw={(pen, { width, height, time, color }) => {
+        pen.set({ fillStyle: color });
+        pen.fillRect(0, 0, (width * (time % 5)) / 5, height);
+    }}
+/>;
+```
+
+`className` gives it its size, which a drawing does not have. `width` and `height` are in the pixels of the page, `time` is in seconds, and `color` is the colour of the text there, so that the drawing follows the theme. Each picture starts from an empty canvas.
+`pen` has the methods of `CanvasRenderingContext2D` that draw shapes and texts, and `set`, because a block changes no object: `pen.set({ lineWidth: 2 })`, not `pen.lineWidth = 2`. It has no images and no way to the page. `label` says what the drawing shows. Without one it is a decoration. A movement of more than five seconds needs a `core/motion-toggle` in the site.
 
 ### The map
 
@@ -772,7 +816,7 @@ export default function Heading({ text, level = 2 }: Props) {
   one before adds `not-first:mt-*`, which `core/columns` removes from the blocks that it puts side by side.
 - **The time comes from `useNow`**, from `@/lib/use-now`: milliseconds that are new at each second, with one timer for the page. It is `null` on the server and in the first render, so that both write the same
   HTML: draw something without the time then.
-- **Movement is CSS**, a transition or a [`Reveal`](#movement), and is off for who asked for less movement or stopped it.
+- **Movement is CSS**, a transition, a [`Reveal`](#movement) or a [`Canvas`](#movement), and is off for who asked for less movement or stopped it.
 
 ## One interface for people and agents
 
@@ -791,18 +835,18 @@ content, and runs axe on whole pages. Without `NARVI_BROWSER_URL` it is skipped.
 
 ## Source rules
 
-`resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It lists what a
+`resources/js/blocks/source-rules.mjs` parses each component with the TypeScript compiler and never runs it. It is one module, for Node and for a browser, with the same answer in both. It lists what a
 component may use, and refuses the rest:
 
-| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `ActionButton` and `useTarget` of `@/blocks/actions`, `Reveal` and `useMovement` of `@/blocks/movement`, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `ConsentBanner` and `ConsentButton` of `@/lib/consent`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules |
-| `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                                                                                         |
-| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                                                                                          |
-| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object                                                                   |
-| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                                                                                                                                                                                                                                       |
-| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `target` is `_blank`, `_self`, `_parent` or `_top`, written in the code. `BlockForm` is written as in [Sending data](#sending-data)                                                                                                                                                                |
-| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                                                                                            |
+| Rule      | What is allowed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import`  | By name, at the top of the file: `Fragment`, `useEffect`, `useId`, `useMemo`, `useReducer` and `useState` of `react`, the icons of `lucide-react`, `clsx`, `class-variance-authority`, `@/components/ui/*` except the sidebar, `ActionButton` and `useTarget` of `@/blocks/actions`, `Canvas` of `@/blocks/canvas`, `Reveal` and `useMovement` of `@/blocks/movement`, `cn` of `@/lib/utils`, `BlockForm`, `BlockImage`, `ImageCredit`, `BlockText`, `ConsentBanner` and `ConsentButton` of `@/lib/consent`, `measure` of `@/lib/measure`, `own`, `safeUrl` and `useNow` of their modules in `@/lib/`. With `import type`, any type of these modules |
+| `syntax`  | Functions, constants, conditions, loops and JSX. Variables are declared with `const` or `let`, never `var`, and a function at the top level of the file or as a constant: `const submit = () => {}`. No `import()`, classes, `this`, `async` or `declare`, and no comment that turns off the type check, such as `@ts-nocheck`. No computed names in an object, and only an object written in the file is copied into another                                                                                                                                                                                                                        |
+| `global`  | `Array`, `Boolean`, `Date`, `new Error(...)`, `Intl`, `Map`, `Math`, `Number`, `RegExp`, `Set`, `String`, the functions that parse numbers and encode addresses, `JSON.parse`, and `Object.keys`, `hasOwn`, `entries` and `values`. Everything else that the file does not declare is refused: `window`, `document`, `fetch`, `localStorage`, `eval`, timers                                                                                                                                                                                                                                                                                         |
+| `member`  | Any name but those that lead to running code, to raw HTML or to the page, such as `constructor`, `innerHTML` and `ownerDocument`, and `then`, because React changes an object that has it. `Array` and its functions are only called, never passed on: `Array.from(list)`. `type` and `render` are read only from a constant object, so a component cannot read a prop with one of these names. No computed name, `sizes[size]`: call `own(sizes, size)`, only on a constant object of the file. A block changes its own variables, never an object                                                                                                  |
+| `element` | The HTML elements that show text, tables, lists, fields and media, the basic shapes of SVG, and `<iframe>`. No `script`, `style`, `object`, `embed`, `link`, `meta`, `base`, `form` or `img`. A tag in a variable must come from a constant. A component of the interface is used only as a tag                                                                                                                                                                                                                                                                                                                                                      |
+| `prop`    | No spread on an element, and on a component of the interface only of an object written in the file. A handler (`onClick`) is a function of the file, and takes from its event only `preventDefault`, `stopPropagation`, the key, or the `value`, `checked` and `open` of the target. A `ref` only moves the focus. `target` is `_blank`, `_self`, `_parent` or `_top`, written in the code. `BlockForm` is written as in [Sending data](#sending-data)                                                                                                                                                                                               |
+| `url`     | In `href`, `src`, `poster` and the like: `safeUrl(...)`, or an address whose start is written in the code, up to the `/` after the site. For an `<iframe>` only the second, in a `src` on its own tag. The attribute is spelt as React does: `xlinkHref`, not `xlink:href`                                                                                                                                                                                                                                                                                                                                                                           |
 
 `safeUrl`, from `@/lib/safe-url`, returns an address that starts with `https://` or with a single `/`, and `undefined` for any other.
 Keep the `pattern` in the schema of the prop too: it tells who writes the page what is wrong. Copy it from `href` of `core/button`: it names the spaces of Unicode (`\\p{Z}` and `\ufeff`),
@@ -851,7 +895,7 @@ what the rules cannot see:
 - **What is new.** Members, attributes and addresses that do harm are listed by name. A new one of the language, of React or of the
   browser is accepted until it is added. Imports, globals, elements and syntax are the other way round: only what is listed is accepted.
 - **How the build reads the file.** The rules use the TypeScript compiler, and the build uses another one. Where the two are known to
-  disagree on what a name stands for (`var`, and functions inside functions), the syntax is refused.
+  disagree on what a name stands for (`var`, and functions inside functions), the syntax is refused. Code that came in at runtime is built by a third, esbuild.
 
 So a primitive still needs a reviewer, who must look at:
 

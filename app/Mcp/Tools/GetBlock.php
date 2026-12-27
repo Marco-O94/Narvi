@@ -83,6 +83,7 @@ class GetBlock extends NarviTool
             'fixtures' => $block->fixtures,
             ...$block->data === null ? [] : ['data' => $block->data],
             ...$block->tree === null ? [] : ['tree' => $block->tree],
+            ...$block->fallback === null ? [] : ['fallback' => $block->fallback],
             ...(array) $block->written,
         ];
     }

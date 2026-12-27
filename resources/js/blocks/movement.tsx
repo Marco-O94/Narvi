@@ -81,8 +81,8 @@ export function MovementScope({
 const watched = new Map<Element, (isInView: boolean) => void>();
 let observer: IntersectionObserver | undefined;
 
-/** One observer for every block of the page. */
-function watch(element: Element, tell: (isInView: boolean) => void) {
+/** Tells when an element comes into view and leaves it. One observer for every block of the page. */
+export function watch(element: Element, tell: (isInView: boolean) => void) {
     observer ??= new IntersectionObserver((entries) =>
         entries.forEach(({ target, isIntersecting }) =>
             watched.get(target)?.(isIntersecting),

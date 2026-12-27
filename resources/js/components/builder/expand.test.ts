@@ -72,6 +72,25 @@ test('a block with a part that is not installed, or without an end, is not drawn
     ).toBeNull();
 });
 
+test('what stands in for a block with code is drawn as a composite, also inside one', () => {
+    const [card] = catalogue.filter(({ type }) => type === 'test/card');
+    const sent = [
+        ...catalogue.filter(({ type }) => type !== 'test/card'),
+        {
+            ...card,
+            kind: 'primitive',
+            tree: null,
+            fallback: card.tree,
+        } as const,
+    ];
+    const pair = { type: 'test/pair', props: { first: 'A' } };
+
+    expect(expand(pair, sent)).toEqual(expand(pair, catalogue));
+    expect(expand({ type: 'test/card', props: {} }, sent)?.type).toBe(
+        'test/box',
+    );
+});
+
 test('a component gets what its schema promises, whatever a draft holds', () => {
     const schema = {
         type: 'object',

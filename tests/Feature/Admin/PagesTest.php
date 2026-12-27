@@ -102,7 +102,7 @@ class PagesTest extends TestCase
             ->component('admin/pages/edit')
             ->where('page.id', $page->id)
             ->where('page.blocks.0.type', 'core/section')
-            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
+            ->has('catalogue', count($this->app->make(BlockRegistry::class)->catalogue()))
             ->has('catalogue.0', fn (Assert $block) => $block
                 ->hasAll(['type', 'version', 'kind', 'title', 'description', 'props', 'children', 'tree']))
             ->has('frame', fn (Assert $frame) => $frame->hasAll(['header', 'footer']))

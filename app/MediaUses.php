@@ -97,7 +97,7 @@ final readonly class MediaUses
         yield ['name' => __('site, as its icon'), 'href' => $settings('identity'), 'holds' => $site->icon, 'says' => __('The site uses this image as its icon.')];
 
         foreach ($this->registry->blocks as $block) {
-            yield ['name' => __('block ":type"', ['type' => $block->type]), 'href' => route('admin.blocks.show', explode('/', $block->type), absolute: false), 'holds' => [$block->tree, $block->fixtures]];
+            yield ['name' => __('block ":type"', ['type' => $block->type]), 'href' => route('admin.blocks.show', explode('/', $block->type), absolute: false), 'holds' => [$block->inner(), $block->fixtures]];
         }
 
         foreach ($this->modules->images as $uses) {

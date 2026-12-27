@@ -84,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
             modules: $this->app->make(Modules::class)->composites(),
             reviewed: BlockReview::of(...),
             replaced: BlockReview::ask(...),
+            tools: base_path(),
         ));
 
         $this->registerModules();

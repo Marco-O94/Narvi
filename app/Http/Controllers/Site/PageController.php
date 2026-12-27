@@ -108,7 +108,7 @@ class PageController extends Controller
 
         ['words' => $words, 'lang' => $lang] = $this->public->words($status === 410 ? 'gone' : 'not_found', $site);
         $title = "{$words['title']} · $site->name";
-        $blocks = $this->frame->of($site);
+        $blocks = $this->frame->of($site, runs: true);
 
         $response = Inertia::render('site/not-found', [
             'title' => $title,

@@ -82,7 +82,7 @@ class BlockToolsTest extends TestCase
         NarviServer::tool(InstallBlock::class, self::arguments(['kind' => 'primitive']))
             ->assertHasErrors()
             ->assertStructuredContentCount(1, 'violations')
-            ->assertStructuredContentPaths(['violations.0.path' => '/kind', 'violations.0.message' => 'Only a composite or a markup block can be installed at runtime. A primitive is code: add it to the repository and build.', 'violations.0.found' => 'primitive']);
+            ->assertStructuredContentPaths(['violations.0.path' => '/kind', 'violations.0.message' => 'Only a composite or a markup block can be installed in this way. A primitive is code, and its index.tsx is missing.', 'violations.0.found' => 'primitive']);
 
         NarviServer::tool(InstallBlock::class, self::arguments(['author' => 'Ada']))
             ->assertHasErrors()

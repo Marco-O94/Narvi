@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { BlockId } from '@/blocks/actions';
 import { MarkupBlock } from '@/blocks/markup';
 import type { Drawing } from '@/blocks/markup';
+import { SentBlock } from '@/blocks/sent';
 
 /** A block after composites are expanded on the server: a primitive or a markup block. */
 export type BlockNode = {
@@ -14,6 +15,10 @@ export type BlockNode = {
     data?: Record<string, unknown> | null;
     /** Of a markup block, which has no component in the build. */
     drawing?: Drawing;
+    /** Of a block whose code came in at runtime, which has no component in the build: what stands in for it, or null for nothing. */
+    fallback?: BlockNode | null;
+    /** The address of the file that runs it. Only a public page has it, and never the panel. */
+    file?: string;
 };
 
 /** Primitive components by block type. */
@@ -54,12 +59,27 @@ export function RenderBlock({
     }
 
     const Component = components[node.type] as unknown as AnyBlock | undefined;
+    const props = node.data ? { ...node.props, data: node.data } : node.props;
+
+    if (!Component && node.fallback !== undefined) {
+        const fallback = node.fallback && (
+            <RenderBlock node={node.fallback} components={components} />
+        );
+
+        return node.file ? (
+            <BlockId id={node.id}>
+                <SentBlock file={node.file} props={props} fallback={fallback}>
+                    {children}
+                </SentBlock>
+            </BlockId>
+        ) : (
+            fallback
+        );
+    }
 
     if (!Component) {
         throw new Error(`No component is installed for block "${node.type}".`);
     }
-
-    const props = node.data ? { ...node.props, data: node.data } : node.props;
 
     return (
         <BlockId id={node.id}>

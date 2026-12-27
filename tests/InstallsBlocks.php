@@ -61,6 +61,23 @@ trait InstallsBlocks
     }
 
     /**
+     * The block with code of tests/fixtures/sent.
+     *
+     * @param  array<string, mixed>  $manifest  what to change in it
+     * @return array{'block.json': string, 'fixtures.json': string, 'index.tsx': string}
+     */
+    private static function code(array $manifest = [], ?string $code = null): array
+    {
+        $directory = base_path('tests/fixtures/sent/site/counter');
+
+        return [
+            'block.json' => (string) json_encode([...(array) json_decode((string) file_get_contents("$directory/block.json")), ...$manifest]),
+            'fixtures.json' => (string) file_get_contents("$directory/fixtures.json"),
+            'index.tsx' => $code ?? (string) file_get_contents("$directory/index.tsx"),
+        ];
+    }
+
+    /**
      * A composite around core/heading, with one required prop "text".
      *
      * @param  array<string, mixed>  $manifest

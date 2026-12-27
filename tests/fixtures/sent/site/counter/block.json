@@ -1,0 +1,42 @@
+{
+    "contract": 1,
+    "type": "site/counter",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Counter",
+    "description": "A button that counts its presses, under a bar that fills with the time.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title"],
+        "properties": {
+            "title": {
+                "type": "string",
+                "role": "text",
+                "minLength": 1,
+                "description": "The words on the button."
+            }
+        }
+    },
+    "children": ["*"],
+    "actions": ["open"],
+    "fallback": {
+        "type": "core/stack",
+        "version": 1,
+        "props": {},
+        "children": [
+            {
+                "type": "core/text",
+                "version": 1,
+                "props": { "text": { "$bind": "title" } },
+                "children": []
+            },
+            {
+                "type": "core/text",
+                "version": 1,
+                "props": { "text": "In its place" },
+                "children": []
+            }
+        ]
+    }
+}

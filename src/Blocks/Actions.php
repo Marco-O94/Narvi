@@ -19,7 +19,13 @@ final readonly class Actions
     /** How many targets a message names. */
     private const int NAMED = 10;
 
-    public function __construct(private BlockRegistry $registry) {}
+    private BlockRegistry $registry;
+
+    public function __construct(BlockRegistry $registry)
+    {
+        // What a block can do does not wait for its approval: a page is as valid before it as after.
+        $this->registry = $registry->revealed();
+    }
 
     /**
      * Check that each action has a target that can do it.

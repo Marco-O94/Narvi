@@ -169,19 +169,21 @@ final readonly class BlockRegistry
     /**
      * The same blocks, with what $answer says of each one that needs an approval. Until then each of those waits.
      *
-     * @param  Closure(BlockDefinition): ('waiting'|'approved'|'refused')  $answer
+     * @param  Closure(BlockDefinition): ('waiting'|'approved'|'refused'|null)  $answer
+     * @param  array<string, string>  $built  by type, the address of the file that runs a primitive that came in at runtime. One without stays held, whatever the answer
      */
-    public function reviewed(Closure $answer): self
+    public function reviewed(Closure $answer, array $built = []): self
     {
-        return new self(array_map(fn (BlockDefinition $block): BlockDefinition => $block->review === null ? $block : $block->reviewed($answer($block)), $this->blocks), $this->schemas);
+        return new self(array_map(fn (BlockDefinition $block): BlockDefinition => $block->review === null ? $block : $block->reviewed($answer($block), $built[$block->type] ?? null), $this->blocks), $this->schemas);
     }
 
     /**
-     * The same blocks as if all were approved: for who translates them, and for the preview of an administrator. Never for visitors.
+     * The same blocks as if none needed an approval: for who translates them, and for the preview of an administrator. Never for visitors. No code
+     * that came in at runtime runs from these.
      */
     public function revealed(): self
     {
-        return $this->reviewed(fn (): string => 'approved');
+        return $this->reviewed(fn (): null => null);
     }
 
     /**
@@ -211,6 +213,8 @@ final readonly class BlockRegistry
             ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
             ...$block->data === null ? [] : ['data' => $block->data->source],
             ...$block->actions === [] ? [] : ['actions' => $block->actions],
+            // Only where the build has no component for it: the panel shows this in its place.
+            ...$block->isSent() ? ['fallback' => $block->fallback] : [],
         ], array_values(array_filter($this->blocks, fn (BlockDefinition $block): bool => ! $block->isHeld())));
     }
 
@@ -291,9 +295,9 @@ final readonly class BlockRegistry
             array_push($violations, ...$this->checkNode($child, $file, "$path/children/$index", $budget, $bytes, $stopped, $depth + 1));
         }
 
-        // A composite is only as valid as the tree these props turn it into.
-        if ($block?->tree !== null && $violations === []) {
-            foreach ($this->checkNode($this->tree($block, $node->props), $file, '/tree', $budget, $bytes, $stopped, $depth + 1) as $inner) {
+        // A composite is only as valid as the tree these props turn it into, and so is a fallback.
+        if ($block?->inner() !== null && $violations === []) {
+            foreach ($this->checkNode($this->tree($block, $node->props), $file, $block->tree === null ? '/fallback' : '/tree', $budget, $bytes, $stopped, $depth + 1) as $inner) {
                 $violations[] = new Violation($file, $path, $inner->rule, "Once \"$block->type\" is expanded, at $inner->path: $inner->message", $inner->found);
             }
         }
@@ -314,7 +318,7 @@ final readonly class BlockRegistry
     }
 
     /**
-     * Whether a composite contains a block of the other type, directly or through other composites.
+     * Whether a composite, or the fallback of a primitive, contains a block of the other type, directly or through others.
      */
     public function uses(string $type, string $other): bool
     {
@@ -329,7 +333,7 @@ final readonly class BlockRegistry
      */
     private function route(string $from, string $target, array &$seen): ?array
     {
-        $tree = ($this->blocks[$from] ?? null)?->tree;
+        $tree = ($this->blocks[$from] ?? null)?->inner();
 
         foreach ($tree === null ? [] : array_unique(self::types($tree)) as $used) {
             if ($used === $target) {
@@ -354,11 +358,18 @@ final readonly class BlockRegistry
      * Replace every composite under an instance by its tree, leaving primitives and markup blocks, each with its drawing.
      *
      * Call it only on instances that passed check(), but for blocks that are not there: each becomes what answer() leaves of
-     * a block without an answer. So does one that no administrator approved, with nothing of it left. Only the blocks that an action can have as its target keep their id.
+     * a block without an answer. So does one that no administrator approved, with nothing of it left: its fallback stands there, when it has one. Only the
+     * blocks that an action can have as its target keep their id.
+     *
+     * @param  bool  $runs  for a public page alone: say which file runs a primitive that came in at runtime. Any other reader gets "fallback" and never the code
      */
-    public function expand(stdClass $node): stdClass
+    public function expand(stdClass $node, bool $runs = false): stdClass
     {
         $block = $this->blocks[$node->type] ?? null;
+
+        if ($block?->isHeld() && $block->fallback !== null) {
+            return $this->expand($this->tree($block, $node->props, $node->id ?? ''), $runs);
+        }
 
         if ($block === null || $block->isHeld()) {
             // No block has an empty type, so whoever reads the tree finds nothing of one that is held, not even its name.
@@ -366,15 +377,20 @@ final readonly class BlockRegistry
         }
 
         if ($block->tree !== null) {
-            return $this->expand($this->tree($block, $node->props, $node->id ?? ''));
+            return $this->expand($this->tree($block, $node->props, $node->id ?? ''), $runs);
         }
+
+        // The header and the footer are expanded twice, and translated in between.
+        $fallback = $node->fallback ?? ($block->isSent() && $block->fallback !== null ? $this->tree($block, $node->props, $node->id ?? '') : null);
 
         return (object) [
             ...$block->actions !== [] && isset($node->id) ? ['id' => $node->id] : [],
             'type' => $node->type,
             'props' => $node->props,
-            'children' => array_map($this->expand(...), $node->children),
+            'children' => array_map(fn (stdClass $child): stdClass => $this->expand($child, $runs), $node->children),
             ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
+            ...$block->isSent() ? ['fallback' => $fallback === null ? null : $this->expand($fallback, $runs)] : [],
+            ...$runs && $block->built !== null ? ['file' => $block->built] : [],
         ];
     }
 
@@ -393,8 +409,8 @@ final readonly class BlockRegistry
             [$node->props, $node->children] = [new stdClass, []];
         }
 
-        foreach ($node->children as $child) {
-            $this->answer($child, $answer);
+        foreach ([...$node->children, ...isset($node->fallback) ? [$node->fallback] : []] as $inner) {
+            $this->answer($inner, $answer);
         }
 
         return $node;
@@ -417,19 +433,21 @@ final readonly class BlockRegistry
     }
 
     /**
-     * A composite's tree with its bindings replaced by the given props, or by the default of a prop that is left out: a composite
+     * The tree of a composite, or the fallback of a primitive, with its bindings replaced by the given props, or by the default of a prop that is left out: a composite
      * has no component that could fall back to it.
      *
      * @param  string|null  $scope  the id of the instance, to give the blocks of the tree ids of their own
      */
-    public function tree(BlockDefinition $composite, stdClass $props, ?string $scope = null): stdClass
+    public function tree(BlockDefinition $block, stdClass $props, ?string $scope = null): stdClass
     {
         $defaults = array_map(
             fn (stdClass $prop): mixed => $prop->default,
-            array_filter(get_object_vars($composite->props->properties ?? new stdClass), fn (stdClass $prop): bool => property_exists($prop, 'default')),
+            array_filter(get_object_vars($block->props->properties ?? new stdClass), fn (stdClass $prop): bool => property_exists($prop, 'default')),
         );
 
-        return self::resolve($scope === null || $composite->tree === null ? $composite->tree : Actions::scoped($composite->tree, $scope), (object) [...$defaults, ...get_object_vars($props)]);
+        $tree = $block->inner();
+
+        return self::resolve($scope === null || $tree === null ? $tree : Actions::scoped($tree, $scope), (object) [...$defaults, ...get_object_vars($props)]);
     }
 
     private static function resolve(mixed $value, stdClass $props): mixed

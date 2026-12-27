@@ -206,14 +206,14 @@ class Media extends Model
     /**
      * The props of the blocks, at any depth, that show who made their images, with their data.
      *
-     * @param  list<stdClass>  $blocks
+     * @param  array<stdClass>  $blocks
      * @return list<stdClass|null>
      */
     private static function propsWithCredit(array $blocks): array
     {
         return array_merge(...array_map(fn (stdClass $block): array => [
             ...($block->props->showCredit ?? false) === true ? [$block->props, $block->data ?? null] : [],
-            ...self::propsWithCredit($block->children),
+            ...self::propsWithCredit([...$block->children, ...isset($block->fallback) ? [$block->fallback] : []]),
         ], $blocks));
     }
 }

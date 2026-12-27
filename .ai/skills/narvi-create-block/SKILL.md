@@ -208,11 +208,11 @@ export default function Checklist({ title, items, size = 'md' }: Props) {
   optional (`?`), and an enum is a union of its values. It takes no prop that the schema lacks.
 - Add `children?: ReactNode` and render it only when `children` in `block.json` is not `[]`.
 - Import by name, and only what "Source rules" in `docs/blocks.md` lists: six exports of `react`, `lucide-react`, `clsx`,
-  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `ConsentBanner`, `ConsentButton`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`, `ActionButton` and `useTarget` from `@/blocks/actions`, and `Reveal` and `useMovement` from `@/blocks/movement`.
+  `class-variance-authority`, `@/components/ui/*`, and `cn`, `BlockForm`, `BlockImage`, `BlockText`, `ConsentBanner`, `ConsentButton`, `measure`, `own`, `safeUrl` and `useNow` from `@/lib/`, `ActionButton` and `useTarget` from `@/blocks/actions`, `Canvas` from `@/blocks/canvas`, and `Reveal` and `useMovement` from `@/blocks/movement`.
 - Pass an address from a prop through `safeUrl` from `@/lib/safe-url`: `<a href={safeUrl(href)}>`. Copy the `pattern` of `href` in `blocks/core/button/block.json`,
   or the server accepts addresses that `safeUrl` does not show.
 - A press that acts on another block is `<ActionButton does={action}>`, with the prop `action` of `core/button`, and never a handler of your own. A block that opens, closes or moves lists its `actions` in `block.json` and runs them with `useTarget`: see "Actions between blocks" in `docs/blocks.md`.
-- What moves follows the one state of the page: `moves:` in front of a class, `<Reveal>` for what appears, and `isMoving` of `useMovement` for what moves by itself. See "Movement" in `docs/blocks.md`.
+- What moves follows the one state of the page: `moves:` in front of a class, `<Reveal>` for what appears, `<Canvas draw={...}>` for a drawing that changes with the time, and `isMoving` of `useMovement` for what else moves by itself. See "Movement" in `docs/blocks.md`.
 - A name that only screen readers get, or the text of a button, is a prop too, optional and with an English `default`: the page can be in any language.
 - Something of another site, such as a map, loads only after the visitor asks for it: see "The map" in `docs/blocks.md`.
 - Do not name a prop `type` or `render`: `narvi:verify` does not let a component read them.

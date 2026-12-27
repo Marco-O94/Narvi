@@ -68,8 +68,8 @@ type Block = {
     data: string | null;
     /** What a composite is made of, with {"$bind": "name"} where one of its settings goes. */
     tree: BlockNode | null;
-    /** Of a markup block, as its author wrote it. */
-    written: { markup: string; style: string } | null;
+    /** Of a markup block and of one whose code came in at runtime, as its author wrote it. */
+    written: { markup: string; style: string } | { code: string } | null;
     /** Null for a block that needs no approval. */
     review: Review | null;
     fixtures: Fixture[];
@@ -159,7 +159,9 @@ export default function BlockDetail({
             <div className="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
                 <div className="min-w-0 space-y-6 empty:hidden">
                     <Settings schema={block.props} />
-                    {block.written && <Written {...block.written} />}
+                    {block.written && 'markup' in block.written && (
+                        <Written {...block.written} />
+                    )}
                     {block.tree && <MadeOf tree={block.tree} parts={parts} />}
                 </div>
                 <About block={block} parts={parts} usages={usages} />

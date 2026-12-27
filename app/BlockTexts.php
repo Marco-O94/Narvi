@@ -147,6 +147,7 @@ final readonly class BlockTexts
                 ...(array) $node,
                 'props' => self::value($node->props, $block->props, $change),
                 'children' => $this->rewrite($node->children, $change),
+                ...isset($node->fallback) ? ['fallback' => $this->rewrite([$node->fallback], $change)[0]] : [],
             ];
         }, $blocks);
     }

@@ -81,7 +81,7 @@ class SiteTest extends TestCase
             ->component('admin/site-part')
             ->where('part', ['name' => 'header', 'language' => null, 'blocks' => json_decode((string) json_encode($header), true), 'revision' => 1])
             ->has('history.data', 1)
-            ->has('catalogue', count($this->app->make(BlockRegistry::class)->blocks))
+            ->has('catalogue', count($this->app->make(BlockRegistry::class)->catalogue()))
             ->where('frame.footer.0.type', 'core/divider')
             ->missing('frame.footer.0.id'));
 

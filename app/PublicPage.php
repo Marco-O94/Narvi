@@ -61,9 +61,11 @@ final readonly class PublicPage
         $title = $page->seo_title ?? ($page->path === '/' && $page->title === $site->name ? $site->name : "$page->title · $site->name");
         $description = in_array($page->description, [null, ''], true) ? $site->description : $page->description;
         $noindex = $page->noindex || $site->discourage_search;
+        // A preview has the session of who looks, so no code that came in at runtime runs there.
+        $runs = ! $request->is('admin/*');
         $blocks = [
-            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site, $page),
-            'blocks' => $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks), $site->language, $page),
+            ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site, $page, $runs),
+            'blocks' => $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks), $site->language, $page, $runs),
         ];
         // A list in pages has an address for each: the first one is not that of the others.
         $number = self::pageShown($blocks['blocks']);

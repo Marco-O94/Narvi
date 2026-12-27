@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny, fontsource } from 'laravel-vite-plugin/fonts';
-import { defineConfig, lazyPlugins } from 'vite-plus';
+import { build, defineConfig, lazyPlugins } from 'vite-plus';
 import type { Plugin } from 'vite-plus';
 
 // laravel-vite-plugin refuses to start a server where CI, Forge, Vapor or Envoyer set their variables, and the tests
@@ -83,6 +83,44 @@ function onlyWoff2(): Plugin {
     };
 }
 
+/**
+ * "virtual:narvi-preview" is the text of blocks/preview-runtime.tsx and of all that it imports, as one file: the frame that shows a block with code
+ * has no network to read a second one.
+ */
+function previewRuntime(): Plugin {
+    const scripts = `${import.meta.dirname}/resources/js`;
+
+    return {
+        name: 'narvi:preview-runtime',
+        resolveId: (id) =>
+            id === 'virtual:narvi-preview' ? `\0${id}` : undefined,
+        async load(id) {
+            if (id !== '\0virtual:narvi-preview') {
+                return;
+            }
+
+            const result = await build({
+                configFile: false,
+                logLevel: 'error',
+                publicDir: false,
+                resolve: { alias: { '@': scripts } },
+                build: {
+                    write: false,
+                    rollupOptions: {
+                        input: `${scripts}/blocks/preview-runtime.tsx`,
+                        output: { codeSplitting: false },
+                    },
+                },
+            });
+            const [{ output }] = [result].flat() as {
+                output: { code?: string }[];
+            }[];
+
+            return `export default ${JSON.stringify(output[0].code)}`;
+        },
+    };
+}
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -127,6 +165,7 @@ export default defineConfig({
             ],
         }),
         onlyWoff2(),
+        previewRuntime(),
         // The renderer listens on every address by default, and whoever reaches it can stop it.
         inertia({ ssr: { host: '127.0.0.1' } }),
         react({ compiler: true }),

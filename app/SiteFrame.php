@@ -26,11 +26,12 @@ final readonly class SiteFrame
     /**
      * @param  Site  $site  in the language of the page: see Site::in()
      * @param  Page|null  $page  the one that they are around, for the blocks with a source
+     * @param  bool  $runs  for a public page alone: see BlockRegistry::expand()
      * @return array{header: list<stdClass>, footer: list<stdClass>} with composites expanded
      */
-    public function of(Site $site, ?Page $page = null): array
+    public function of(Site $site, ?Page $page = null, bool $runs = false): array
     {
-        $shown = function (string $part) use ($site, $page): array {
+        $shown = function (string $part) use ($site, $page, $runs): array {
             // Expanded before, because the tree of a composite can hold texts too.
             $blocks = array_map($this->registry->expand(...), $this->validBlocks($part, $site->{$part}));
 
@@ -38,6 +39,7 @@ final readonly class SiteFrame
                 in_array($part, $site->borrowed(), true) ? $this->texts->translate($blocks, $site->texts->{$site->language} ?? new stdClass, $site->language) : $blocks,
                 $site->language,
                 $page,
+                $runs,
             );
         };
 

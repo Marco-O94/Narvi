@@ -52,15 +52,16 @@ final class BlockLoader
     {
         [$manifest, $violations] = $this->read($directory, self::MANIFEST, 'block.json');
 
-        // What is installed at runtime is configuration: code enters only through the repository. Alone, because to fix whatever else is wrong with it would lead nowhere.
-        if ($installed && ($manifest->kind ?? null) === 'primitive') {
-            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite or a markup block can be installed at runtime. A primitive is code: add it to the repository and build.', $manifest->kind)]);
+        // Whoever sends only the JSON of a primitive took a way in that is not for code. Alone, because to fix whatever else is wrong with it would lead nowhere.
+        if ($installed && ($manifest->kind ?? null) === 'primitive' && ! file_exists($directory.'/'.self::COMPONENT)) {
+            throw new InvalidBlock($directory, [new Violation(self::MANIFEST, '/kind', 'kind', 'Only a composite or a markup block can be installed in this way. A primitive is code, and its index.tsx is missing.', $manifest->kind)]);
         }
 
         [$fixtures, $fixtureViolations] = $this->read($directory, self::FIXTURES, 'fixtures.json');
 
         $violations = [...$violations, ...$fixtureViolations];
         $drawing = null;
+        $code = null;
 
         // The checks below read fields the schemas guarantee, so they need both files valid.
         if ($violations === [] && $installed) {
@@ -85,6 +86,11 @@ final class BlockLoader
             if ($violations === []) {
                 $violations = $this->checkFixtures($manifest, $fixtures);
             }
+
+            if ($violations === [] && $installed && $manifest->kind === 'primitive') {
+                $code = (string) file_get_contents($directory.'/'.self::COMPONENT);
+                $violations = mb_check_encoding($code, 'UTF-8') ? [] : [new Violation(self::COMPONENT, '', 'file', 'The file is not text in UTF-8.')];
+            }
         }
 
         if ($violations !== []) {
@@ -107,11 +113,16 @@ final class BlockLoader
             installed: $installed,
             data: $manifest->data ?? null,
             actions: $manifest->actions ?? [],
-            written: $drawing === null ? null : (object) ['markup' => $manifest->markup, 'style' => $manifest->style ?? ''],
+            written: match (true) {
+                $drawing !== null => (object) ['markup' => $manifest->markup, 'style' => $manifest->style ?? ''],
+                $code !== null => (object) ['code' => $code],
+                default => null,
+            },
             drawing: $drawing,
             // Of what was read here, and not of the files again: another process may replace them.
-            hash: $drawing === null ? null : hash('sha256', json_encode([$manifest, $fixtures], JSON_THROW_ON_ERROR)),
-            review: $drawing === null || ! $installed ? null : 'waiting',
+            hash: $drawing === null && $code === null ? null : hash('sha256', json_encode([$manifest, $fixtures, ...$code === null ? [] : [$code]], JSON_THROW_ON_ERROR)),
+            review: $installed && ($drawing !== null || $code !== null) ? 'waiting' : null,
+            fallback: $manifest->fallback ?? null,
         );
     }
 
@@ -312,25 +323,28 @@ final class BlockLoader
     }
 
     /**
-     * In a composite tree, a prop value of {"$bind": "name"} takes the composite's own prop "name".
+     * In the tree of a composite and in a fallback, a prop value of {"$bind": "name"} takes the block's own prop "name".
      * Every other key starting with "$" is reserved, so a typo cannot pass as literal data.
      *
      * @return list<Violation>
      */
     private function checkBindings(stdClass $manifest): array
     {
-        if (! isset($manifest->tree)) {
+        $tree = $manifest->tree ?? $manifest->fallback ?? null;
+
+        if ($tree === null) {
             return [];
         }
 
+        $path = isset($manifest->tree) ? '/tree' : '/fallback';
         $declared = array_keys(get_object_vars($manifest->props->properties));
 
-        $ids = self::ids($manifest->tree);
+        $ids = self::ids($tree);
 
         return [
-            ...$this->checkNodeBindings($manifest->tree, '/tree', $declared),
+            ...$this->checkNodeBindings($tree, $path, $declared),
             ...array_map(
-                fn (string $id): Violation => new Violation(self::MANIFEST, '/tree', 'unique', 'Two blocks of the tree have this id.', $id),
+                fn (string $id): Violation => new Violation(self::MANIFEST, $path, 'unique', 'Two blocks of the tree have this id.', $id),
                 array_values(array_unique(array_diff_key($ids, array_unique($ids)))),
             ),
         ];

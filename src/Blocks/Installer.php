@@ -14,7 +14,8 @@ use Throwable;
 /**
  * Installs and removes blocks at runtime: the single gate for every way in.
  *
- * Only composites, which are JSON, and markup blocks, of which MarkupFilter keeps what it knows. Nothing in them is ever run.
+ * Composites, which are JSON, markup blocks, of which MarkupFilter keeps what it knows, and primitives, whose code the server never runs and a
+ * browser only once an administrator approved it.
  */
 final class Installer
 {
@@ -38,8 +39,9 @@ final class Installer
      * @param  Closure(): iterable<string, list<stdClass>>  $stored  every stored list of blocks, by owner, such as "page /about"
      * @param  Closure(): void  $changed  called after the installed blocks change
      * @param  array<string, list<string>|null>  $modules  the directories of the composites of each module, by its namespace. Null when it is off
-     * @param  (Closure(BlockRegistry): BlockRegistry)|null  $reviewed  gives each markup block the answer of an administrator. Without it all of them wait
+     * @param  (Closure(BlockRegistry): BlockRegistry)|null  $reviewed  gives each markup block and each primitive the answer of an administrator. Without it all of them wait
      * @param  (Closure(array<string, BlockDefinition|null>): void)|null  $replaced  called with the blocks that a change put in place, by type, or null for one that it removed. When it throws, the change is undone
+     * @param  string|null  $tools  the directory with the source rules and node_modules, to check the code of a primitive with Node. Where they are not there its review checks it
      */
     public function __construct(
         private readonly string $shipped,
@@ -51,6 +53,7 @@ final class Installer
         private readonly array $modules = [],
         private readonly ?Closure $reviewed = null,
         private readonly ?Closure $replaced = null,
+        private readonly ?string $tools = null,
     ) {}
 
     /**
@@ -110,7 +113,7 @@ final class Installer
     /**
      * Install blocks together, replacing those already installed. Unless the answer is [], nothing changed.
      *
-     * @param  array<string, array<string, string>>  $blocks  by type, the content of block.json and fixtures.json
+     * @param  array<string, array<string, string>>  $blocks  by type, the content of block.json, of fixtures.json and, for a primitive, of index.tsx
      * @param  array<string, mixed>  $pending  lists of blocks that the same change stores, by owner as in $stored. They are checked with the new blocks, in place of what that owner has now
      * @param  (Closure(BlockRegistry): list<Violation>)|null  $commit  stores them, with the blocks there are now. Called under the lock, after every check and before any file moves. Violations or an exception stop the change. Not called on a dry run
      * @param  (Closure(BlockRegistry): list<Violation>)|null  $inspect  given the blocks as they will be, once every check has passed, also on a dry run. Violations stop the change
@@ -138,7 +141,7 @@ final class Installer
             foreach ($blocks as $type => $contents) {
                 $this->files->makeDirectory("$staging/$type", recursive: true);
 
-                foreach ([BlockLoader::MANIFEST, BlockLoader::FIXTURES] as $file) {
+                foreach ([BlockLoader::MANIFEST, BlockLoader::FIXTURES, BlockLoader::COMPONENT] as $file) {
                     if (isset($contents[$file]) && $this->files->put("$staging/$type/$file", $contents[$file]) !== strlen($contents[$file])) {
                         throw new RuntimeException("Could not write $type/$file.");
                     }
@@ -147,11 +150,11 @@ final class Installer
 
             $current = $this->registry();
             $staged = [];
-            $violations = (new Verifier($staging, new BlockLoader(reserved: array_keys($this->modules))))->verify($staging, execute: false, current: $current)->violations;
+            $violations = (new Verifier($staging, new BlockLoader(reserved: array_keys($this->modules)), timeout: 20, tools: $this->tools))->verify($staging, execute: false, current: $current)->violations;
 
             if ($violations === []) {
-                // Read as blocks of a repository, so the markup blocks among them have to be told that they are not.
-                $staged = array_map(fn (BlockDefinition $block): BlockDefinition => $block->kind === 'markup' ? $block->reviewed('waiting') : $block, BlockRegistry::fromDirectory($staging, $this->log)->blocks);
+                // As installed ones, next to no block of the repository or of a module.
+                $staged = BlockRegistry::fromDirectory("$staging/.none", $this->log, $staging, array_map(fn (): null => null, $this->modules))->blocks;
                 $future = $this->review(new BlockRegistry([...$current->blocks, ...$staged]));
                 $after = new PageValidator($future);
 
@@ -378,8 +381,8 @@ final class Installer
         $violations = [];
 
         foreach ($this->registry()->blocks as $block) {
-            if ($block->tree !== null && ! Str::is($type, $block->type)) {
-                foreach (self::find($type, $block->tree, '/tree') as $path) {
+            if ($block->inner() !== null && ! Str::is($type, $block->type)) {
+                foreach (self::find($type, $block->inner(), $block->tree === null ? '/fallback' : '/tree') as $path) {
                     $violations[] = new Violation($block->type.'/'.BlockLoader::MANIFEST, $path, 'in_use', "The block \"$block->type\" uses this block.", $type);
                 }
             }

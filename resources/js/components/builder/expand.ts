@@ -4,7 +4,7 @@ import type { Props, PropSchema } from '@/components/blocks/schema';
 import { retarget, typeOf } from '@/components/blocks/tree';
 import type { BlockType } from '@/components/blocks/tree';
 
-/** A part of a composite, ready to draw: a primitive or a markup block. */
+/** A part of a composite or of a fallback, ready to draw: a primitive or a markup block. */
 export type Part = {
     /** Only of a block that an action can have as its target. */
     id?: string;
@@ -47,7 +47,9 @@ export function expand(
         return null;
     }
 
-    if (!definition.tree) {
+    const tree = definition.tree ?? definition.fallback;
+
+    if (!tree) {
         const children = (node.children ?? []).map((child) =>
             expand(child, catalogue, depth + 1),
         );
@@ -64,7 +66,7 @@ export function expand(
     }
 
     return bind(
-        scoped(definition.tree, node.id ?? ''),
+        scoped(tree, node.id ?? ''),
         { ...defaultsOf(definition), ...node.props },
         catalogue,
         depth + 1,
@@ -103,7 +105,7 @@ function bind(
     const props = resolve(node.props, given, '', bound) as Props;
     const type = typeOf(catalogue, node.type);
 
-    if (type?.tree) {
+    if (type?.tree ?? type?.fallback) {
         const part = expand(
             { id: node.id, type: node.type, props },
             catalogue,

@@ -132,6 +132,10 @@
         "tree": {
             "$ref": "node.json#/$defs/template"
         },
+        "fallback": {
+            "description": "For a primitive that is sent to a site: a tree of other blocks, as that of a composite, with {\"$bind\": \"name\"} where a prop goes. It is what visitors see while the code does not run: before an administrator approved it, without JavaScript, before it is loaded and after an error.",
+            "$ref": "node.json#/$defs/template"
+        },
         "markup": {
             "description": "For a markup block: elements of HTML and SVG from schemas/markup.json, with {{name}} where a prop goes. A text that people read is always a prop.",
             "type": "string",
@@ -199,7 +203,8 @@
             "then": {
                 "properties": {
                     "data": false,
-                    "actions": false
+                    "actions": false,
+                    "fallback": false
                 }
             }
         }

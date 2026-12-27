@@ -121,7 +121,7 @@ function Drawn({
     const { catalogue } = useContext(CanvasContext)!;
     const type = typeOf(catalogue, block.type);
 
-    if (type?.tree) {
+    if (type?.tree ?? type?.fallback) {
         const part = expand(
             {
                 type: block.type,
@@ -145,6 +145,10 @@ function Drawn({
     }
 
     const Block = componentOf(type);
+
+    if (type?.fallback === null) {
+        return <StandIn title={type.title} />;
+    }
 
     if (!type || !Block) {
         return (
@@ -215,6 +219,10 @@ function DrawnPart({ part, stored }: { part: Part; stored: Part }) {
     const type = typeOf(catalogue, part.type);
     const Block = componentOf(type);
 
+    if (type?.fallback === null) {
+        return <StandIn title={type.title} />;
+    }
+
     if (!Block || !type) {
         return (
             <Missing>
@@ -272,6 +280,15 @@ const Empty = ({ place }: { place: string }) => (
 const Missing = ({ children }: { children: ReactNode }) => (
     <p className="rounded-md border border-dashed border-danger bg-danger-soft p-4 text-sm text-danger">
         {children}
+    </p>
+);
+
+/** In the place of a block whose code came in at runtime: it never runs here. */
+const StandIn = ({ title }: { title: string }) => (
+    <p className="rounded-md border border-dashed border-current/45 p-4 font-sans text-sm text-current">
+        {t(':title is a block with code. It runs only on the public pages.', {
+            title,
+        })}
     </p>
 );
 

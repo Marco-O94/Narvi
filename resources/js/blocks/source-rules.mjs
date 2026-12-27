@@ -1,13 +1,15 @@
-// Run by `php artisan narvi:verify` with the components to check. It parses them and never runs them. It prints the
-// violations as JSON. The rules list what a block may use: what is not listed is refused, not what looks dangerous.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+// The rules on the source of a component. They parse it and never run it, in Node for `php artisan narvi:verify` (verify-source.mjs) and in the
+// browser of an administrator. They list what a block may use: what is not listed is refused, not what looks dangerous.
 import ts from 'typescript';
 
 const K = ts.SyntaxKind;
 
-/** What may be imported, by name. A type can be imported from any of these modules. */
-const modules = [
+/**
+ * What may be imported, by name. A type can be imported from any of these modules.
+ *
+ * @type {[RegExp, RegExp, string][]}
+ */
+export const modules = [
     [
         /^react$/,
         /^(Fragment|useEffect|useId|useMemo|useReducer|useState)$/,
@@ -30,6 +32,7 @@ const modules = [
         /^(ActionButton|useTarget)$/,
         'ActionButton and useTarget',
     ],
+    [/^@\/blocks\/canvas$/, /^Canvas$/, 'Canvas'],
     [
         /^@\/blocks\/movement$/,
         /^(Reveal|useMovement)$/,
@@ -184,27 +187,48 @@ const valueHandlers = /^on(Open|Value|Checked|Pressed)Change$/;
 const eventMembers =
     /^(preventDefault|stopPropagation|key|shiftKey|ctrlKey|altKey|metaKey|(currentTarget|target)\.(value|checked|open))$/;
 
-const files = process.argv.slice(2);
-const program = ts.createProgram(files, {
-    noLib: true,
-    noResolve: true,
-    types: [],
-    jsx: ts.JsxEmit.Preserve,
-    target: ts.ScriptTarget.ESNext,
-    moduleDetection: ts.ModuleDetectionKind.Force,
-});
-const checker = program.getTypeChecker();
+/** The components of the interface that run actions by themselves. A test compares them with their files. */
+export const targetComponents = ['carousel', 'details-menu', 'tabs'];
 
-process.stdout.write(
-    JSON.stringify(files.flatMap((path) => check(path, program))),
-);
+const fileName = 'index.tsx';
+
+/** A program of one file that knows nothing else, so that the answer is the same wherever it runs. */
+function parse(source) {
+    const options = {
+        noLib: true,
+        noResolve: true,
+        types: [],
+        jsx: ts.JsxEmit.Preserve,
+        target: ts.ScriptTarget.ESNext,
+        moduleDetection: ts.ModuleDetectionKind.Force,
+    };
+    const host = {
+        getSourceFile: (path, target) =>
+            path === fileName
+                ? ts.createSourceFile(path, source, target)
+                : undefined,
+        fileExists: (path) => path === fileName,
+        readFile: (path) => (path === fileName ? source : undefined),
+        getDefaultLibFileName: () => 'lib.d.ts',
+        getCurrentDirectory: () => '',
+        getCanonicalFileName: (path) => path,
+        useCaseSensitiveFileNames: () => true,
+        getNewLine: () => '\n',
+        writeFile: () => {},
+    };
+
+    return ts.createProgram([fileName], options, host);
+}
 
 /**
- * @param {string} path
- * @param {ts.Program} program
+ * @param {string} source the content of index.tsx
+ * @param {{ props: { properties: Record<string, { role?: string }> }, actions?: string[] }} block the content of block.json, after PHP checked it
+ * @returns {{ path: string, rule: string, message: string, found: string | null }[]}
  */
-function check(path, program) {
-    const file = program.getSourceFile(path);
+export function checkSource(source, block) {
+    const program = parse(source);
+    const checker = program.getTypeChecker();
+    const file = program.getSourceFile(fileName);
     const violations = [];
 
     /** @param {ts.Node | number} at */
@@ -214,7 +238,6 @@ function check(path, program) {
         const found =
             typeof at === 'number' ? null : at.getText(file).slice(0, 200);
         violations.push({
-            file: path,
             path: `${line + 1}:${character + 1}`,
             rule,
             message,
@@ -258,9 +281,7 @@ function check(path, program) {
 
     /** What a press does is data that PHP checks, and it knows only what block.json says of it. */
     function actions() {
-        const { props, actions } = JSON.parse(
-            readFileSync(join(path, '../block.json'), 'utf8'),
-        );
+        const { props, actions } = block;
 
         if (
             used.has('ActionButton') &&
@@ -704,7 +725,7 @@ function check(path, program) {
             refuse(
                 node,
                 'import',
-                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/blocks/actions, @/blocks/movement, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/consent, @/lib/measure, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
+                `"${module}" is not allowed. A block may import only react, lucide-react, clsx, class-variance-authority, @/components/ui/* except the sidebar, @/blocks/actions, @/blocks/canvas, @/blocks/movement, @/lib/utils, @/lib/block-form, @/lib/block-image, @/lib/block-text, @/lib/consent, @/lib/measure, @/lib/own, @/lib/safe-url and @/lib/use-now.`,
             );
 
             return;
@@ -1020,19 +1041,8 @@ function check(path, program) {
     }
 }
 
-/** Whether a component of the interface runs actions by itself, as the tabs do. */
-function isTarget(module) {
-    const component = module.match(/^@\/components\/ui\/([a-z-]+)$/)?.[1];
-    const source =
-        component &&
-        new URL(`../components/ui/${component}.tsx`, import.meta.url);
-
-    return (
-        !!source &&
-        existsSync(source) &&
-        /\buseTarget\(/.test(readFileSync(source, 'utf8'))
-    );
-}
+const isTarget = (module) =>
+    targetComponents.some((name) => module === `@/components/ui/${name}`);
 
 /** TypeScript counts "fetch<string>" among the types, but it is a value. */
 function isType(node) {
