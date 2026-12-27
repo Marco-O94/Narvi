@@ -83,9 +83,10 @@ steps, backups, server-side rendering and troubleshooting, and [docs/updates.md]
 
 ## Working with AI agents
 
-[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Six skills cover the work:
+[AGENTS.md](AGENTS.md) is the entry point for an AI agent working on this repository. Seven skills cover the work:
 
 - [narvi-build-page](.ai/skills/narvi-build-page/SKILL.md): build or change a page through the MCP server.
+- [narvi-import-page](.ai/skills/narvi-import-page/SKILL.md): rebuild a page that exists already, such as an HTML file, and say what is the same and what is not.
 - [narvi-fill-catalogue](.ai/skills/narvi-fill-catalogue/SKILL.md): describe the products of the shop module and get them ready for the sales channels.
 - [narvi-run-shop](.ai/skills/narvi-run-shop/SKILL.md): read the orders of the shop module, mark them as sent, and say what is missing before visitors can buy.
 - [narvi-run-bookings](.ai/skills/narvi-run-bookings/SKILL.md): read the bookings of the bookings module, say what is free, and write the texts of what can be booked.

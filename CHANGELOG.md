@@ -7,6 +7,7 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- A new skill for AI agents, narvi-import-page: how to rebuild on a site a page that exists already, such as an HTML file, with the simplest kind of block for each part, and how to say what came out the same and what did not.
 - A site can have blocks of a new kind, markup: a drawing or a layout in HTML, SVG and CSS that no other block has. Their texts, links and images are settings like those of any block, so people edit them in the builder and agents translate them. They hold no script, their style changes nothing around them or in the blocks inside them, and their movement stops with that of the page.
 - Visitors see a markup block that came in on a running site only after an administrator approves it, under Blocks, with the password. There they see it in a frame of its own, read its markup and its style, and see who sent it and when. The approval is for exactly that content: a block that is replaced waits again, and one can also be refused. A page that uses one can be published before, and shows nothing in its place. The menu and the dashboard say how many wait.
 - AI agents can send markup blocks where an administrator allows it, with Agents may send markup blocks under Site, Identity. It is off, and no agent can turn it on or approve a block.

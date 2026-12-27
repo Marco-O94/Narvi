@@ -182,7 +182,7 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Where a Boost guideline and this file differ, this file wins. In particular the PHP tests are PHPUnit classes, so do not
   create them with `--pest`.
 - The skills of Narvi live in `.ai/skills/`, where Boost reads the skills of a project and copies them to each agent.
-  Edit them there, then run `php artisan boost:update`. `narvi-build-page`, `narvi-fill-catalogue`, `narvi-run-shop` and `narvi-run-bookings` are for an
+  Edit them there, then run `php artisan boost:update`. `narvi-build-page`, `narvi-import-page`, `narvi-fill-catalogue`, `narvi-run-shop` and `narvi-run-bookings` are for an
   agent that works on a site through the MCP server: a tool that changes needs them changed too.
 - `CLAUDE.md` only imports this file. `boost:update` writes its guidelines there too: put the one line back.
 

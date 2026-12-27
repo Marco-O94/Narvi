@@ -20,6 +20,8 @@ server. If you do not have them, connect it in one of two ways, as [docs/mcp.md]
 **Do not write to the
 database another way: that skips the checks.**
 
+To rebuild a page that exists already, such as an HTML file or a design, start from the `narvi-import-page` skill.
+
 ## What you never make up
 
 Write only what the user told you, or what you read on the site or in a source you can name. Never invent, also not as an example to replace later:
