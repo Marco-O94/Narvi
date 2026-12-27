@@ -61,11 +61,19 @@ describe.skipIf(!baseURL)('the starter site in a browser', () => {
                 .getByRole('status')
                 .getByText('Your message was sent')
                 .waitFor();
-            const { y, height } = (await page
-                .getByRole('status')
-                .boundingBox())!;
-            expect(y).toBeGreaterThan(0);
-            expect(y + height).toBeLessThanOrEqual(844);
+            // Without JavaScript the page glides to the answer.
+            await expect
+                .poll(
+                    async () => {
+                        const { y, height } = (await page
+                            .getByRole('status')
+                            .boundingBox())!;
+
+                        return y > 0 && y + height <= 844;
+                    },
+                    { timeout: 5_000 },
+                )
+                .toBe(true);
             expect(await page.getByRole('alert').count()).toBe(0);
             // With JavaScript the page stays, and without it each answer is a new one.
             expect(loads).toBe(javaScriptEnabled ? 0 : 2);
