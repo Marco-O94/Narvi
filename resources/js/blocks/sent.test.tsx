@@ -163,6 +163,32 @@ test('the build is the reading of the rules: no comment and no other compiler', 
     });
 });
 
+test('a name that the built code uses, and an export that it would turn into a member, do not build', async () => {
+    for (const source of [
+        // "exports.innerHTML = text" would write to what the block passes.
+        'export let innerHTML = ""; const set = (exports: object, text: string) => { innerHTML = text; }; export default set;',
+        'function require() { return {}; } export default require;',
+        'const f = (module: object) => module; export default f;',
+        'const A = () => null; export { A }; export default A;',
+        'export const a = 1; export default () => null;',
+    ]) {
+        await expect(buildSource(source)).rejects.toMatchObject({
+            errors: expect.arrayContaining([
+                expect.objectContaining({
+                    text: expect.stringContaining('at runtime'),
+                }),
+            ]),
+        });
+    }
+
+    // A type leaves nothing in the code.
+    await expect(
+        buildSource(
+            'export type Props = { a: string }; export default function A({ a }: Props) { return <p>{a}</p>; }',
+        ),
+    ).resolves.toContain('exports.default');
+});
+
 test('the rules refuse the same in a page as in Node, where a server may have none', () => {
     const directory = mkdtempSync(`${tmpdir()}/narvi-rules-`);
     const file = `${directory}/index.tsx`;

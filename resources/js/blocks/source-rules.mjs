@@ -247,6 +247,52 @@ export function emitSource(source) {
             newLine: ts.NewLineKind.LineFeed,
         },
     });
+    const refused = [];
+    /**
+     * The built code says "exports", "require" and "module" for what the page gives it, and turns a name that the file exports into a member of
+     * "exports". With a name of the block for one of the three, it would write to an object of the block instead, unchecked.
+     *
+     * @param {ts.Node} node
+     */
+    const reserved = (node) => {
+        const isExport =
+            (ts.isExportDeclaration(node) && !node.isTypeOnly) ||
+            (ts.canHaveModifiers(node) &&
+                !ts.isTypeAliasDeclaration(node) &&
+                !ts.isInterfaceDeclaration(node) &&
+                ts
+                    .getModifiers(node)
+                    ?.some(
+                        ({ kind }) => kind === ts.SyntaxKind.ExportKeyword,
+                    ) &&
+                !ts
+                    .getModifiers(node)
+                    ?.some(
+                        ({ kind }) => kind === ts.SyntaxKind.DefaultKeyword,
+                    ));
+        const text = isExport
+            ? 'A block that comes in at runtime exports its component alone, with "export default".'
+            : ts.isIdentifier(node) &&
+                /^(exports|require|module)$/.test(node.text)
+              ? `A block that comes in at runtime does not use the name "${node.text}". Choose another.`
+              : null;
+
+        if (text) {
+            const at = node
+                .getSourceFile()
+                .getLineAndCharacterOfPosition(node.getStart());
+            refused.push({
+                text,
+                location: { line: at.line + 1, column: at.character },
+            });
+        }
+
+        ts.forEachChild(node, reserved);
+    };
+    reserved(
+        ts.createSourceFile(fileName, source, ts.ScriptTarget.ESNext, true),
+    );
+
     const imports = new Set();
     /** @param {ts.Node} node */
     const visit = (node) => {
@@ -266,17 +312,19 @@ export function emitSource(source) {
     return {
         code: outputText,
         imports: [...imports],
-        errors: diagnostics.map(({ file, start, messageText }) => {
-            const at =
-                file && start !== undefined
-                    ? file.getLineAndCharacterOfPosition(start)
-                    : null;
+        errors: refused.concat(
+            diagnostics.map(({ file, start, messageText }) => {
+                const at =
+                    file && start !== undefined
+                        ? file.getLineAndCharacterOfPosition(start)
+                        : null;
 
-            return {
-                text: ts.flattenDiagnosticMessageText(messageText, ' '),
-                location: at && { line: at.line + 1, column: at.character },
-            };
-        }),
+                return {
+                    text: ts.flattenDiagnosticMessageText(messageText, ' '),
+                    location: at && { line: at.line + 1, column: at.character },
+                };
+            }),
+        ),
     };
 }
 
