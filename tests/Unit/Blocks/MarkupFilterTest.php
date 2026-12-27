@@ -521,6 +521,31 @@ class MarkupFilterTest extends TestCase
             'a percentage of what has no height, or only a least one' => ['.scene { min-height: 100vh } .photo { height: 100% }', null],
             'a size of the font' => ['.photo { height: 20em }', null],
             'a condition that is not one of the window alone' => ['@media screen and (max-width: 540px) { .photo { height: 80vh } } @container (width > 1px) { .photo { height: 80vh } }', null],
+            'another height under a condition that "sizes" cannot have' => ['.hero { height: 100svh } .scene, .photo { height: 100% } @media screen and (max-width: 600px) { .hero { height: 260px } }', null],
+            'another height under two conditions' => ['.photo { height: 100svh } @media (max-width: 600px), (max-height: 400px) { .photo { max-height: 260px } }', null],
+            'another height in a container' => ['.photo { height: 100svh } @container (width < 600px) { .photo { height: 260px } }', null],
+            'a variable of the height where something is supported' => ['.hero { --tall: 100svh } .photo { height: var(--tall) } @supports (display: grid) { .hero { --tall: 260px } }', null],
+            'another place under a condition that "sizes" cannot have' => [".hero { position: relative; height: 100svh } .scene { height: 50svh } $fills @media screen and (max-width: 600px) { .scene { position: relative } }", null],
+            'the height known again after one that is not' => [
+                '.photo { height: 100svh } @media screen and (max-width: 900px) { .photo { height: 60svh } } @media (max-width: 600px) { .photo { height: 260px } }',
+                [['(max-width: 600px)', '260px'], ['', null]],
+            ],
+            'nothing of the height under such a condition' => [
+                '.photo { height: 100svh } @media screen and (max-width: 600px) { .hero { --gap: 1rem } .photo { width: 50% } .other { height: 1px } }', [['', '100svh']],
+            ],
+            'on paper' => ['.photo { height: 100svh } @media print { .photo { height: 10rem } }', [['', '100svh']]],
+            'the same height under two conditions apart' => [
+                '.photo { height: 100svh } @media (max-width: 900px) { .photo { height: 60svh } } @media (min-width: 1600px) { .photo { height: 60svh } }',
+                [['(min-width: 1600px)', '60svh'], ['(max-width: 900px)', '60svh'], ['', '100svh']],
+            ],
+            'conditions that never hold together' => [
+                '.photo { height: 60svh } @media (max-width: 600px) { .photo { height: 320px } } @media (min-width: 40em) and (max-width: 1100px) { .photo { max-height: 500px } } @media (min-width: 1200px) { .photo { min-height: 700px } }',
+                [['(min-width: 1200px)', 'max(60svh, 700px)'], ['(min-width: 40em) and (max-width: 1100px)', 'min(60svh, 500px)'], ['(max-width: 600px)', '320px'], ['', '60svh']],
+            ],
+            'a condition for something else' => ['.photo { height: 60svh } @media (max-width: 600px) { .other { height: 320px } }', [['', '60svh']]],
+            'more conditions than are read' => [
+                '.photo { height: 60svh }'.implode('', array_map(fn (int $width): string => " @media (max-width: {$width}px) { .photo { height: {$width}px } }", range(1000, 400, -50))), null,
+            ],
             'a variable of itself' => ['.photo { --a: calc(var(--a) + var(--a)); height: var(--a) }', null],
         ];
     }

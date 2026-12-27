@@ -285,10 +285,7 @@ final class StyleFilter
             $this->subjects = [];
             $selector = $this->attempt($this->selector(...), $written = $this->until(['{']));
             $declarations = $this->declarations();
-
-            if ($this->condition !== null) {
-                $this->frame->add($this->condition, self::text($written), $declarations);
-            }
+            $this->frame->add($this->condition, self::text($written), $declarations);
 
             return "$selector{".$declarations.'}';
         }

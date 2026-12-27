@@ -23,6 +23,9 @@ final class ImageFrame
 
     private const int MAX_LENGTH = 500;
 
+    /** What a rule sets when no server can tell whether it holds. No style can write it. */
+    private const string UNREAD = '?';
+
     /** What decides how tall a frame is, in a rule as StyleFilter writes it. */
     private const string DECLARATION = '~(?<=^|;)(--[\w-]+|(?:min-|max-)?height|position|inset|top|bottom|object-fit):([^;"\']+?)(?:!important)?;~';
 
@@ -34,6 +37,9 @@ final class ImageFrame
 
     /** @var list<string> the conditions that hold now, "" for the rules without one */
     private array $conditions = [];
+
+    /** Whether the height that is read now depends on a rule that may hold or not. */
+    private bool $isUnread = false;
 
     /** @var SplObjectStorage<Element, list<array{string, string, array<string, string>}>> the rules of each element */
     private SplObjectStorage $matched;
@@ -50,16 +56,20 @@ final class ImageFrame
     }
 
     /**
-     * @param  string  $condition  of the @media around the rule, "" without one
+     * @param  string|null  $condition  of the @media around the rule, "" without one, null inside anything else
      * @param  string  $selector  as the author wrote it
      * @param  string  $declarations  as StyleFilter wrote them
      */
-    public function add(string $condition, string $selector, string $declarations): void
+    public function add(?string $condition, string $selector, string $declarations): void
     {
-        // In "sizes" a comma ends the condition, and only a condition can be there: no "screen and".
-        if (($condition === '' || preg_match('~^\([^,]+$~D', $condition) === 1) && preg_match_all(self::DECLARATION, $declarations, $found) > 0) {
-            $this->rules[] = [$condition, $selector, array_combine($found[1], $found[2])];
+        // A rule for paper says nothing of a screen.
+        if (preg_match('~^print\b[^,]*$~Di', $condition ?? '') === 1 || preg_match_all(self::DECLARATION, $declarations, $found) < 1) {
+            return;
         }
+
+        // In "sizes" a comma ends the condition, and only a condition can be there: no "screen and". What such a rule sets is not known anywhere.
+        $isRead = $condition === '' || preg_match('~^\([^,]+$~D', $condition ?? '') === 1;
+        $this->rules[] = [$isRead ? (string) $condition : '', $selector, array_combine($found[1], $isRead ? $found[2] : array_fill(0, count($found[2]), self::UNREAD))];
     }
 
     /**
@@ -73,21 +83,54 @@ final class ImageFrame
         }
 
         $heights = [];
-        $this->conditions = [];
+        $used = [''];
 
-        foreach (array_slice(array_unique(['', ...array_column($this->rules, 0)]), 0, self::MAX_CONDITIONS) as $condition) {
-            // Those before it hold too: a style goes from wide to narrow, or the other way round.
-            $this->conditions[] = $condition;
+        for ($from = $image; $from !== null; $from = $from->parentElement) {
+            array_push($used, ...array_column($this->matched($from), 0));
+        }
+
+        $conditions = array_values(array_intersect(array_unique(['', ...array_column($this->rules, 0)]), $used));
+
+        if (count($conditions) > self::MAX_CONDITIONS) {
+            return [];
+        }
+
+        foreach ($conditions as $index => $condition) {
+            // Those before it hold too, where they can: a style goes from wide to narrow, or the other way round.
+            $this->conditions = array_values(array_filter(array_slice($conditions, 0, $index + 1), fn (string $other): bool => ! self::exclude($other, $condition)));
             $this->known = new SplObjectStorage;
+            $this->isUnread = false;
             $isFilled = in_array($this->box($image)['object-fit'] ?? 'fill', ['fill', 'cover'], true);
             $height = $isFilled ? $this->height($image, true) : null;
-
-            if ($heights === [] || $heights[0][1] !== $height) {
-                array_unshift($heights, [$condition, $height]);
-            }
+            array_unshift($heights, [$condition, $this->isUnread ? null : $height]);
         }
 
         return array_filter(array_column($heights, 1)) === [] ? [] : $heights;
+    }
+
+    /**
+     * Whether no window is as wide as both conditions ask. Only "min-width" and "max-width" are read, alone or with "and".
+     */
+    private static function exclude(string $one, string $other): bool
+    {
+        $least = 0;
+        $most = INF;
+
+        foreach ([$one, $other] as $condition) {
+            if (preg_match('~\b(?:not|or)\b~i', $condition) === 1) {
+                return false;
+            }
+
+            preg_match_all('~\(\s*(min|max)-width\s*:\s*([\d.]+)(px|r?em)\s*\)~i', $condition, $found, PREG_SET_ORDER);
+
+            foreach ($found as [, $end, $length, $unit]) {
+                // The size of the font in a condition is that of the browser, whatever the page says.
+                $length = (float) $length * (strtolower($unit) === 'px' ? 1 : 16);
+                [$least, $most] = strtolower($end) === 'min' ? [max($least, $length), $most] : [$least, min($most, $length)];
+            }
+        }
+
+        return $least > $most;
     }
 
     /**
@@ -114,6 +157,7 @@ final class ImageFrame
         $box = $this->box($element);
         $isPlaced = ($box['position'] ?? '') === 'absolute';
         $around = $element->parentElement;
+        $this->isUnread = $this->isUnread || ($box['position'] ?? '') === self::UNREAD;
 
         while ($isPlaced && $around !== null && in_array($this->box($around)['position'] ?? 'static', ['static', 'initial'], true)) {
             $around = $around->parentElement;
@@ -147,6 +191,8 @@ final class ImageFrame
             }, $value);
         }
 
+        $this->isUnread = $this->isUnread || str_contains($value, self::UNREAD);
+
         if (strlen($value) <= self::MAX_LENGTH && str_contains($value, '%')) {
             $height = $this->height($around, $isPlaced) ?? 'unknown';
             $value = (string) preg_replace_callback('~(\d*\.?\d+)%~', fn (array $match): string => '('.round((float) $match[1] / 100, 6)." * $height)", $value);
@@ -162,17 +208,21 @@ final class ImageFrame
      */
     private function box(Element $element): array
     {
-        if (! isset($this->matched[$element])) {
-            $this->matched[$element] = array_values(array_filter($this->rules, function (array $rule) use ($element): bool {
-                try {
-                    return $element->matches($rule[1]);
-                } catch (DOMException) {
-                    // One that this parser does not know, such as ::before, is for a part or a state.
-                    return false;
-                }
-            }));
-        }
+        return array_merge(...array_map(fn (array $rule): array => in_array($rule[0], $this->conditions, true) ? $rule[2] : [], $this->matched($element)));
+    }
 
-        return array_merge(...array_map(fn (array $rule): array => in_array($rule[0], $this->conditions, true) ? $rule[2] : [], $this->matched[$element]));
+    /**
+     * @return list<array{string, string, array<string, string>}> the rules of an element, whatever their condition
+     */
+    private function matched(Element $element): array
+    {
+        return $this->matched[$element] ??= array_values(array_filter($this->rules, function (array $rule) use ($element): bool {
+            try {
+                return $element->matches($rule[1]);
+            } catch (DOMException) {
+                // One that this parser does not know, such as ::before, is for a part or a state.
+                return false;
+            }
+        }));
     }
 }
