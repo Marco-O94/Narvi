@@ -6,6 +6,7 @@ use App\Models\Media;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Vite;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use stdClass;
@@ -340,6 +341,7 @@ final class Theme
             // Every page loads it, so the largest copy, which is lighter. It repeats at the size of the original.
             if ($image !== null && $image['variants'] !== []) {
                 ['src' => $src, 'width' => $width] = array_last($image['variants']);
+                $src = self::address($src);
                 $tokens[$mode]['--texture'] = $width === $image['width'] ? "url(\"$src\")" : sprintf('image-set(url("%s") %.4Fx)', $src, $width / $image['width']);
             }
 
@@ -350,11 +352,6 @@ final class Theme
             }
 
             $css .= '}';
-
-            // A browser reads the address from where it is used: in the style of the build that is another server while Vite serves it.
-            if ($image !== null) {
-                $css .= "$selector body{background-image:var(--texture);}";
-            }
         }
 
         return $css;
@@ -393,7 +390,7 @@ final class Theme
             '--corner-lg' => $large,
             '--density' => self::DENSITIES[$theme->density][0],
             // The schema says what an address can hold, so it needs no escape.
-            '--texture' => $theme->texture_image->{$mode} === null ? self::TEXTURES[$theme->texture][0][$isDark ? 'dark' : 'light'] : "url(\"{$theme->texture_image->{$mode}}\")",
+            '--texture' => $theme->texture_image->{$mode} === null ? self::TEXTURES[$theme->texture][0][$isDark ? 'dark' : 'light'] : sprintf('url("%s")', self::address($theme->texture_image->{$mode})),
             '--background' => $background,
             '--foreground' => $foreground,
             '--card' => $card,
@@ -771,5 +768,13 @@ final class Theme
     private static function hex(array $rgb): string
     {
         return vsprintf('#%02x%02x%02x', $rgb);
+    }
+
+    /**
+     * The address of an image as a style names it. A browser reads it from the style that uses it, which is on another server while Vite serves the build: there it is whole.
+     */
+    private static function address(string $src): string
+    {
+        return Vite::isRunningHot() ? url($src) : $src;
     }
 }

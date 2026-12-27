@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 use Tests\TestCase;
@@ -29,6 +30,14 @@ class ThemeToolsTest extends TestCase
     use RefreshDatabase;
 
     private const array BLUE = ['light' => '#1d4ed8', 'dark' => '#93c5fd'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // No server of Vite, also when one runs on this machine.
+        Vite::useHotFile(base_path('none'));
+    }
 
     public function test_only_the_choices_sent_change(): void
     {
@@ -68,8 +77,10 @@ class ThemeToolsTest extends TestCase
         $save($paper, null)->assertOk();
 
         $this->assertStringContainsString("--texture:url(\"$paper\");", Theme::css(Site::current()->theme));
-        // Used in the style of the page itself, where the address is that of the site also while Vite serves the build.
-        $this->assertStringContainsString('html:root body{background-image:var(--texture);}', Theme::css(Site::current()->theme));
+
+        // A browser reads the address from the style that uses it, which is on another server while Vite serves the build.
+        Vite::useHotFile(__FILE__);
+        $this->assertStringContainsString('--texture:url("'.url($paper).'");', Theme::css(Site::current()->theme));
         $this->assertSame([Media::findBySrc($grey)?->id], app(MediaUses::class)->unused());
     }
 
