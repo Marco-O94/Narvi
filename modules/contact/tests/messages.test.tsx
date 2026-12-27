@@ -30,7 +30,7 @@ const message = (id: number, read: boolean) => ({
     deleteUrl: `/admin/contact/messages/${id}`,
 });
 
-test('a message is marked as read when it is opened, and only once', async () => {
+test('a message is marked as read when it is opened, and not when it is closed', async () => {
     const page = document.body.appendChild(document.createElement('div'));
     const root = createRoot(page);
     await act(async () =>
