@@ -17,6 +17,7 @@ import { FieldRow } from '@/components/field-row';
 import InputError from '@/components/input-error';
 import { Columns, Page, PageHeader } from '@/components/page';
 import { SaveErrors } from '@/components/save-errors';
+import { SearchSelect } from '@/components/search-select';
 import { SectionCard } from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +33,8 @@ import { useForm } from '@/hooks/use-form';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { language, msg, t, tx } from '@/lib/t';
 
+const pageFields = ['about_page', 'contact_page', 'policies_page'] as const;
+
 const texts = [
     'name',
     'legal_name',
@@ -45,12 +48,11 @@ const texts = [
     'longitude',
     'telephone',
     'email',
-    'about_page',
-    'contact_page',
-    'policies_page',
+    ...pageFields,
 ] as const;
 
 type Text = (typeof texts)[number];
+type PageField = (typeof pageFields)[number];
 type Hours = { days: string[]; opens: string; closes: string };
 type Exception = {
     from: string;
@@ -160,9 +162,12 @@ function grouped(week: Week) {
 export default function Business({
     facts,
     revision: current,
+    pages,
 }: {
     facts: Facts;
     revision: number;
+    /** Those that visitors can open. */
+    pages: { title: string; path: string }[];
 }) {
     const form = useForm({
         kind: facts.kind,
@@ -183,6 +188,9 @@ export default function Business({
     const [sentRows, setSentRows] = useState<Record<string, number>>({});
     const errors = form.errors as Record<string, string>;
     const place = form.data.kind === 'local_business';
+    /** A page that was saved, and that is a draft or deleted by now. */
+    const isGone = (path: string) =>
+        path !== '' && !pages.some((page) => page.path === path);
 
     const save = () => {
         const { hours: sentHours, rows } = grouped(form.data.hours);
@@ -192,6 +200,12 @@ export default function Business({
             // What is not on screen stays as it was saved: JSON leaves out what is undefined.
             hours: place ? sentHours : undefined,
             ...(place && { exceptions, latitude, longitude }),
+            // Nobody can choose such a page, so it is the one that was saved, and it stays.
+            ...Object.fromEntries(
+                pageFields
+                    .filter((name) => isGone(data[name]))
+                    .map((name) => [name, undefined]),
+            ),
             revision,
             profiles: data.profiles
                 .split('\n')
@@ -234,11 +248,52 @@ export default function Business({
         </FieldRow>
     );
 
-    const path = {
-        autoCapitalize: 'none',
-        spellCheck: false,
-        placeholder: '/about',
-    } as const;
+    const pageField = (name: PageField, hint?: string) => {
+        const value = form.data[name];
+        const saved = String(facts[name] ?? '');
+
+        return (
+            <FieldRow
+                id={name}
+                label={t(labels[name])}
+                hint={
+                    isGone(value)
+                        ? t(
+                              'Visitors cannot open this page now, so search engines are not told of it.',
+                          )
+                        : hint
+                }
+                error={errors[name]}
+            >
+                {(control) => (
+                    <SearchSelect
+                        {...control}
+                        options={[
+                            ...(value
+                                ? [{ value: '', name: t('No page') }]
+                                : []),
+                            ...(isGone(saved)
+                                ? [{ value: saved, name: saved }]
+                                : []),
+                            ...pages.map(({ title, path }) => ({
+                                value: path,
+                                name: title,
+                            })),
+                        ]}
+                        value={value}
+                        name={
+                            pages.find(({ path }) => path === value)?.title ??
+                            value
+                        }
+                        label={t('Pages')}
+                        placeholder={t('Choose a page')}
+                        empty={t('No page matches the search.')}
+                        onChange={(path) => form.setData(name, path)}
+                    />
+                )}
+            </FieldRow>
+        );
+    };
 
     const { data } = form;
     const isOpen = days.some((day) => !data.hours[day].every(isClosed));
@@ -534,17 +589,13 @@ export default function Business({
                                         />
                                     )}
                                 </FieldRow>
-                                {field('about_page', undefined, path)}
-                                {field('contact_page', undefined, {
-                                    ...path,
-                                    placeholder: '/contact',
-                                })}
-                                {field(
+                                {pageField('about_page')}
+                                {pageField('contact_page')}
+                                {pageField(
                                     'policies_page',
                                     t(
                                         'How you choose and check what you publish.',
                                     ),
-                                    { ...path, placeholder: '/how-we-work' },
                                 )}
                             </div>
                         </SectionCard>

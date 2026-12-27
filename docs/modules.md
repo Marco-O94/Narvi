@@ -758,7 +758,7 @@ The day is in a table of the module and visitors never see it. A draft is not co
 ### Business facts
 
 One record, which administrators change: the kind, the name, the legal name, the tax number, the address, the position, the telephone, the email, the opening hours and the days with others, the official profiles, and the pages about the business, for contacts and on how it works. A page is
-stored by its id, so it can move. An agent reads the facts before it writes them in a text, and changes them with a token of the scope `admin`.
+stored by its id, so it can move. The panel offers the published pages, and still shows one that was chosen and is a draft or deleted by now. An agent reads the facts before it writes them in a text, and changes them with a token of the scope `admin`.
 
 The home page, the page about the business and the contact page give search engines what is filled in, and nothing else, as `Organization` or, for a place, `LocalBusiness`, with `@id` `<APP_URL>/#organization`. The home page names it as the publisher of the site.
 The logo is the [icon of the site](site.md#site-icon). The facts change no text: a block that shows them does not exist.
