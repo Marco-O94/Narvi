@@ -3,10 +3,14 @@ import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { inSections, isSection } from '@/components/builder/sections';
 import cases from '../../../../tests/fixtures/sections.json';
 
-const type = (name: string, tree?: string): BlockType => ({
+const type = (
+    name: string,
+    tree?: string,
+    kind: BlockType['kind'] = tree ? 'composite' : 'primitive',
+): BlockType => ({
     type: name,
     version: 1,
-    kind: tree ? 'composite' : 'primitive',
+    kind,
     title: name,
     description: '',
     props: { type: 'object' },
@@ -28,15 +32,18 @@ const catalogue = [
     type('core/hero', 'core/section'),
     type('test/nested-section', 'core/hero'),
     type('test/nested-text', 'core/text'),
+    type('test/drawing', undefined, 'markup'),
+    type('site/petals'),
+    type('test/nested-drawing', 'test/drawing'),
 ];
 
 test('the builder wraps the blocks of a page as the server does', () => {
-    for (const { name, blocks, stored } of cases) {
+    for (const { name, blocks, stored, blank } of cases) {
         const given = blocks as BlockInstance[];
-        const result = inSections(given, catalogue);
+        const result = inSections(given, catalogue, 'page', blank);
 
         expect(result, name).toEqual(stored);
-        expect(inSections(result, catalogue), name).toBe(result);
+        expect(inSections(result, catalogue, 'page', blank), name).toBe(result);
     }
 });
 

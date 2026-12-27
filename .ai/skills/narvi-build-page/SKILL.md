@@ -70,12 +70,17 @@ site, or when the user asks for another look, set the theme **before** you desig
 2. Choose from what you know of the brand: its colour as `primary`, a dark or a very light colour as `band`, then `neutral`, the two fonts, `radius`, `density` and `texture`.
    A colour is an object with both `light` and `dark`, six digits each. For the dark theme choose a lighter shade of the main colour. If the user has a brand colour, ask for its code: do not guess it.
    `texture: "paper"` puts a fine grain behind every page: for a brand that is made by hand, printed or natural, and not for a technical one. A section with a background of its own covers it.
+   When the user gives you a design with its own paper and ink, set `background` and `text` to its exact colours, `null` in a mode that the design does not have. Cards, borders and muted texts follow. An image that repeats behind the whole design goes in the library and in `texture_image`, again
+   with `null` where it does not fit: a light paper is refused in the dark theme.
 3. Call `save_theme` with only what changes, the `revision` from `get_theme` and `dry_run: true`. For the rule `contrast`, use the shade that the message gives, or a
-   darker or lighter colour of your own. A `warnings` with the rule `visibility` says that buttons hardly show, or that they change colour in a band: choose other shades, or tell the user.
+   darker or lighter colour of your own. A `warnings` with the rule `visibility` says that buttons hardly show, or that they change colour in a band: choose other shades, or tell the user. One with the rule `fonts` says that the site does not serve the fonts of the theme: tell the user what it says, and do not judge the look of the text until it is gone.
 4. Call it again without `dry_run`. There is no draft: visitors see the change at once, on every page. When the site is already public, ask first.
 
 A page follows the visitor, light or dark. Save it with `appearance: "light"` or `"dark"` only when it has `layout: "blank"` and a design of its own that works in one of the two, such as a landing page around night photos.
 Leave every other page on `auto`: one that differs from the rest of the site confuses.
+
+**One page with another look.** Send `theme` to `save_page`, only with `layout: "blank"`: the choices that differ, such as `{"background": {"light": "#fcf1e2", "dark": null}, "font_heading": "newsreader"}`. The rest of the site keeps its theme, so use it for a page that stands alone and not to change the site.
+Add `appearance: "light"` when the design has no dark version.
 
 Do not promise a font or a colour that the theme cannot hold: say what is closest. What each field does is in [docs/site.md](../../../docs/site.md#theme).
 
@@ -131,6 +136,8 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
     - In a prop with `"format": "inline"` write `**bold**`, `*italic*` and `[text](/path)`, and nothing else: no HTML, no other Markdown. The address is a path of the site, or starts with `https://`, `mailto:` or `tel:`,
       without spaces or parentheses. A backslash gives the character itself: `\*`, `\[`. In the other props every character is shown as typed.
     - Put every block in a section. One left at the top of the page gets a `core/section` around it when it is saved, and `wrapped` in the answer names the new one: read the page again before you change it.
+    - On a page with `layout: "blank"` your own markup and code blocks need no section: left at the top level they go from edge to edge, with nothing added. Inside a page of any layout send `core/section` with `width: "bleed"` for the same. With the default the content is at most 72rem wide, with space on all sides, and a dark veil over a
+      `backgroundImage`: a design from edge to edge wants none of it.
     - Start from the ready-made sections: `core/hero` or `core/hero-with-image`, `core/feature-grid` and `core/call-to-action`. They
       are sections already, so put them at the top level of the page. Use single blocks for the rest.
     - For blocks side by side use a `core/columns` inside a `core/section`, with a `core/card` for each group.
@@ -144,8 +151,10 @@ Do not promise a font or a colour that the theme cannot hold: say what is closes
       everybody must read does not go in a closed tab, in a window or in the second slide.
         - `core/dialog` is a button that opens a window with its child blocks. Use it for details that only some visitors want, such as a size guide, the full terms or a form. **Never hide in it what everybody must read**, such as a price, a condition or the main content. Its `title` is a title of level 2, so those inside have level 3. A link cannot open it, and an `action` can.
         - **To let one block act on another** give the other an `id`, and send `action` to a `core/button`, a `core/image` or a `core/styled-text`, in place of `href`: `{"do": "open", "target": "size-guide"}`. `actions` of `list_blocks` says what a block can do: `open`, `close` and `toggle` a `core/dialog`, `show` with an
-          `index` from 1, `next` and `previous` for `core/tabs` and `core/carousel`, and `toggle` for a `core/nav` that folds, whose menu is there only on a narrow page: on a wide one that button does nothing. Nothing else exists: for a part of the page use a link to an `anchor`. For a photo that opens its own window leave out the `label` of the `core/dialog`, and write in the `alt` of the photo what opens.
+          `index` from 1, `next` and `previous` for `core/tabs` and `core/carousel`, and `toggle` for a `core/nav` that folds, whose menu is there only on a narrow page: on a wide one that button does nothing. One press can do more, in order: `{"do": "close", "target": "tokyo", "next": [{"do": "open", "target": "route"}]}` on a button in a window replaces it with another one. Never open a window over a window. Nothing else exists: for a part of the page use a link to an `anchor`. For a photo that opens its own window leave out the `label` of the `core/dialog`, and write in the `alt` of the photo what opens.
           Say that something opens: a photo alone does not, so add a short text such as "See the details". Keep the button of tabs or slides close to them, and in the same `core/dialog` when they are in one.
+        - **For a design of its own these take its look**: `core/dialog` with `look: "bare"` is an empty window for one markup block that draws all of it (`backdrop: "brand"` colours what is behind), `core/motion-toggle` with `look: "icon"` and `core/nav` with `menuLook: "icon"` are round buttons, and `core/carousel` with `arrows: "none"`, `loop: true` and
+          `phone: "whole"` is a row moved by the buttons of a markup block with `next` and `previous`. Leave them as they are on an ordinary page.
         - `core/tabs` takes one child block for each of its `labels`, in the same order. Only the position ties the two: when you add, move or remove a label, do the same with its child. For more under one label use a `core/stack`.
         - `core/map` needs the `latitude` and the `longitude`. Ask for them, or for a link to the place on a map: never guess them.
         - `core/countdown` needs a real date with its offset, such as `2027-06-12T18:00:00+02:00`. It does not show the date: write it in the `title`.

@@ -57,6 +57,7 @@ class SiteController extends Controller
             'history' => Revision::listing($request, null),
             'crawlers' => Site::AI_CRAWLERS,
             'rendering' => Checks::renderingProblem(),
+            'fonts' => Checks::fontsProblem($site),
             'themeOptions' => Theme::options(),
             'defaultTheme' => Theme::defaults(),
         ]);

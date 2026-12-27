@@ -25,6 +25,7 @@ import { expand } from '@/components/builder/expand';
 import { onRoot } from '@/components/builder/root';
 import type { Root } from '@/components/builder/root';
 import { inSections, isSection } from '@/components/builder/sections';
+import type { PageTheme } from '@/components/site/theme-fields';
 import { plainText } from '@/lib/inline';
 import { t } from '@/lib/t';
 
@@ -39,6 +40,8 @@ export type PageDocument = {
     layout: 'template' | 'blank';
     /** The colours that visitors see: as their device asks, or always the same. */
     appearance: 'auto' | 'light' | 'dark';
+    /** What it has in place of the theme of the site, only with the layout "blank". */
+    theme: PageTheme | null;
     /** Only on a site with more than one language, and the path of a version in another one. */
     language?: string;
     translation_of?: string;
@@ -380,17 +383,19 @@ export const place = (
     { parentId, index }: Spot,
     catalogue: BlockType[],
     root: Root = 'page',
+    isBlank = false,
 ) => {
     const [placed] =
         parentId === undefined &&
         blocks.every(({ type }) => isSection(type, catalogue))
-            ? inSections([block], catalogue)
+            ? inSections([block], catalogue, 'page', isBlank)
             : [block];
 
     return inSections(
         insertAt(blocks, parentId, index, placed),
         catalogue,
         root,
+        isBlank,
     );
 };
 
@@ -449,7 +454,9 @@ export function moveTo(
     const isLeftEmpty =
         holder &&
         siblings.length === 1 &&
-        Object.keys(holder.props).length === 0;
+        Object.entries(holder.props).every(
+            ([name, value]) => name === 'width' && value === 'bleed',
+        );
 
     return inSections(
         isLeftEmpty ? remove(moved, holder.id) : moved,

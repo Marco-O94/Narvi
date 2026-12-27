@@ -291,7 +291,11 @@ class PageController extends Controller
     {
         if ($violations !== []) {
             throw ValidationException::withMessages(array_reduce($violations, function (array $errors, Violation $violation): array {
-                $errors[in_array($violation->rule, ['path', 'language'], true) ? $violation->rule : 'blocks'.$violation->path][] = StoredText::ofViolation($violation->message);
+                $errors[match (true) {
+                    $violation->file === 'theme' => "theme$violation->path",
+                    in_array($violation->rule, ['path', 'language'], true) => $violation->rule,
+                    default => "blocks$violation->path",
+                }][] = StoredText::ofViolation($violation->message);
 
                 return $errors;
             }, []));
@@ -327,6 +331,7 @@ class PageController extends Controller
                 'noindex' => $page->noindex,
                 'layout' => $page->layout,
                 'appearance' => $page->appearance,
+                'theme' => $page->theme,
                 'language' => $site->language,
                 'versions' => $page->versions($main),
                 'blocks' => $page->blocks,

@@ -171,7 +171,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array{pendingAccounts: int, waitingBlocks: int, failingBlocks: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null}
+     * @return array{pendingAccounts: int, waitingBlocks: int, failingBlocks: int, setup: array<string, bool>, moduleSetup: list<array{label: string, href: string, done: bool}>, rendering: Check|null, fonts: Check|null}
      */
     private function administration(Modules $modules, Site $site, bool $homePage, bool $warnsAboutRendering): array
     {
@@ -193,6 +193,7 @@ class DashboardController extends Controller
             ], array_merge([], ...array_map(array_values(...), array_values($modules->setupSteps)))),
             // It asks the renderer, which can take seconds to say nothing: not for who closed the warning.
             'rendering' => $warnsAboutRendering ? Checks::renderingProblem() : null,
+            'fonts' => Checks::fontsProblem($site),
         ];
     }
 }

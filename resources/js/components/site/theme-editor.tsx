@@ -1,5 +1,5 @@
 import { useHttp } from '@inertiajs/react';
-import { Moon, Palette, Sun } from 'lucide-react';
+import { Palette } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import {
@@ -10,10 +10,19 @@ import {
 import { SiteThemeProvider } from '@/components/blocks/site-theme';
 import type { SiteTokens } from '@/components/blocks/site-theme';
 import { FieldRow } from '@/components/field-row';
+import { FontsAlert } from '@/components/fonts-alert';
+import type { Fonts } from '@/components/fonts-alert';
 import { SectionCard } from '@/components/section-card';
+import {
+    ColourPair,
+    colourOf,
+    modes,
+    ownColours,
+    TilePair,
+} from '@/components/site/theme-fields';
+import type { Colours, Mode, Own } from '@/components/site/theme-fields';
 import { themeSample } from '@/components/site/theme-sample';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -24,22 +33,21 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useFreshErrors } from '@/hooks/use-form';
-import { inWords } from '@/lib/error-words';
-import { msg, t, tx } from '@/lib/t';
-
-type Mode = keyof SiteTokens;
-type Colours = Record<Mode, string>;
+import { msg, t } from '@/lib/t';
 
 /** As schemas/theme.json describes it. */
 export type Theme = {
     primary: Colours;
     band: Colours;
     neutral: string;
+    background: Own;
+    text: Own;
     font_heading: string;
     font_body: string;
     radius: string;
     density: string;
     texture: string;
+    texture_image: Own;
 };
 
 /** The values of each choice, with what each one means. */
@@ -60,23 +68,6 @@ const colours = [
         hint: msg(
             'Background of highlighted sections and cards. Choose a dark or very light colour, or text cannot be read.',
         ),
-    },
-] as const;
-
-const modes = [
-    {
-        mode: 'light',
-        label: msg('Light'),
-        theme: msg('Light theme'),
-        of: msg(':colour, light theme'),
-        icon: Sun,
-    },
-    {
-        mode: 'dark',
-        label: msg('Dark'),
-        theme: msg('Dark theme'),
-        of: msg(':colour, dark theme'),
-        icon: Moon,
     },
 ] as const;
 
@@ -157,12 +148,15 @@ export function ThemeEditor({
     options,
     defaults,
     preview,
+    fonts,
     onChange,
 }: {
     theme: Theme;
     options: ThemeOptions;
     defaults: Theme;
     preview: ReturnType<typeof useThemePreview>;
+    /** Null when the site serves them. */
+    fonts?: Fonts | null;
     onChange: (theme: Theme) => void;
 }) {
     const { errors } = preview;
@@ -187,6 +181,15 @@ export function ThemeEditor({
                                         ...defaults.primary,
                                     },
                                     band: { ...theme.band, ...defaults.band },
+                                    background: {
+                                        ...theme.background,
+                                        ...defaults.background,
+                                    },
+                                    text: { ...theme.text, ...defaults.text },
+                                    texture_image: {
+                                        ...theme.texture_image,
+                                        ...defaults.texture_image,
+                                    },
                                 })
                             }
                         >
@@ -195,49 +198,19 @@ export function ThemeEditor({
                     }
                 >
                     <div className="space-y-6">
+                        {fonts && <FontsAlert {...fonts} />}
                         {colours.map(({ name, label, hint }) => (
-                            <fieldset
+                            <ColourPair
                                 key={name}
-                                aria-describedby={`theme-${name}-hint`}
-                                className="min-w-0"
-                            >
-                                <legend className="text-sm/5 font-medium">
-                                    {t(label)}
-                                </legend>
-                                <p
-                                    id={`theme-${name}-hint`}
-                                    className="mt-1 text-xs/5 text-pretty text-muted-foreground"
-                                >
-                                    {t(hint)}
-                                </p>
-                                <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] items-start gap-4">
-                                    {modes.map((mode) => (
-                                        <ColourField
-                                            key={mode.mode}
-                                            id={`theme-${name}-${mode.mode}`}
-                                            name={t(mode.of, {
-                                                colour: t(label),
-                                            })}
-                                            label={t(mode.theme)}
-                                            value={theme[name][mode.mode]}
-                                            error={
-                                                errors[
-                                                    `theme/${name}/${mode.mode}`
-                                                ]
-                                            }
-                                            onChange={(colour) =>
-                                                onChange({
-                                                    ...theme,
-                                                    [name]: {
-                                                        ...theme[name],
-                                                        [mode.mode]: colour,
-                                                    },
-                                                })
-                                            }
-                                        />
-                                    ))}
-                                </div>
-                            </fieldset>
+                                name={name}
+                                label={t(label)}
+                                hint={t(hint)}
+                                value={theme[name]}
+                                errors={errors}
+                                onChange={(colour) =>
+                                    onChange({ ...theme, [name]: colour })
+                                }
+                            />
                         ))}
                         {choices.map(({ name, options: list, label }) => (
                             <FieldRow
@@ -284,93 +257,42 @@ export function ThemeEditor({
                                 )}
                             </FieldRow>
                         ))}
+                        <TilePair
+                            value={theme.texture_image}
+                            errors={errors}
+                            onChange={(image) =>
+                                onChange({ ...theme, texture_image: image })
+                            }
+                        />
+                        {ownColours.map(({ name, label, hint, token }) => (
+                            <ColourPair
+                                key={name}
+                                name={name}
+                                label={t(label)}
+                                hint={t(hint)}
+                                value={theme[name]}
+                                derived={{
+                                    light: colourOf(
+                                        preview.tokens,
+                                        'light',
+                                        token,
+                                    ),
+                                    dark: colourOf(
+                                        preview.tokens,
+                                        'dark',
+                                        token,
+                                    ),
+                                }}
+                                errors={errors}
+                                onChange={(colour) =>
+                                    onChange({ ...theme, [name]: colour })
+                                }
+                            />
+                        ))}
                     </div>
                 </SectionCard>
             </div>
             <ThemePreview preview={preview} />
-        </div>
-    );
-}
-
-/** The picker of the browser beside the code, for who has one to paste. */
-function ColourField({
-    id,
-    name,
-    label,
-    value,
-    error,
-    onChange,
-}: {
-    id: string;
-    /** What the picker is for, for who does not see where it is. */
-    name: string;
-    label: string;
-    value: string;
-    error?: string;
-    onChange: (value: string) => void;
-}) {
-    const picker = useRef<HTMLInputElement>(null);
-    // As App\Theme says it in any language: after the contrast, such as "4.5:1.", the only colour is the shade that passes.
-    const shade = error?.match(/:1\..*(#\w{6})/)?.[1];
-
-    return (
-        <div className="grid min-w-0 gap-2">
-            <FieldRow
-                id={id}
-                label={label}
-                error={
-                    error &&
-                    inWords(error, t('Write a colour such as #1d4ed8.'))
-                }
-            >
-                {(control) => (
-                    <div className="flex gap-2">
-                        <input
-                            ref={picker}
-                            type="color"
-                            aria-label={t('Pick: :name', { name })}
-                            // It takes only a whole colour, and while someone types there is none.
-                            value={
-                                /^#[0-9a-f]{6}$/i.test(value)
-                                    ? value.toLowerCase()
-                                    : '#000000'
-                            }
-                            onChange={(event) => onChange(event.target.value)}
-                            className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-input bg-card p-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:h-9"
-                        />
-                        <Input
-                            {...control}
-                            value={value}
-                            maxLength={7}
-                            autoCapitalize="none"
-                            autoComplete="off"
-                            spellCheck={false}
-                            placeholder="#1d4ed8"
-                            className="font-mono"
-                            onChange={(event) => onChange(event.target.value)}
-                        />
-                    </div>
-                )}
-            </FieldRow>
-            {shade && (
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="justify-self-start"
-                    onClick={() => {
-                        onChange(shade);
-                        // This button goes away with the error, and the focus would go with it.
-                        picker.current?.focus();
-                    }}
-                >
-                    {tx('Use :shade<sr> for :name</sr>', {
-                        shade,
-                        sr: (words) => <span className="sr-only">{words}</span>,
-                        name,
-                    })}
-                </Button>
-            )}
         </div>
     );
 }

@@ -24,6 +24,7 @@ import type { HistoryList } from '@/components/history';
 import { LanguageSelect } from '@/components/language-select';
 import { Appear } from '@/components/motion';
 import { CardGrid, Page, PageHeader } from '@/components/page';
+import type { Fonts } from '@/components/fonts-alert';
 import { RenderingAlert } from '@/components/rendering-alert';
 import type { Rendering } from '@/components/rendering-alert';
 import { SaveErrors } from '@/components/save-errors';
@@ -80,6 +81,7 @@ type Props = {
     /** The names in /robots.txt, by the setting that lets them in. */
     crawlers: Record<'allow_ai_search' | 'allow_ai_training', string[]>;
     rendering: Rendering | null;
+    fonts: Fonts | null;
     themeOptions: ThemeOptions;
     defaultTheme: Theme;
 };
@@ -155,6 +157,7 @@ export default function Site({
     history,
     crawlers,
     rendering,
+    fonts,
     themeOptions,
     defaultTheme,
 }: Props) {
@@ -544,6 +547,7 @@ export default function Site({
                                     options={themeOptions}
                                     defaults={defaultTheme}
                                     preview={themePreview}
+                                    fonts={fonts}
                                     onChange={setTheme}
                                 />
                             )}

@@ -4,6 +4,7 @@ import * as React from "react"
 
 import { useCloseAll, useOpener } from "@/blocks/actions"
 import { t } from "@/lib/t"
+import { useSentPortal } from "@/blocks/sent-portal"
 import { cn } from "@/lib/utils"
 
 function Dialog({
@@ -21,7 +22,7 @@ function DialogTrigger({
 function DialogPortal({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+  return <DialogPrimitive.Portal data-slot="dialog-portal" container={useSentPortal()} {...props} />
 }
 
 function DialogClose({
@@ -53,11 +54,17 @@ function DialogContent({
   className,
   children,
   closeLabel = t("Close"),
+  closeClassName,
+  overlayClassName,
   onLink,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** In the language of the page, for the public site. */
   closeLabel?: string
+  /** For the button that closes it. */
+  closeClassName?: string
+  /** For what covers the page behind it. */
+  overlayClassName?: string
   /** After a press on a link that opens in this tab, which can lead to a part of the page under the window. */
   onLink?: () => void
 }) {
@@ -68,7 +75,7 @@ function DialogContent({
 
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
@@ -103,7 +110,7 @@ function DialogContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3 right-3 flex size-9 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] disabled:pointer-events-none max-md:size-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
+        <DialogPrimitive.Close className={cn("text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 absolute top-3 right-3 flex size-9 items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-[3px] disabled:pointer-events-none max-md:size-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4", closeClassName)}>
           <XIcon />
           <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>

@@ -46,14 +46,16 @@ final readonly class Actions
         $violations = [];
 
         foreach ($actions as [$action, $path, $isInside]) {
-            // Only scoped() gives such an id.
-            if ($onlyInside && preg_match('~^(/|$)~', $action->target) !== 1) {
-                continue;
-            }
+            foreach (self::steps($action) as $at => $step) {
+                // Only scoped() gives such an id.
+                if ($onlyInside && preg_match('~^(/|$)~', $step->target) !== 1) {
+                    continue;
+                }
 
-            if (($wrong = $this->wrong($action, $targets)) !== null) {
-                [$field, $message] = $wrong;
-                $violations[] = new Violation($file, $isInside ? $path : "$path/$field", 'action', $message, $action->{$field} ?? null);
+                if (($wrong = $this->wrong($step, $targets)) !== null) {
+                    [$field, $message] = $wrong;
+                    $violations[] = new Violation($file, $isInside ? $path : "$path$at/$field", 'action', $message, $step->{$field} ?? null);
+                }
             }
         }
 
@@ -61,7 +63,7 @@ final readonly class Actions
     }
 
     /**
-     * What no schema says of the props of one block with an action: a press does one thing, and has a name.
+     * What no schema says of the props of one block with an action: a press leads somewhere or acts, and has a name.
      *
      * @return list<Violation>
      */
@@ -90,13 +92,31 @@ final readonly class Actions
     }
 
     /**
+     * All that one press does, in order, by where each is in the action.
+     *
+     * @return array<string, stdClass>
+     */
+    public static function steps(stdClass $action): array
+    {
+        $steps = ['' => $action];
+
+        foreach ($action->next ?? [] as $index => $step) {
+            $steps["/next/$index"] = $step;
+        }
+
+        return $steps;
+    }
+
+    /**
      * Whether a prop with the role "action" takes what the browser can run, and nothing else.
      */
-    public static function isSchema(stdClass $schema): bool
+    public static function isSchema(stdClass $schema, bool $isStep = false): bool
     {
         $props = get_object_vars($schema->properties ?? new stdClass);
+        $next = $props['next'] ?? null;
 
-        return array_diff(array_keys($props), ['do', 'target', 'index']) === []
+        return array_diff(array_keys($props), ['do', 'target', 'index', ...$isStep ? [] : ['next']]) === []
+            && ($next === null || (($next->type ?? null) === 'array' && ($next->items ?? null) instanceof stdClass && self::isSchema($next->items, true)))
             && array_diff(['do', 'target'], $schema->required ?? []) === []
             && isset($props['do']->enum, $props['target'])
             && array_diff($props['do']->enum, self::ALL) === []
@@ -149,6 +169,10 @@ final readonly class Actions
             if ($value instanceof stdClass && isset($value->do) && is_string($value->target ?? null)) {
                 $copy->{$name} = clone $value;
                 $copy->{$name}->target = $rename($value->target);
+
+                if (is_array($value->next ?? null)) {
+                    $copy->{$name}->next = array_map(fn (mixed $step): mixed => $step instanceof stdClass ? self::retarget((object) ['step' => $step], $rename)->step : $step, $value->next);
+                }
             }
         }
 

@@ -11,9 +11,9 @@
         "properties": {
             "width": {
                 "type": "string",
-                "enum": ["narrow", "wide", "full"],
+                "enum": ["narrow", "wide", "full", "bleed"],
                 "default": "wide",
-                "description": "Widest the content can get; the background always fills the whole band. Use \"narrow\" for reading text, \"wide\" for most sections, \"full\" for edge-to-edge images."
+                "description": "Widest the content can get; the background always fills the whole band. Use \"narrow\" for reading text, \"wide\" for most sections, \"full\" for edge-to-edge images. \"bleed\" is for blocks that draw a whole part of a page by themselves, such as a markup block from edge to edge: nothing is added, so there is no \"padding\", no space between the blocks and, unless you send one, no \"overlay\"."
             },
             "padding": {
                 "type": "string",

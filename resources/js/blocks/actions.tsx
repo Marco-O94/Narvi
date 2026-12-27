@@ -13,7 +13,12 @@ import type { ComponentProps, ReactNode } from 'react';
 export type What = 'open' | 'close' | 'toggle' | 'show' | 'next' | 'previous';
 
 /** The value of a prop with the role "action". The target is the id of a block of the same page, header or footer. */
-export type Action = {
+export type Action = Step & {
+    /** What the same press does next, in this order. */
+    next?: Step[];
+};
+
+type Step = {
     do: What;
     target: string;
     /** Of what "show" shows, from 1. */
@@ -55,17 +60,33 @@ function createScope() {
                 }
             };
         },
-        press(
-            { do: what, target: id, index = 1 }: Action,
-            button: HTMLElement,
-        ) {
-            const target = targets.get(id);
+        press({ next = [], ...first }: Action, button: HTMLElement) {
+            let opener: HTMLElement | null = button;
 
-            if (target?.isOpen === false && what !== 'close') {
-                openers.set(id, button);
+            for (const [at, { do: what, target: id, index = 1 }] of [
+                first,
+                ...next,
+            ].entries()) {
+                const target = targets.get(id);
+                const isLast = at === next.length;
+
+                if (target?.isOpen === false && what !== 'close') {
+                    openers.set(id, opener);
+                }
+
+                // The button may be in what closes: what opens after it gives the focus back to what had opened that, and until then nothing takes it.
+                if (target?.isOpen && what === 'close' && !isLast) {
+                    opener =
+                        openers.get(id) ??
+                        document.querySelector<HTMLElement>(
+                            '[data-slot=dialog-trigger][data-state=open]',
+                        ) ??
+                        opener;
+                    openers.set(id, null);
+                }
+
+                target?.act(what, index);
             }
-
-            target?.act(what, index);
         },
         closeAll() {
             targets.forEach((target, id) => {

@@ -90,3 +90,65 @@ test('the buttons and the arrows move by what is visible, and stop at the ends',
     act(() => measure());
     expect(previous.parentElement!.className).toContain('hidden');
 });
+
+test('one that goes round moves by a slide, also when all of them are visible', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    // jsdom has neither.
+    HTMLElement.prototype.scrollTo = function (this: HTMLElement, to: unknown) {
+        this.scrollLeft = (to as ScrollToOptions).left!;
+    } as typeof HTMLElement.prototype.scrollTo;
+    act(() =>
+        createRoot(container).render(
+            <RenderBlock
+                node={{
+                    type: 'core/carousel',
+                    props: { label: 'Cities', show: 'three', loop: true },
+                    children: ['Tokyo', 'Kyoto', 'Nara'].map((text) => ({
+                        type: 'core/text',
+                        props: { text },
+                        children: [],
+                    })),
+                }}
+                components={components}
+            />,
+        ),
+    );
+    const track = container.querySelector<HTMLElement>('[tabindex="0"]')!;
+    Object.defineProperties(track, {
+        clientWidth: { value: 900, configurable: true },
+        scrollWidth: { value: 900, configurable: true },
+    });
+    const place = () =>
+        [...track.children].forEach((slide, index) =>
+            Object.defineProperty(slide, 'offsetLeft', {
+                value: index * 300,
+                configurable: true,
+            }),
+        );
+    const slides = () => {
+        place();
+
+        return [...track.children].map((slide) => slide.textContent);
+    };
+    const [previous, next] = container.querySelectorAll('button');
+    expect(slides()).toEqual(['Tokyo', 'Kyoto', 'Nara']);
+    expect([previous.ariaDisabled, next.ariaDisabled]).toEqual([null, null]);
+
+    act(() => next.click());
+    expect(slides()).toEqual(['Kyoto', 'Nara', 'Tokyo']);
+    // The number is that of the slide, and not of its place.
+    expect(track.firstElementChild!.ariaLabel).toBe('2 / 3');
+
+    act(() => previous.click());
+    slides();
+    act(() => previous.click());
+    expect(slides()).toEqual(['Nara', 'Tokyo', 'Kyoto']);
+
+    // On a phone one is visible: after a swipe there is a slide on both sides.
+    Object.defineProperty(track, 'scrollWidth', { value: 2700 });
+    track.scrollLeft = 600;
+    act(() => {
+        track.dispatchEvent(new Event('scrollend'));
+    });
+    expect(slides()).toEqual(['Tokyo', 'Kyoto', 'Nara']);
+});

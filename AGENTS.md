@@ -75,7 +75,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `src/Pages/`                                           | `PageValidator`, the single gate for page content, header and footer, `Sections`, which puts a section around the blocks outside one, and `Markdown`, which writes the blocks as text by the `role` of their props                                      |
 | `app/Site.php`                                         | The site settings, header and footer, also those of each language: how to read, check and store them. `in()` gives the site in the language of a page, and `languageOf()` the language of a path                                                                                                       |
 | `app/StructuredData.php`                               | What each public page tells search engines in the vocabulary of schema.org, and what the modules add to it                                                                    |
-| `app/Theme.php`                                        | The theme of the site: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
+| `app/Theme.php`                                        | The theme of the site, and what a blank page has in its place: its choices, the colours derived from them and the contrast check. The defaults are also in `resources/css/app.css`                                    |
 | `app/Dashboard.php`, `resources/js/components/dashboard/` | The dashboard of the panel: its closed list of components, the layout that administrators and agents change, and its one check |
 | `app/SiteFrame.php`                                    | The header and the footer as they are shown around a page, on the public site and in the builder                                                                              |
 | `app/BlockTexts.php` | The texts and the links in blocks: which there are, and the same blocks in another language, for a header and a footer that all the languages share |
@@ -139,7 +139,7 @@ Use the skills: [narvi-create-block](.ai/skills/narvi-create-block/SKILL.md) to 
 - `props` is a closed subset of JSON Schema: every object is closed, every array has `maxItems`,
   every top-level prop has a `description`, names are camelCase, and `key`, `ref` and `children` are taken.
 - `role` says what a prop is in the [Markdown of a page](docs/blocks.md#the-role-of-a-prop), such as `heading`, `text` or `link`. Give one to each prop of a primitive that holds content.
-- Style choices are enums. A block never takes CSS classes as data. Colours, fonts and corners come from the theme of the site.
+- Style choices are enums. A block never takes CSS classes as data. Colours, fonts and corners come from the theme of the site, or from that of a page with the layout `blank`, which can hold the page and text colour of a design. A markup block or a block with code of the site can also write its own.
 - A component renders its props: no raw HTML, network calls, dynamic imports or browser storage. It sends data only with
   `BlockForm` from `@/lib/block-form`, shows an image only with `BlockImage` from `@/lib/block-image`, and passes the address
   of a link through `safeUrl` from `@/lib/safe-url`. It shows a text that people edit with `BlockText` from `@/lib/block-text`. It reads a constant object by a prop with `own(sizes, size)` from

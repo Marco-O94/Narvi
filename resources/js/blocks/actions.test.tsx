@@ -258,3 +258,40 @@ test('the menu of a navigation opens and closes, also while it has the focus', a
     act(() => void window.dispatchEvent(new Event('resize')));
     expect(menu.open).toBe(false);
 });
+
+test('one press closes a window and opens another, which gives the focus back to what opened the first', async () => {
+    show([
+        button('Tokyo', { do: 'open', target: 'tokyo' }),
+        block(
+            'dialog',
+            { title: 'Tokyo' },
+            [
+                button('Route', {
+                    do: 'close',
+                    target: 'tokyo',
+                    next: [{ do: 'open', target: 'route' }],
+                }),
+            ],
+            'tokyo',
+        ),
+        block('dialog', { title: 'Five days' }, [text('Ueno')], 'route'),
+    ]);
+    press(named('Tokyo'));
+    press(named('Route', opened()!));
+
+    const windows = document.querySelectorAll('[role=dialog]');
+    expect(
+        [...windows].map((one) => one.querySelector('h2')!.textContent),
+    ).toEqual(['Five days']);
+    await new Promise((done) => setTimeout(done, 10));
+    expect(windows[0].contains(document.activeElement)).toBe(true);
+
+    // One Escape is enough.
+    act(() => {
+        document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+    });
+    expect(opened()).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(named('Tokyo')));
+});

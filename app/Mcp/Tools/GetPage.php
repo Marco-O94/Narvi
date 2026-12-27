@@ -56,6 +56,7 @@ class GetPage extends NarviTool
             'description' => $page->description,
             'share_image' => $page->share_image,
             'noindex' => $page->noindex,
+            'theme' => $page->theme,
             'blocks' => $page->blocks,
             'proposal' => $page->proposal === null ? null : [
                 'outdated' => $page->proposal->revision !== $page->revision,

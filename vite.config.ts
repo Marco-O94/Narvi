@@ -128,41 +128,45 @@ export default defineConfig({
             // A release builds in build/<version>: see App\Narvi::buildDirectory().
             buildDirectory: process.env.NARVI_BUILD_DIRECTORY ?? 'build',
             refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
-                // The other fonts of App\Theme. Their alias is the name there: "Source Serif 4" is source-serif-4.
-                ...[
-                    'Inter',
-                    'Figtree',
-                    'Manrope',
-                    'Space Grotesk',
-                    'Fraunces',
-                    'Source Serif 4',
-                    'Playfair Display',
-                    'DM Sans',
-                    'Plus Jakarta Sans',
-                    'Outfit',
-                    'IBM Plex Sans',
-                    'Newsreader',
-                    'Lora',
-                    'Cormorant Garamond',
-                    'DM Serif Display',
-                    'JetBrains Mono',
-                ].map((family) =>
-                    fontsource(family, {
-                        weights:
-                            family === 'DM Serif Display'
-                                ? [400]
-                                : [400, 500, 600],
-                        subsets: ['latin', 'latin-ext'],
-                        // Only the pages that use one download it.
-                        preload: false,
-                        optimizedFallbacks: false,
-                    }),
-                ),
-            ],
+            // Not for the tests: when their server stops, the plugin deletes public/fonts-manifest.dev.json, which is that of the
+            // development server, and every page loses its fonts until that one starts again.
+            fonts: process.env.VITEST
+                ? []
+                : [
+                      bunny('Instrument Sans', {
+                          weights: [400, 500, 600],
+                      }),
+                      // The other fonts of App\Theme. Their alias is the name there: "Source Serif 4" is source-serif-4.
+                      ...[
+                          'Inter',
+                          'Figtree',
+                          'Manrope',
+                          'Space Grotesk',
+                          'Fraunces',
+                          'Source Serif 4',
+                          'Playfair Display',
+                          'DM Sans',
+                          'Plus Jakarta Sans',
+                          'Outfit',
+                          'IBM Plex Sans',
+                          'Newsreader',
+                          'Lora',
+                          'Cormorant Garamond',
+                          'DM Serif Display',
+                          'JetBrains Mono',
+                      ].map((family) =>
+                          fontsource(family, {
+                              weights:
+                                  family === 'DM Serif Display'
+                                      ? [400]
+                                      : [400, 500, 600],
+                              subsets: ['latin', 'latin-ext'],
+                              // Only the pages that use one download it.
+                              preload: false,
+                              optimizedFallbacks: false,
+                          }),
+                      ),
+                  ],
         }),
         onlyWoff2(),
         previewRuntime(),

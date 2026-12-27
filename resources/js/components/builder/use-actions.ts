@@ -103,7 +103,15 @@ export function useActions({
     const insert = (block: BlockInstance, spot: Spot, label: string) => {
         act(
             label,
-            (blocks) => place(blocks, block, spot, catalogue, root),
+            (blocks) =>
+                place(
+                    blocks,
+                    block,
+                    spot,
+                    catalogue,
+                    root,
+                    doc.layout === 'blank',
+                ),
             block.id,
         );
         onReveal(block.id);

@@ -99,5 +99,25 @@
                 ]
             }
         ]
+    },
+    {
+        "name": "bare",
+        "props": {
+            "title": "Tokyo",
+            "label": "See Tokyo",
+            "look": "bare",
+            "backdrop": "brand"
+        },
+        "children": [
+            {
+                "id": "words",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Start at Ueno Park."
+                },
+                "children": []
+            }
+        ]
     }
 ]

@@ -200,6 +200,8 @@
 
 /* A surface with its own tokens, which everything inside follows. The panel and a site without a theme have the navy of the logo. */
 @utility band {
+    /* An image behind the pages is for their colour, not for this one. */
+    --texture: none;
     --background: var(--band-background);
     --foreground: var(--band-foreground);
     --card: var(--band-card);
@@ -236,6 +238,7 @@
 @layer utilities {
     .veil-light,
     .veil-dark {
+        --texture: none;
         --card-foreground: var(--foreground);
         --popover: var(--card);
         --popover-foreground: var(--foreground);

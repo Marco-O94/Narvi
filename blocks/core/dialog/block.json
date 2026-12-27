@@ -57,6 +57,24 @@
                 "default": "md",
                 "description": "The widest the window gets. \"sm\" is for a short text or a small form, \"md\" for text, \"lg\" for images or columns. On a phone each takes the screen, but for a margin."
             },
+            "look": {
+                "type": "string",
+                "enum": [
+                    "card",
+                    "bare"
+                ],
+                "default": "card",
+                "description": "\"card\" has a border, round corners, the title at the top and space around the blocks. \"bare\" is the plain background of the page and nothing else: the blocks inside reach the edges and draw all that is seen, such as a markup block with a photo and a large title. The \"title\" is then not shown and stays the name for screen readers, and the button that closes is round, in the corner."
+            },
+            "backdrop": {
+                "type": "string",
+                "enum": [
+                    "dark",
+                    "brand"
+                ],
+                "default": "dark",
+                "description": "What covers the page behind the window: \"dark\" is black and \"brand\" the colour \"band\" of the theme. Both let the page show through."
+            },
             "closeLabel": {
                 "type": "string",
                 "role": "none",

@@ -178,6 +178,23 @@ class PagesTest extends TestCase
         $this->postJson(route('admin.pages.check'), [])->assertOk()->assertJsonCount(1, 'violations');
     }
 
+    public function test_a_blank_page_is_saved_with_its_own_colours(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $page = Page::factory()->create(['path' => '/haru', 'layout' => 'blank']);
+        $sent = ['title' => 'Haru', 'path' => '/haru', 'blocks' => [], 'revision' => 1, 'layout' => 'blank'];
+        $paper = ['background' => ['light' => '#fcf1e2', 'dark' => null]];
+        $faint = ['text' => ['light' => '#eeeeee', 'dark' => null]];
+
+        $this->postJson(route('admin.pages.check'), ['blocks' => [], 'fields' => [], 'layout' => 'blank', 'theme' => $paper])->assertOk()->assertJsonPath('tokens.light.--background', '#fcf1e2');
+        $this->postJson(route('admin.pages.check'), ['blocks' => [], 'fields' => [], 'layout' => 'blank', 'theme' => $faint])->assertOk()->assertJsonMissingPath('tokens')->assertJsonStructure(['fields' => ['theme/text/light']]);
+
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'theme' => $faint])->assertUnprocessable()->assertJsonStructure(['errors' => ['theme/text/light']]);
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'layout' => 'template', 'theme' => $paper])->assertUnprocessable()->assertJsonStructure(['errors' => ['theme']]);
+        $this->putJson(route('admin.pages.update', $page), [...$sent, 'theme' => $paper])->assertRedirect();
+        $this->assertEquals($paper, json_decode((string) json_encode($page->refresh()->theme), true));
+    }
+
     public function test_the_check_says_why_a_save_would_refuse_what_is_written_about_a_page(): void
     {
         $this->actingAs(User::factory()->create());

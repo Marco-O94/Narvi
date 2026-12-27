@@ -18,12 +18,40 @@ const widths = {
     lg: 'sm:max-w-[min(64rem,calc(100%-2rem))]',
 };
 
+const looks = {
+    card: {
+        window: '',
+        title: 'pr-8 text-xl/7 font-semibold wrap-break-word',
+        // The scroll bar is at the edge of the window.
+        scroll: '-mx-6 -mb-6 px-6 pt-1 pb-6',
+        content: 'gap-[calc(--spacing(5)*var(--density))]',
+        close: '',
+        closed: 'gap-4 rounded-lg border bg-popover p-6 text-popover-foreground',
+    },
+    bare: {
+        window: 'gap-0 rounded-none border-0 bg-background bg-(image:--texture) p-0 text-foreground',
+        title: 'sr-only',
+        scroll: '',
+        content: '',
+        // Over whatever is in the corner, such as a photo.
+        close: 'top-1.5 right-1.5 size-12 rounded-full border border-current bg-background text-foreground hover:bg-muted max-md:size-12 [&_svg:not([class*=size-])]:size-5',
+        closed: 'bg-background bg-(image:--texture) text-foreground',
+    },
+};
+
+const backdrops = {
+    dark: '',
+    brand: 'bg-(--band-background)/70',
+};
+
 type Props = {
     label?: string;
     title: string;
     variant?: 'primary' | 'secondary' | 'outline' | 'link';
     size?: 'sm' | 'md' | 'lg';
     width?: keyof typeof widths;
+    look?: keyof typeof looks;
+    backdrop?: keyof typeof backdrops;
     closeLabel?: string;
     children?: ReactNode;
 };
@@ -34,6 +62,8 @@ export default function DialogBlock({
     variant = 'primary',
     size = 'md',
     width = 'md',
+    look = 'card',
+    backdrop = 'dark',
     closeLabel = 'Close',
     children,
 }: Props) {
@@ -43,11 +73,11 @@ export default function DialogBlock({
         { isOpen: open },
     );
 
-    const titleStyle = 'pr-8 text-xl/7 font-semibold wrap-break-word';
+    const style = own(looks, look) ?? looks.card;
     const content = (
         // The window is outside the page, so it is the container of the blocks in it.
         <div className="@container min-w-0">
-            <div className="flex flex-col gap-[calc(--spacing(5)*var(--density))] *:my-0!">
+            <div className={`flex flex-col *:my-0! ${style.content}`}>
                 {children}
             </div>
         </div>
@@ -69,9 +99,11 @@ export default function DialogBlock({
                     aria-describedby={undefined}
                     closeLabel={closeLabel}
                     onLink={() => setOpen(false)}
-                    className={`flex flex-col ${own(widths, width)}`}
+                    closeClassName={style.close}
+                    overlayClassName={own(backdrops, backdrop)}
+                    className={`flex flex-col ${style.window} ${own(widths, width)}`}
                 >
-                    <DialogTitle className={titleStyle}>
+                    <DialogTitle className={style.title}>
                         <BlockText at="title" value={title} />
                     </DialogTitle>
                     {/* It scrolls alone, so that the button that closes the window stays. With the focus, for who scrolls with the keys. */}
@@ -79,7 +111,7 @@ export default function DialogBlock({
                         role="group"
                         aria-label={title}
                         tabIndex={0}
-                        className="-mx-6 -mb-6 min-h-0 overflow-y-auto px-6 pt-1 pb-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
+                        className={`min-h-0 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current ${style.scroll}`}
                     >
                         {content}
                     </div>
@@ -89,9 +121,9 @@ export default function DialogBlock({
             {!open && (
                 <div
                     data-closed-dialog=""
-                    className={`mt-4 hidden w-full min-w-80 flex-col gap-4 rounded-lg border bg-popover p-6 text-popover-foreground ${own(widths, width)}`}
+                    className={`mt-4 hidden w-full min-w-80 flex-col ${style.closed} ${own(widths, width)}`}
                 >
-                    <h2 className={titleStyle}>
+                    <h2 className={style.title}>
                         <BlockText at="title" value={title} />
                     </h2>
                     {content}

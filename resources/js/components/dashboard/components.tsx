@@ -33,6 +33,7 @@ import { index as blocks } from '@/routes/admin/blocks';
 import { index as media } from '@/routes/admin/media';
 import { create, edit, index as pages } from '@/routes/admin/pages';
 import { show as proposal } from '@/routes/admin/pages/proposal';
+import { edit as editSite } from '@/routes/admin/site';
 import { edit as editPart } from '@/routes/admin/site/part';
 import { index as updates } from '@/routes/admin/updates';
 import { index as users } from '@/routes/users';
@@ -80,6 +81,8 @@ export type DashboardData = {
         moduleSetup: ModuleStep[];
         /** Null when all is well. */
         rendering: Rendering | null;
+        /** Null when the site serves the fonts of its theme. */
+        fonts?: object | null;
         update: {
             version: string;
             state: 'available' | 'security' | 'failed';
@@ -180,6 +183,14 @@ function NeedsAttention({
                           }),
                       }[update.state],
                       href: updates.url(),
+                  },
+              ]
+            : []),
+        ...(administration?.fonts
+            ? [
+                  {
+                      title: t('The fonts of your site do not load'),
+                      href: `${editSite.url()}#theme`,
                   },
               ]
             : []),

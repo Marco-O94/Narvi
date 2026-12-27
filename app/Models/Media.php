@@ -175,11 +175,15 @@ class Media extends Model
 
         return $paths === [] ? [] : self::query()
             ->whereIn('path', $paths)
-            ->get(['path', 'width', 'height', 'variants', 'credit', 'creator', 'taken_on', 'license_url'])
+            ->get(['path', 'mime_type', 'width', 'height', 'variants', 'credit', 'creator', 'taken_on', 'license_url'])
             ->mapWithKeys(fn (self $media): array => [$media->src() => [
                 'width' => $media->width,
                 'height' => $media->height,
-                'variants' => array_map(fn (array $variant): array => ['src' => "/storage/{$variant['path']}", 'width' => $variant['width']], $media->variants ?? []),
+                'variants' => array_map(fn (array $variant): array => [
+                    // At its own width one that is small already is shown as it was uploaded: a second compression would only take from it.
+                    'src' => $variant['width'] === $media->width && in_array($media->mime_type, ['image/webp', 'image/avif'], true) ? $media->src() : "/storage/{$variant['path']}",
+                    'width' => $variant['width'],
+                ], $media->variants ?? []),
                 ...($media->credit === null && $media->creator === null) || ! in_array($media->path, $credited, true) ? [] : ['credit' => [
                     'text' => $media->credit,
                     'creator' => $media->creator,

@@ -126,6 +126,7 @@ export type BuilderProps = {
               noindex: boolean;
               layout: PageDocument['layout'];
               appearance: PageDocument['appearance'];
+              theme?: PageDocument['theme'];
               blocks: BlockInstance[];
           })
         | null;
@@ -195,6 +196,7 @@ export function Builder({
         noindex: page?.noindex ?? false,
         layout: page?.layout ?? 'template',
         appearance: page?.appearance ?? 'auto',
+        theme: page?.theme ?? null,
         ...((site?.languages?.length ?? 0) > 1 && {
             language: page?.language ?? site!.languages![0],
             translation_of: page?.versions?.[0]?.path ?? '',
@@ -204,7 +206,15 @@ export function Builder({
     const builder = useBuilder(
         // As the server stores them, so that the places of its messages are the ones on the screen. A page from before that
         // rule counts as changed: until it is saved, visitors have another one.
-        { ...stored, blocks: inSections(stored.blocks, catalogue, root) },
+        {
+            ...stored,
+            blocks: inSections(
+                stored.blocks,
+                catalogue,
+                root,
+                stored.layout === 'blank',
+            ),
+        },
         stored,
     );
     const { doc, selected, change, select, jump } = builder;
@@ -628,6 +638,7 @@ export function Builder({
                                 spot,
                                 catalogue,
                                 root,
+                                doc.layout === 'blank',
                             ),
                         }),
                         { select: block.id },
@@ -1387,6 +1398,10 @@ export function Builder({
                                                     page={page}
                                                     isDirty={builder.dirty}
                                                     errors={pageErrors}
+                                                    tokens={
+                                                        checks.tokens ??
+                                                        siteTheme
+                                                    }
                                                     redirect={
                                                         page && saving.moves
                                                             ? {
@@ -1475,7 +1490,9 @@ export function Builder({
                                                 ? null
                                                 : frame
                                         }
-                                        theme={siteTheme?.[look]}
+                                        theme={
+                                            (checks.tokens ?? siteTheme)?.[look]
+                                        }
                                         width={width}
                                         zoom={zoom}
                                         isPreview={isPreview}

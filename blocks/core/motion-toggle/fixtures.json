@@ -1,5 +1,6 @@
 [
     { "name": "default", "props": {} },
+    { "name": "icon", "props": { "look": "icon" } },
     {
         "name": "another-language",
         "props": {

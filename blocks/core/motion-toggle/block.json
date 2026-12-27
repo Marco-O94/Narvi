@@ -9,6 +9,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+            "look": {
+                "type": "string",
+                "enum": ["text", "icon"],
+                "default": "text",
+                "description": "\"text\" shows the words beside the icon. \"icon\" is a round button with the icon alone, such as over a photo, and the words are its name for screen readers."
+            },
             "pauseLabel": {
                 "type": "string",
                 "role": "none",

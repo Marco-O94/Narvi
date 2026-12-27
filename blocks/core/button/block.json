@@ -44,6 +44,35 @@
                         "minimum": 1,
                         "maximum": 200,
                         "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                    },
+                    "next": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "description": "What the same press does next, in this order. A button in a window can close it and then open another: [{\"do\": \"open\", \"target\": \"route\"}] after \"do\": \"close\".",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["do", "target"],
+                            "properties": {
+                                "do": {
+                                    "type": "string",
+                                    "enum": ["open", "close", "toggle", "show", "next", "previous"],
+                                    "description": "As \"do\" above."
+                                },
+                                "target": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                                    "description": "The \"id\" of the block, in the same page, header or footer."
+                                },
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200,
+                                    "description": "Only with \"show\", and needed there: which tab or slide. The first is 1."
+                                }
+                            }
+                        }
                     }
                 }
             },

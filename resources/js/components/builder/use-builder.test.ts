@@ -56,6 +56,7 @@ const page = (blocks: BlockInstance[]): PageDocument => ({
     noindex: false,
     layout: 'template',
     appearance: 'auto',
+    theme: null,
     blocks,
 });
 

@@ -10,6 +10,7 @@ A page is a row of the `pages` table, model `App\Models\Page`. The public site s
 | `description`       | text or null        | The meta description, or null for that of the [site](site.md). One or two sentences on what the visitor finds                                                                                        |
 | `blocks`            | JSON list           | The content, without the [header and footer](site.md). See [Blocks](#blocks)                                                                                                                         |
 | `layout`            | string              | What is around the blocks: `template` (the default), the [header and footer](site.md) of the site, or `blank`, nothing. See [Layout](#layout)                                                        |
+| `theme`             | object or null      | What it has in place of the theme of the site, only with the layout `blank`. See [A look of its own](#a-look-of-its-own)                                                                             |
 | `appearance`        | string              | Its colours: `auto` (the default), as the device of the visitor asks, or always `light` or `dark`. See [Appearance](#appearance)                                                                     |
 | `share_image`       | string or null      | The image shown with a link to the page: an address of the [media library](media.md), or null for that of the site. About 1200 × 630 pixels. Apps get a [JPEG copy](media.md#image-for-shared-links) |
 | `noindex`           | boolean             | Asks search engines to leave the page out, and takes it out of the [sitemap](site.md#search-engines-and-shared-links). Anyone with the link still sees it                                            |
@@ -31,7 +32,7 @@ Search engines cut a title by its width, at about 60 characters, and may choose 
 - `template`: visitors see the header and the footer of the site around the blocks. Every page has it unless you choose the other one, those saved before the choice existed included.
 - `blank`: visitors see only the blocks, so the page holds everything it needs, also the name of the site and a way back. For a landing page with one goal.
 
-The theme, the titles, the search tags and the sitemap are the same for both. The page that says "not found" always has the header and the footer.
+The titles, the search tags and the sitemap are the same for both, and so is the theme, unless a blank page has [its own](#a-look-of-its-own). The page that says "not found" always has the header and the footer.
 
 In the panel it is a field of the page, and over MCP the argument `layout` of `save_page`.
 
@@ -43,6 +44,23 @@ In the panel it is a field of the page, and over MCP the argument `layout` of `s
 Fix it only for a page with the layout `blank` and a design of its own, such as a landing page with photos chosen for one of the two. A page that differs from the rest of the site confuses.
 
 In the panel it is **Colours**, in the Page tab under Layout, and over MCP the argument `appearance` of `save_page`. The builder then shows the page in those colours.
+
+### A look of its own
+
+A page with the layout `blank` can have choices of the [theme](site.md#theme) in place of those of the site, and the rest of the site stays as it is:
+
+```json
+{
+    "background": { "light": "#fcf1e2", "dark": null },
+    "text": { "light": "#191412", "dark": null },
+    "font_heading": "newsreader"
+}
+```
+
+Any field of the theme can be there. Together with those of the site they must make a theme that passes the same checks, contrast included, when the page is saved, published and restored. When the theme of the site changes later the page follows it
+in all the rest, and nobody checks the two again until the page is saved. A page with the header and the footer of the site cannot have one: the rule is `layout`.
+
+Over MCP it is the argument `theme` of `save_page`, whole each time, and `null` takes it away. In the panel the Page tab has the page colour, the text colour and the image behind the page, under Layout, and keeps the other choices that an agent made.
 
 ## Languages
 
@@ -106,11 +124,15 @@ In code: `$page->language = 'en'`, `$page->tie($other)` or `tie(null)`, then `la
 Only a section sets the width of the page and the space at its sides. So a page is always stored with one around each block at its top level:
 
 - Blocks that follow each other and are not sections go together into one new `core/section`, with no props. Its `id` is `section-` and the id of the first of them, with a number at the end when that one is taken.
+- On a page with the layout `blank` a markup block or a block of the namespace `site` with code gets a `core/section` with `"width": "bleed"`: it stands from edge to edge, and the section adds nothing. The blocks of Narvi and of the modules next to it get the usual one, apart.
 - A composite whose tree starts with a section, such as `core/hero`, is one already. A block that is not installed is left alone.
 - Both the panel and `save_page` do it, whose answer lists the new ids in `wrapped`. Doing it twice changes nothing.
 - The header and the footer are never changed, and neither is a state brought back from the history. A page stored before this rule changes the next time somebody saves it.
 
-In code: `[$blocks, $wrapped, $violations] = $validator->inSections($blocks)`, once the blocks are checked. `$violations` is empty unless the section makes the page too deep.
+What a section adds when nobody says otherwise: a content at most 72rem wide, 1.25 to 2rem at its sides, 3.5 to 5rem above and below, 1.25rem between the blocks, all but the width by the density of the theme, and over a `backgroundImage` a dark veil of 70%.
+`"width": "bleed"` turns off all of it at once. `"full"` only takes the limit off the width.
+
+In code: `[$blocks, $wrapped, $violations] = $validator->inSections($blocks, $isBlank)`, once the blocks are checked. `$violations` is empty unless the section makes the page too deep.
 
 ## Validation
 
@@ -267,7 +289,7 @@ token), when, and a summary such as `blocks changed` or `published`. The summary
 "Local agent", and `is_local` tells them from a person whose account was deleted. Saving
 without changing anything adds nothing, also when the keys of the blocks come in another order. The last 50 states of each page are kept.
 
-**Restoring** brings back a whole state: path, titles, description, share image, layout, appearance, language, group, blocks, and whether the page is public and hidden from search engines. So it can
+**Restoring** brings back a whole state: path, titles, description, share image, layout, appearance, theme, language, group, blocks, and whether the page is public and hidden from search engines. So it can
 publish or unpublish the page. It is a new change, with its own entry, so it can be undone too. An old state that was public goes through the checks of
 [publishing](#publishing), and is refused with the violations when a block it uses was removed. One of a draft may be unfinished, as any draft. Both are refused when the path is taken. A state from before the site had languages says nothing of them, so the page keeps its language and its group.
 An image that was deleted from the [media library](media.md) in the meantime does not come back: the history does not count as a use of it.

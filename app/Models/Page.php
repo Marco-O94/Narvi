@@ -5,6 +5,7 @@ namespace App\Models;
 use App\RevisionConflict;
 use App\Rules\PagePath;
 use App\Site;
+use App\Theme;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,6 +43,7 @@ use stdClass;
  * @property bool $noindex asks search engines to leave the page out
  * @property string $layout one of LAYOUTS
  * @property string $appearance one of APPEARANCES
+ * @property stdClass|null $theme choices of schemas/theme.json in place of those of the site, only with the layout "blank". Read it with look()
  * @property list<stdClass> $blocks
  * @property string|null $language one of the other languages of the site, null for that of the site
  * @property string|null $translation_group ties the versions of a page in different languages. Read it with group(), and change it with tie()
@@ -52,7 +54,7 @@ use stdClass;
  * @property Carbon|null $updated_at
  * @property-read Proposal|null $proposal the version that waits for a person
  */
-#[Fillable(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'blocks', 'published_at', 'language', 'translation_group'])]
+#[Fillable(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'theme', 'blocks', 'published_at', 'language', 'translation_group'])]
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
@@ -84,6 +86,7 @@ class Page extends Model
         return [
             // Not "array": it would turn the empty props {} into [], which no block accepts.
             'blocks' => 'object',
+            'theme' => 'object',
             'published_at' => 'datetime',
             'noindex' => 'boolean',
         ];
@@ -288,7 +291,7 @@ class Page extends Model
      */
     public function translation(string $language): self
     {
-        $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'blocks'])]);
+        $copy = new self(['language' => $language, ...$this->only(['path', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'theme', 'blocks'])]);
         $copy->tie($this);
         $copy->path = $copy->usualPath();
         $copy->translatedFrom = $this;
@@ -416,7 +419,7 @@ class Page extends Model
 
     private function summary(): string
     {
-        $changed = array_intersect(['blocks', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'path', 'language', 'translation_group'], array_keys($this->getDirty()));
+        $changed = array_intersect(['blocks', 'title', 'seo_title', 'description', 'share_image', 'noindex', 'layout', 'appearance', 'theme', 'path', 'language', 'translation_group'], array_keys($this->getDirty()));
 
         return implode(', ', array_filter([
             $changed === [] ? null : str_replace('_', ' ', implode(', ', $changed)).' changed',
@@ -441,7 +444,7 @@ class Page extends Model
      */
     public function publicationViolations(PageValidator $validator): array
     {
-        return [...$this->pathViolations(), ...$this->languageViolations(), ...$validator->check($this->blocks)];
+        return [...$this->pathViolations(), ...$this->languageViolations(), ...$this->themeViolations(), ...$validator->check($this->blocks)];
     }
 
     /**
@@ -454,7 +457,30 @@ class Page extends Model
     {
         return $this->published_at !== null
             ? $this->publicationViolations($validator)
-            : [...$this->pathViolations(), ...$this->languageViolations(), ...$validator->storable($this->blocks)];
+            : [...$this->pathViolations(), ...$this->languageViolations(), ...$this->themeViolations(), ...$validator->storable($this->blocks)];
+    }
+
+    /**
+     * Why visitors cannot see the page with the theme and the layout that this model has now, on the site as it is today.
+     *
+     * @return list<Violation> with "theme" as the file
+     */
+    public function themeViolations(): array
+    {
+        return match (true) {
+            $this->theme === null => [],
+            // The header and the footer are those of the site.
+            $this->layout !== 'blank' => [new Violation('theme', '', 'layout', __('Only a page without the header and the footer of the site has a look of its own.'))],
+            default => Theme::violations((object) [...(array) Site::current()->theme, ...(array) $this->theme]),
+        };
+    }
+
+    /**
+     * The theme that the page is shown with.
+     */
+    public function look(Site $site): stdClass
+    {
+        return Theme::over($site->theme, $this->layout === 'blank' ? $this->theme : null);
     }
 
     /**
@@ -494,7 +520,7 @@ class Page extends Model
 
         // What a state from before these fields had: without it, restoring that state would keep the values of today. It says nothing of the
         // language, and the page may have been tied to others since: there the values of today are right.
-        return $values === null ? null : $values + ['layout' => 'template', 'appearance' => 'auto', 'seo_title' => null, 'language' => $this->language, 'translation_group' => $this->translation_group];
+        return $values === null ? null : $values + ['layout' => 'template', 'appearance' => 'auto', 'theme' => null, 'seo_title' => null, 'language' => $this->language, 'translation_group' => $this->translation_group];
     }
 
     /**

@@ -7,6 +7,12 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- The theme can have the page colour and the text colour of a design, and an image of the library that repeats behind the pages. A page without the header and the footer can have a theme of its own.
+- A blank page lets the blocks that draw a design go from edge to edge, with no width, space or veil to turn off. It is also a choice of every section.
+- A window can be bare, for blocks that draw all of it, the pause button and the menu on a phone can be round icons, and a carousel can go round, show a whole slide on a phone and leave its arrows to the page.
+- One press can do more than one thing, such as close a window and open another. The menu on a phone closes with a press elsewhere, and the classes of a block with code reach the windows that it opens.
+- Images are sharper: one that is shown at its own width is no longer compressed twice, and large photos also get a copy 2560 pixels wide. Run php artisan narvi:media:variants for those that are there already.
+- The doctor, the dashboard and the theme say when the site does not serve the fonts of its theme.
 - A markup block can do more of what a design asks: parts that are pressed and open a window or act on another block, titles that unfold, several places for blocks, a picture of the library as a pattern or a mask, photos that melt into the page, a bar that stays at the top, and a movement that follows the scroll. In the builder, Place in the settings of a block says where it goes in the one around it.
 - A link to a part of a page glides there instead of jumping, unless the visitor asked for less movement or stopped it, and a part of a markup block can have a name for such links.
 - A photo that a markup block crops is sharp also in a tall and narrow frame, and the picture that a page loads first is no longer a pattern in the background.

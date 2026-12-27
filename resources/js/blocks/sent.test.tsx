@@ -9,6 +9,7 @@ import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { buildSource } from '@/blocks/build-source';
 import { Blocks } from '@/blocks/frame';
 import { MovementScope } from '@/blocks/movement';
+import { loadBlocks } from '@/blocks/public-components';
 import type { BlockNode } from '@/blocks/render';
 import { share } from '@/blocks/shared';
 import {
@@ -307,4 +308,64 @@ test('the source rules know the components that run actions by themselves', () =
             )
             .map((file) => file.replace('.tsx', '')),
     );
+});
+
+test('the classes of a block reach the window that it opens, and not the blocks in it', async () => {
+    const file = await serve(`
+        import { useState } from 'react';
+        import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+
+        export default function Window({ title, children }) {
+            return (
+                <Dialog>
+                    <DialogTrigger>Open</DialogTrigger>
+                    <DialogContent aria-describedby={undefined} className="p-[37px]" overlayClassName="bg-[#0b1528]" closeClassName="size-[51px]">
+                        <DialogTitle>{title}</DialogTitle>
+                        {children}
+                    </DialogContent>
+                </Dialog>
+            );
+        }
+    `);
+    const container = document.body.appendChild(document.createElement('div'));
+    const inner: BlockNode = {
+        type: 'core/dialog',
+        props: { title: 'Inner', label: 'Inner' },
+        children: [],
+    };
+    await loadBlocks([inner]);
+    act(() =>
+        createRoot(container).render(
+            draw([
+                {
+                    id: 'w',
+                    type: 'site/window',
+                    props: { title: 'Tokyo' },
+                    children: [inner],
+                    fallback: text('Closed'),
+                    file,
+                },
+            ]),
+        ),
+    );
+    await settle();
+    act(() => container.querySelector('button')!.click());
+
+    // Its rules hold for what is inside the element around the <style>, and not for that element.
+    const window = document.querySelector('[role=dialog]')!;
+    const holder = window.parentElement!;
+    expect(holder.dataset.sentPortal).toBe('');
+    expect(holder.querySelector('style')!.textContent).toContain('37px');
+    expect(window.className).toContain('p-[37px]');
+    expect(
+        holder.querySelector('[data-slot=dialog-overlay]')!.className,
+    ).toContain('bg-[#0b1528]');
+
+    act(() =>
+        window.querySelector<HTMLElement>('[data-sent-slot] button')!.click(),
+    );
+    const inside = [...document.querySelectorAll('[role=dialog]')].find(
+        (one) => one.querySelector('h2')!.textContent === 'Inner',
+    )!;
+    expect(inside.parentElement).toBe(document.body);
 });

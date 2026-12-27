@@ -164,6 +164,76 @@ test('a copy acts on the copy of its target, and on the same block outside it', 
     expect(outside.props.action).toEqual({ do: 'open', target: 'x' });
 });
 
+test('the same press does a second thing, which a copy also keeps', async () => {
+    const page = document.body.appendChild(document.createElement('div'));
+    let current: Props = {};
+
+    function Editor() {
+        const [value, setValue] = useState<Props>({
+            label: 'Go',
+            action: { do: 'close', target: 'w' },
+        });
+        current = value;
+
+        return (
+            <ActionTargetsContext value={targetsOf(blocks, catalogue, 'x')}>
+                <ObjectFields
+                    schema={(button as unknown as BlockType).props}
+                    value={value}
+                    path="/props"
+                    errors={{}}
+                    only={(name) => name === 'action'}
+                    onChange={setValue}
+                />
+            </ActionTargetsContext>
+        );
+    }
+
+    act(() => createRoot(page).render(<Editor />));
+    const press = (element: Element) =>
+        act(async () => {
+            element.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+            );
+        });
+    const choose = async (index: number, name: string) => {
+        await press(page.querySelectorAll('[role=combobox]')[index]);
+        await press(
+            [...document.querySelectorAll('[role=option]')].find(
+                ({ textContent }) => textContent === name,
+            )!,
+        );
+    };
+
+    await choose(2, 'Tabs: Prices');
+    expect(current.action).toEqual({
+        do: 'close',
+        target: 'w',
+        next: [{ do: 'show', target: 'p', index: 1 }],
+    });
+
+    const copy = copyOf(
+        block('box', 'core/box', {}, [
+            block('b', 'core/button', {
+                action: {
+                    do: 'close',
+                    target: 'x',
+                    next: [{ do: 'open', target: 'w' }],
+                },
+            }),
+            block('w', 'core/dialog'),
+        ]),
+    );
+    expect(copy.children[0].props.action).toEqual({
+        do: 'close',
+        target: 'x',
+        next: [{ do: 'open', target: copy.children[1].id }],
+    });
+
+    await choose(2, 'Not set');
+    expect(current.action).toEqual({ do: 'close', target: 'w' });
+});
+
 test('a composite that becomes its blocks stays a target, and keeps the actions of its tree', () => {
     const made = separate(blocks, 'ada', catalogue)!;
     const window = made.blocks.at(-1)!;

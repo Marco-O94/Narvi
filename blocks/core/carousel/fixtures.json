@@ -225,5 +225,44 @@
         "props": {
             "label": "Nothing yet"
         }
+    },
+    {
+        "name": "loop",
+        "props": {
+            "label": "Cities",
+            "show": "three",
+            "phone": "whole",
+            "arrows": "none",
+            "loop": true
+        },
+        "children": [
+            {
+                "id": "a",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Tokyo"
+                },
+                "children": []
+            },
+            {
+                "id": "b",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Kyoto"
+                },
+                "children": []
+            },
+            {
+                "id": "c",
+                "type": "core/text",
+                "version": 1,
+                "props": {
+                    "text": "Nara"
+                },
+                "children": []
+            }
+        ]
     }
 ]

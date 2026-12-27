@@ -1,5 +1,7 @@
 import { Children, Component, createRef, useEffect, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { SentPortalContext } from '@/blocks/sent-portal';
 
 type Props = Record<string, unknown> & { children?: ReactNode };
 
@@ -27,20 +29,37 @@ export async function assemble({ imports, style, default: run }: Built) {
     }
 
     return function Sent({ children, ...props }: Props) {
+        const [portal, setPortal] = useState<HTMLElement | null>(null);
+
         return (
             <div>
-                <Block {...props}>
-                    {/* The style ends here: what a page puts in the block keeps its own. Each apart, for a block that gives each a place. */}
-                    {Children.count(children) === 0
-                        ? undefined
-                        : Children.map(children, (child) => (
-                              <div data-sent-slot="" className="contents">
-                                  {child}
-                              </div>
-                          ))}
-                </Block>
+                <SentPortalContext value={portal ?? undefined}>
+                    <Block {...props}>
+                        {/* The style ends here: what a page puts in the block keeps its own. Each apart, for a block that gives each a place. */}
+                        {Children.count(children) === 0
+                            ? undefined
+                            : Children.map(children, (child) => (
+                                  <div data-sent-slot="" className="contents">
+                                      <SentPortalContext value={undefined}>
+                                          {child}
+                                      </SentPortalContext>
+                                  </div>
+                              ))}
+                    </Block>
+                </SentPortalContext>
                 {/* It holds in the element around it alone. After the block, which is then still the first there. */}
                 <style>{style}</style>
+                {/* And once more around the windows and the menus that the block opens, which are drawn at the end of the page. */}
+                {createPortal(
+                    <div
+                        ref={setPortal}
+                        data-sent-portal=""
+                        className="contents"
+                    >
+                        <style>{style}</style>
+                    </div>,
+                    document.body,
+                )}
             </div>
         );
     };

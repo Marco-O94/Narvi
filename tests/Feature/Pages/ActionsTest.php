@@ -57,6 +57,8 @@ class ActionsTest extends TestCase
         yield 'a window opens' => [...$button('open', 'window'), []];
         yield 'a tab, by a text' => ['core/styled-text', ['text' => 'Go', 'action' => ['do' => 'show', 'target' => 'tabs', 'index' => 2]], []];
         yield 'the last slide, by an image' => ['core/image', ['src' => '/a.png', 'alt' => 'Go', 'action' => ['do' => 'show', 'target' => 'slides', 'index' => 3]], []];
+        yield 'a window closes and a slide shows' => [...$button('close', 'window', next: [['do' => 'show', 'target' => 'slides', 'index' => 2]]), []];
+        yield 'the second thing cannot be done' => [...$button('close', 'window', next: [['do' => 'open', 'target' => 'window'], ['do' => 'open', 'target' => 'gone']]), ['/3/props/action/next/1/target No block here has the id "gone"']];
         yield 'the next slide' => [...$button('next', 'slides'), []];
         yield 'no such block' => [...$button('open', 'nowhere'), ['/3/props/action/target No block here has the id "nowhere". Send the id of one of these: "window" (core/dialog), "tabs" (core/tabs), "slides" (core/carousel), or give this id to the block that the press acts on.']];
         yield 'a block that does nothing' => [...$button('open', 'text'), ['/3/props/action/do The block "text" is a core/text, which cannot do "open". Nothing']];

@@ -153,6 +153,59 @@ class ThemeTest extends TestCase
         $this->assertGreaterThan(0, $refused);
     }
 
+    public function test_a_design_has_its_own_page_and_text(): void
+    {
+        $theme = self::theme(['background' => ['light' => '#FCF1E2', 'dark' => null], 'text' => ['light' => '#191412', 'dark' => null]]);
+        $tokens = Theme::tokens($theme);
+
+        $this->assertSame([], Theme::violations($theme));
+        $this->assertSame(['#fcf1e2', '#191412', '#191412'], [$tokens['light']['--background'], $tokens['light']['--foreground'], $tokens['light']['--card-foreground']]);
+        $this->assertSame(Theme::tokens(Theme::defaults())['dark'], $tokens['dark']);
+    }
+
+    /**
+     * A page of any colour is refused with a shade that passes, or everything on it can be read. In both modes, whatever the mode is called.
+     */
+    public function test_every_page_colour_can_be_read_or_has_a_shade_that_can(): void
+    {
+        $refused = 0;
+
+        foreach (self::grid() as $colour) {
+            $page = fn (string $colour): stdClass => self::theme(['background' => ['light' => $colour, 'dark' => $colour]]);
+
+            foreach (Theme::violations($page($colour)) as $violation) {
+                $refused++;
+                $this->assertStringStartsWith('/background/', $violation->path);
+                $this->assertSame(1, preg_match('/ is (#[0-9a-f]{6})\.$/', $violation->message, $nearest), $violation->message);
+                $this->assertSame([], Theme::violations($page($nearest[1])), $colour);
+            }
+        }
+
+        $this->assertGreaterThan(0, $refused);
+        $this->assertSame([], Theme::violations(self::theme(['background' => ['light' => '#0b1528', 'dark' => '#fcf1e2']])));
+    }
+
+    public function test_a_text_that_cannot_be_read_gives_way_before_the_page(): void
+    {
+        $violations = Theme::violations(self::theme(['background' => ['light' => '#fcf1e2', 'dark' => null], 'text' => ['light' => '#c0a080', 'dark' => null]]));
+
+        $this->assertSame([['/text/light', 'contrast']], array_map(fn ($violation): array => [$violation->path, $violation->rule], $violations));
+        $this->assertStringStartsWith('This colour on the page has a contrast of ', $violations[0]->message);
+    }
+
+    /**
+     * A version from before a choice refuses a theme that names it.
+     */
+    public function test_what_a_theme_does_not_use_is_not_stored(): void
+    {
+        $stored = Theme::toStore(json_decode('{"background": {"dark": null, "light": null}}'));
+        $this->assertEquals(new stdClass, $stored);
+        $this->assertSame([], array_diff(['background', 'text', 'texture', 'texture_image'], array_keys((array) Theme::fromStored((object) array_diff_key((array) Theme::defaults(), array_flip(['background', 'text', 'texture', 'texture_image']))))));
+
+        $own = self::theme(['background' => ['light' => '#fcf1e2', 'dark' => null]]);
+        $this->assertEquals($own, Theme::fromStored(Theme::toStore($own)));
+    }
+
     public function test_a_button_that_may_surprise_is_said_and_not_refused(): void
     {
         $this->assertSame([], Theme::warnings(Theme::defaults()));

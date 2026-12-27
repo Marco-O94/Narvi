@@ -7,6 +7,7 @@ const widths = {
     narrow: 'max-w-2xl',
     wide: 'max-w-6xl',
     full: 'max-w-none',
+    bleed: 'max-w-none',
 };
 
 // Above the first section of a page there is only the header, so a spacious theme adds nothing there.
@@ -64,22 +65,26 @@ export default function Section({
     padding = 'md',
     background = 'none',
     backgroundImage,
-    overlay = 'dark',
+    overlay: veil,
     minHeight = 'none',
     contentPosition = 'start',
     reveal = 'none',
     children,
 }: Props) {
+    // The blocks inside draw all of it, so nothing is added that they did not ask for.
+    const isBleed = width === 'bleed';
+    const overlay = veil ?? (isBleed ? 'none' : 'dark');
+
     return (
         <section
-            className={`${own(paddings, padding)} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? photo : ''} ${minHeight !== 'none' ? 'flex flex-col' : ''} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
+            className={`${own(paddings, isBleed ? 'none' : padding)} ${backgroundImage && overlay !== 'none' ? own(overlays, overlay) : own(backgrounds, background)} ${backgroundImage ? photo : ''} ${minHeight !== 'none' ? 'flex flex-col' : ''} ${own(heights, minHeight)} ${own(contentPositions, contentPosition)}`}
         >
             {backgroundImage && (
                 <Backdrop image={backgroundImage} overlay={overlay} />
             )}
             <Reveal
                 effect={reveal}
-                className={`mx-auto flex w-full flex-col gap-[calc(--spacing(5)*var(--density))] ${own(widths, width)}`}
+                className={`mx-auto flex w-full flex-col ${isBleed ? '' : 'gap-[calc(--spacing(5)*var(--density))]'} ${own(widths, width)}`}
             >
                 {children}
             </Reveal>

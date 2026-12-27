@@ -2,6 +2,7 @@
 
 namespace Narvi\Core\Pages;
 
+use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use stdClass;
 
@@ -17,30 +18,38 @@ final class Sections
      * Blocks that follow each other share one section. Doing it twice changes nothing.
      *
      * @param  list<stdClass>  $blocks  that passed PageValidator::storable()
+     * @param  bool  $isBlank  whether the page has the layout "blank", where a design of its own goes from edge to edge: the blocks that draw it get a section
+     *                         that adds nothing, and those of Narvi and of the modules the usual one
      * @return array{list<stdClass>, list<string>} the blocks, and the ids of the sections that were added
      */
-    public static function wrap(array $blocks, BlockRegistry $registry): array
+    public static function wrap(array $blocks, BlockRegistry $registry, bool $isBlank = false): array
     {
         $section = $registry->blocks[self::TYPE] ?? null;
         $wrapped = [];
         $added = [];
         $taken = self::ids($blocks);
         $current = null;
+        $bleeds = false;
 
         foreach ($blocks as $block) {
-            if ($section === null || ! self::isLoose($block, $registry)) {
+            $start = $section === null ? null : self::startOf($block, $registry);
+
+            if ($start === null) {
                 $wrapped[] = $block;
                 $current = null;
 
                 continue;
             }
 
-            if ($current === null) {
+            $isDrawn = $isBlank && ($start->kind === 'markup' || str_starts_with($start->type, 'site/'));
+
+            if ($current === null || $isDrawn !== $bleeds) {
+                $bleeds = $isDrawn;
                 $current = (object) [
                     'id' => self::freeId($block->id, $taken),
                     'type' => self::TYPE,
                     'version' => $section->version,
-                    'props' => new stdClass,
+                    'props' => (object) ($bleeds ? ['width' => 'bleed'] : []),
                     'children' => [],
                 ];
                 $wrapped[] = $current;
@@ -54,9 +63,9 @@ final class Sections
     }
 
     /**
-     * Whether a block is neither a section nor a composite that starts with one. An unknown block may be either.
+     * The block that this one starts with, through composites. Null for a section, which stands by itself, and for an unknown block, which may be one.
      */
-    private static function isLoose(stdClass $block, BlockRegistry $registry): bool
+    private static function startOf(stdClass $block, BlockRegistry $registry): ?BlockDefinition
     {
         $type = $block->type;
 
@@ -65,17 +74,17 @@ final class Sections
             $definition = $registry->blocks[$type] ?? null;
 
             if ($definition === null || $type === self::TYPE) {
-                return false;
+                return null;
             }
 
             if ($definition->tree === null) {
-                return true;
+                return $definition;
             }
 
             $type = $definition->tree->type;
         }
 
-        return false;
+        return null;
     }
 
     /**

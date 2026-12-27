@@ -4,6 +4,7 @@ namespace App;
 
 use App\Models\Media;
 use App\Models\Page;
+use Narvi\Core\Blocks\Actions;
 use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\InlineText;
@@ -281,7 +282,13 @@ final class PageWarnings
 
         foreach ((array) $this->registry->blocks[$node->type]->props->properties as $name => $prop) {
             if (($prop->role ?? null) === 'action' && isset($props->{$name})) {
-                $this->actions[] = [$props->{$name}, $at("/props/$name"), $window];
+                $from = $window;
+
+                foreach (Actions::steps($props->{$name}) as $place => $step) {
+                    $this->actions[] = [$step, $at("/props/$name$place"), $from];
+                    // What comes after the window has closed is on the page.
+                    $from = $step->do === 'close' ? null : $from;
+                }
             }
         }
 

@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { useOpener, useTarget } from '@/blocks/actions';
 
 /**
- * A <details> that opens over the page, also without JavaScript. It closes with Escape and when the focus goes elsewhere, so that it never
+ * A <details> that opens over the page, also without JavaScript. It closes with Escape, with a press elsewhere and when the focus goes elsewhere, so that it never
  * covers what has the focus, and when a link in it is pressed, which can lead to a part of the same page. The action of another block
  * can open it too, where the page shows it, and the focus goes to its own button. That button may get the focus again and leave it open.
  */
@@ -40,11 +40,11 @@ export function DetailsMenu(props: ComponentProps<'details'>) {
                 (takeOpener() ?? details.querySelector('summary'))?.focus();
             }
         };
-        const onFocusIn = ({ target }: FocusEvent) => {
+        const onElsewhere = ({ target }: Event) => {
             if (
                 !details.contains(target as Element) &&
                 // A button that closes it by itself: closed already, the press would open it again.
-                (target as Element).getAttribute('aria-controls') !== id
+                !(target as Element).closest?.(`[aria-controls="${id}"]`)
             ) {
                 details.open = false;
             }
@@ -56,12 +56,14 @@ export function DetailsMenu(props: ComponentProps<'details'>) {
         };
 
         document.addEventListener('keydown', onKeyDown);
-        document.addEventListener('focusin', onFocusIn);
+        document.addEventListener('focusin', onElsewhere);
+        document.addEventListener('pointerdown', onElsewhere);
         window.addEventListener('resize', onResize);
 
         return () => {
             document.removeEventListener('keydown', onKeyDown);
-            document.removeEventListener('focusin', onFocusIn);
+            document.removeEventListener('focusin', onElsewhere);
+            document.removeEventListener('pointerdown', onElsewhere);
             window.removeEventListener('resize', onResize);
         };
     }, [id, takeOpener]);

@@ -32,22 +32,67 @@ const words: Record<Exclude<What, 'show'>, string> = {
     previous: msg('Show the one before'),
 };
 
-/** What a press does to another block: which block, by what it says, and then what it does. Nobody has to know an id. */
-export function ActionInput({
-    label,
-    hint,
-    error,
-    schema,
-    value,
-    onChange,
-}: {
+type Props = {
     label: string;
     hint?: string;
     error?: string;
     schema: PropSchema;
     value: unknown;
     onChange: (action: Action | undefined) => void;
-}) {
+};
+
+/** What a press does to other blocks, one after the other. */
+export function ActionInput(props: Props) {
+    const { schema, value, onChange } = props;
+    const action = value as Action | undefined;
+    const more = schema.properties?.next;
+    const steps = action?.next ?? [];
+
+    return (
+        <div className="space-y-4">
+            <Step
+                {...props}
+                onChange={(first) =>
+                    onChange(
+                        first && {
+                            ...first,
+                            ...(steps.length > 0 && { next: steps }),
+                        },
+                    )
+                }
+            />
+            {action &&
+                more?.items &&
+                // One more than there are, up to what the schema takes.
+                [...steps, undefined]
+                    .slice(0, more.maxItems)
+                    .map((step, index) => (
+                        <Step
+                            // eslint-disable-next-line react/no-array-index-key
+                            key={index}
+                            label={t('Then')}
+                            schema={more.items!}
+                            value={step}
+                            onChange={(changed) => {
+                                const { next: _, ...first } = action;
+                                const next = steps.toSpliced(
+                                    index,
+                                    1,
+                                    ...(changed ? [changed] : []),
+                                );
+                                onChange({
+                                    ...first,
+                                    ...(next.length > 0 && { next }),
+                                });
+                            }}
+                        />
+                    ))}
+        </div>
+    );
+}
+
+/** Which block, by what it says, and then what it does. Nobody has to know an id. */
+function Step({ label, hint, error, schema, value, onChange }: Props) {
     const id = useId();
     const action = value as Partial<Action> | undefined;
     const all = useContext(ActionTargetsContext);

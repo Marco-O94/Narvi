@@ -50,11 +50,12 @@ final readonly class PageValidator
      * The blocks of a page as they are stored, with a section around those that have none.
      *
      * @param  list<stdClass>  $blocks  that passed storable()
+     * @param  bool  $isBlank  as in Sections::wrap()
      * @return array{list<stdClass>, list<string>, list<Violation>} the blocks, the ids of the added sections, and what makes the result too big to store
      */
-    public function inSections(array $blocks): array
+    public function inSections(array $blocks, bool $isBlank = false): array
     {
-        [$wrapped, $added] = Sections::wrap($blocks, $this->registry);
+        [$wrapped, $added] = Sections::wrap($blocks, $this->registry, $isBlank);
 
         return [$wrapped, $added, $added === [] ? [] : $this->storable($wrapped)];
     }

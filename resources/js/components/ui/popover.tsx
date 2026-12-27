@@ -1,6 +1,7 @@
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 import * as React from "react"
 
+import { useSentPortal } from "@/blocks/sent-portal"
 import { cn } from "@/lib/utils"
 
 function Popover({
@@ -22,7 +23,7 @@ function PopoverContent({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={useSentPortal()}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         align={align}

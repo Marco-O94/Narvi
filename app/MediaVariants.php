@@ -17,7 +17,7 @@ use Throwable;
 final class MediaVariants
 {
     /** In pixels. An image narrower than the last one also gets a copy at its own width, when that is over the first. */
-    public const array WIDTHS = [480, 960, 1600];
+    public const array WIDTHS = [480, 960, 1600, 2560];
 
     /** In pixels, the sides of the PNG copies of the icon of the site: for the browser tab and search results, and for a phone. */
     public const array ICONS = [48, 180];
@@ -26,6 +26,9 @@ final class MediaVariants
     private const int SHARE_WIDTH = 1200;
 
     private const int QUALITY = 80;
+
+    /** Of the copy as wide as the image itself, which is drawn dot for dot: nothing hides what a stronger compression takes away. */
+    private const int OWN_QUALITY = 92;
 
     /**
      * Make the copies and record them. When that fails the image keeps the ones it had: they may be all that is left of
@@ -134,6 +137,16 @@ final class MediaVariants
     }
 
     /**
+     * Whether its copies come from a version that made none as wide as the last of WIDTHS. One without copies needs none.
+     */
+    public static function lacksTheLargest(Media $media): bool
+    {
+        $widths = array_column($media->variants ?? [], 'width');
+
+        return $widths !== [] && max($widths) < min($media->width, max(self::WIDTHS));
+    }
+
+    /**
      * Make the PNG copies of the icon of the site. They are not recorded: iconPath() tells where each one is.
      *
      * @throws Throwable
@@ -159,6 +172,46 @@ final class MediaVariants
                 throw new RuntimeException('Could not write ['.self::iconPath($media, $side).'].');
             }
         }
+    }
+
+    /**
+     * The colours of an image, as the averages of 16 by 16 parts of it. What is transparent has the colour given.
+     *
+     * @param  array{int, int, int}  $under
+     * @return list<array{int, int, int}>
+     *
+     * @throws RuntimeException
+     */
+    public static function shades(Media $media, array $under): array
+    {
+        // The smallest copy: what counts are large areas, and not the grain.
+        $bytes = Storage::disk('public')->get($media->variants[0]['path'] ?? $media->path) ?? throw new RuntimeException('The file is missing or cannot be read.');
+        self::size($bytes);
+        $side = 16;
+
+        if (self::library($media->mime_type) === 'imagick') {
+            $image = new Imagick;
+            $image->readImageBlob($bytes);
+            $image->setImageBackgroundColor(vsprintf('rgb(%d,%d,%d)', $under));
+            $image->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
+            $image->resizeImage($side, $side, Imagick::FILTER_BOX, 1);
+
+            /** @var list<array{int, int, int}> */
+            return array_chunk($image->exportImagePixels(0, 0, $side, $side, 'RGB', Imagick::PIXEL_CHAR), 3);
+        }
+
+        $image = @imagecreatefromstring($bytes) ?: throw new RuntimeException('GD cannot read the image.');
+        $small = imagecreatetruecolor($side, $side);
+        imagefill($small, 0, 0, (int) imagecolorallocate($small, ...array_map(fn (int $channel): int => max(0, min(255, $channel)), $under)));
+        imagecopyresampled($small, $image, 0, 0, 0, 0, $side, $side, imagesx($image), imagesy($image));
+        $shades = [];
+
+        for ($at = 0; $at < $side ** 2; $at++) {
+            $colour = (int) imagecolorat($small, $at % $side, intdiv($at, $side));
+            $shades[] = [($colour >> 16) & 255, ($colour >> 8) & 255, $colour & 255];
+        }
+
+        return $shades;
     }
 
     /**
@@ -229,8 +282,8 @@ final class MediaVariants
         [$width, $height] = self::size($bytes);
 
         // Running out of memory cannot be caught, so ask first: 4 bytes for each pixel of the original and of the
-        // two largest copies it works on. About 420 MB at most, for 8192 x 8192 pixels.
-        $needed = memory_get_usage() + 4 * $width * $height + 128 * 1024 ** 2;
+        // two largest copies it works on. About 430 MB at most, for 8192 x 8192 pixels.
+        $needed = memory_get_usage() + 4 * $width * $height + 144 * 1024 ** 2;
 
         if (self::memoryLimit() < $needed) {
             @ini_set('memory_limit', (string) $needed);
@@ -276,7 +329,7 @@ final class MediaVariants
             $stream = fopen('php://memory', 'w+') ?: throw new RuntimeException('PHP cannot write to memory.');
 
             if (! match ($format) {
-                'webp' => imagewebp($image, $stream, self::QUALITY),
+                'webp' => imagewebp($image, $stream, $target === $width ? self::OWN_QUALITY : self::QUALITY),
                 'jpeg' => imagejpeg($image, $stream, self::QUALITY),
                 'png' => imagepng($image, $stream),
             }) {
@@ -332,7 +385,7 @@ final class MediaVariants
             $copy->setImageFormat($format);
 
             if ($format !== 'png') {
-                $copy->setImageCompressionQuality(self::QUALITY);
+                $copy->setImageCompressionQuality($format === 'webp' && $target === $width ? self::OWN_QUALITY : self::QUALITY);
             }
 
             $copies[$name] = $copy->getImageBlob();

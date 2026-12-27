@@ -10,12 +10,34 @@ const layouts = {
     vertical: 'flex-col items-start',
 };
 
+const menus = {
+    box: {
+        // The menu is as wide as the button, so that it never leaves the page.
+        details: 'relative w-40 max-w-full',
+        summary:
+            'min-h-11 justify-between gap-2 rounded-md border-current/50 px-3 hover:border-current',
+        label: 'min-w-0 wrap-break-word',
+        icon: 'size-4',
+        list: 'top-full mt-1 max-h-80 rounded-md border bg-card px-3 py-1 text-card-foreground',
+    },
+    icon: {
+        // Not "relative": the menu lies under the button, and is as wide as what is around: the header, the section or the markup block.
+        details: '',
+        summary:
+            'size-12 justify-center rounded-full border-current hover:bg-current/10',
+        label: 'sr-only',
+        icon: 'size-5',
+        list: 'mt-2 max-h-[70svh] border-y bg-background bg-(image:--texture) px-5 py-3 text-foreground',
+    },
+};
+
 type Props = {
     label: string;
     links: { label: string; href: string }[];
     layout?: keyof typeof layouts;
     fold?: 'never' | 'phone';
     menuLabel?: string;
+    menuLook?: keyof typeof menus;
 };
 
 export default function Nav({
@@ -24,8 +46,10 @@ export default function Nav({
     layout = 'horizontal',
     fold = 'never',
     menuLabel = 'Menu',
+    menuLook = 'box',
 }: Props) {
     const folds = fold === 'phone';
+    const menu = own(menus, menuLook) ?? menus.box;
     const items = links.map((link, index) => (
         // With the text as the key, the builder would lose the one being written at each letter.
         // eslint-disable-next-line react/no-array-index-key
@@ -52,17 +76,22 @@ export default function Nav({
             </ul>
             {/* The same links once more, of which the width of the page shows one: so the menu opens without JavaScript. */}
             {folds && (
-                <DetailsMenu className="relative w-40 max-w-full @2xl:hidden">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-current/50 px-3 text-base font-medium hover:border-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
-                        <span className="min-w-0 wrap-break-word">
+                <DetailsMenu className={`${menu.details} @2xl:hidden`}>
+                    <summary
+                        className={`flex cursor-pointer list-none items-center border text-base font-medium ${menu.summary} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden`}
+                    >
+                        <span className={menu.label}>
                             <BlockText at="menuLabel" value={menuLabel} />
                         </span>
-                        <Menu aria-hidden="true" className="size-4 shrink-0" />
+                        <Menu
+                            aria-hidden="true"
+                            className={`${menu.icon} shrink-0`}
+                        />
                     </summary>
-                    {/* Over what comes next, as wide as the button so that it never leaves the page. */}
+                    {/* Over what comes next. */}
                     <ul
                         role="list"
-                        className="absolute inset-x-0 top-full z-10 mt-1 max-h-80 overflow-y-auto rounded-md border bg-card px-3 py-1 text-card-foreground shadow-raised"
+                        className={`absolute inset-x-0 z-10 overflow-y-auto shadow-raised ${menu.list}`}
                     >
                         {items}
                     </ul>

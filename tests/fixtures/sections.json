@@ -541,5 +541,128 @@
             "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "section-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-2"
         ]
+    },
+    {
+        "name": "on a blank page the blocks that draw a design go from edge to edge",
+        "blank": true,
+        "blocks": [
+            {
+                "id": "hero",
+                "type": "test/drawing",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "petals",
+                "type": "site/petals",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "words",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "night",
+                "type": "test/nested-drawing",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-hero",
+                "type": "core/section",
+                "version": 1,
+                "props": {
+                    "width": "bleed"
+                },
+                "children": [
+                    {
+                        "id": "hero",
+                        "type": "test/drawing",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    },
+                    {
+                        "id": "petals",
+                        "type": "site/petals",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "section-words",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "words",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "section-night",
+                "type": "core/section",
+                "version": 1,
+                "props": {
+                    "width": "bleed"
+                },
+                "children": [
+                    {
+                        "id": "night",
+                        "type": "test/nested-drawing",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-hero", "section-words", "section-night"]
+    },
+    {
+        "name": "on another page they get the usual section",
+        "blocks": [
+            {
+                "id": "hero",
+                "type": "test/drawing",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-hero",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "hero",
+                        "type": "test/drawing",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        ],
+        "wrapped": ["section-hero"]
     }
 ]

@@ -52,12 +52,34 @@ class MediaVariantsTest extends TestCase
         }
     }
 
+    public function test_an_image_is_not_compressed_twice_at_its_own_width(): void
+    {
+        $webp = $this->media('media/small.webp', self::image(1000, 100, 'webp'));
+        $png = $this->media('media/large.png', self::image(1000, 100));
+        $this->command();
+
+        $shown = Media::images([[(object) ['props' => (object) ['a' => $webp->src(), 'b' => $png->src()], 'children' => []]]], 'en');
+
+        $this->assertSame(['/storage/media/small-480.webp', '/storage/media/small-960.webp', '/storage/media/small.webp'], array_column($shown[$webp->src()]['variants'], 'src'));
+        $this->assertSame('/storage/media/large-1000.webp', $shown[$png->src()]['variants'][2]['src']);
+    }
+
+    public function test_the_command_adds_the_largest_copy_to_an_image_from_before_it(): void
+    {
+        $media = $this->upload(self::image(3000, 100));
+        $media->forceFill(['variants' => array_slice($media->variants ?? [], 0, 3)])->save();
+
+        $this->assertSame(1, $this->command()[1]['generated']);
+        $this->assertSame([480, 960, 1600, 2560], array_column($media->refresh()->variants ?? [], 'width'));
+        $this->assertSame(0, $this->command()[1]['generated']);
+    }
+
     /**
      * @return list<array{int, list<int>}>
      */
     public static function widths(): array
     {
-        return [[480, []], [481, [480, 481]], [1000, [480, 960, 1000]], [1600, [480, 960, 1600]], [2000, [480, 960, 1600]]];
+        return [[480, []], [481, [480, 481]], [1000, [480, 960, 1000]], [1600, [480, 960, 1600]], [2000, [480, 960, 1600, 2000]], [3000, [480, 960, 1600, 2560]]];
     }
 
     #[DataProvider('orientations')]
@@ -496,6 +518,7 @@ class MediaVariantsTest extends TestCase
         ob_start();
         match ($format) {
             'jpeg' => imagejpeg($image),
+            'webp' => imagewebp($image),
             'gif' => imagegif($image),
             default => imagepng($image),
         };

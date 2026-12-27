@@ -78,7 +78,7 @@ final readonly class MediaUses
             ? ['name' => __(':name, in the trash', ['name' => $name]), 'href' => null, 'says' => __('The :name, in the trash, uses this image.', ['name' => $name])]
             : ['name' => $name, 'href' => route($route, $page, absolute: false)];
 
-        foreach (Page::withTrashed()->orderBy('path')->select(['id', 'title', 'path', 'share_image', 'deleted_at'])->selectRaw('blocks::text as holds')->cursor() as $page) {
+        foreach (Page::withTrashed()->orderBy('path')->select(['id', 'title', 'path', 'share_image', 'deleted_at'])->selectRaw("concat(blocks::text, ' ', theme::text) as holds")->cursor() as $page) {
             yield [...$named($page, __('page ":title" (:path)', $page->only(['title', 'path'])), 'admin.pages.edit'), 'holds' => "$page->share_image {$page->getAttribute('holds')}"];
         }
 
@@ -95,6 +95,8 @@ final readonly class MediaUses
         $settings = fn (string $section): ?string => Gate::allows('administer') ? route('admin.site.edit', absolute: false)."#$section" : null;
         yield ['name' => __('site, for links to its pages'), 'href' => $settings('search'), 'holds' => $site->share_image, 'says' => __('The site uses this image for links to its pages.')];
         yield ['name' => __('site, as its icon'), 'href' => $settings('identity'), 'holds' => $site->icon, 'says' => __('The site uses this image as its icon.')];
+
+        yield ['name' => __('site, behind its pages'), 'href' => $settings('theme'), 'holds' => $site->theme->texture_image, 'says' => __('The theme of the site repeats this image behind the pages.')];
 
         foreach ($this->registry->blocks as $block) {
             yield ['name' => __('block ":type"', ['type' => $block->type]), 'href' => route('admin.blocks.show', explode('/', $block->type), absolute: false), 'holds' => [$block->inner(), $block->fixtures]];

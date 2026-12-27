@@ -8,12 +8,17 @@ use App\Mcp\Tools\GetTheme;
 use App\Mcp\Tools\RestoreSiteRevision;
 use App\Mcp\Tools\SaveSite;
 use App\Mcp\Tools\SaveTheme;
+use App\MediaUpload;
+use App\MediaUses;
+use App\Models\Media;
 use App\Models\Revision;
 use App\Models\Setting;
 use App\Site;
 use App\Theme;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -38,6 +43,30 @@ class ThemeToolsTest extends TestCase
         NarviServer::tool(SaveTheme::class, ['revision' => 1, 'font_heading' => 'fraunces'])->assertOk();
         $this->assertEquals(self::theme(['primary' => self::BLUE, 'radius' => 'lg', 'font_heading' => 'fraunces']), json_decode((string) json_encode(Site::current()->theme), true));
         NarviServer::tool(GetSite::class)->assertStructuredContentPath('theme.radius', 'lg');
+    }
+
+    public function test_the_page_can_have_the_paper_of_a_design(): void
+    {
+        Storage::fake('public');
+        $tile = function (int $red, int $green, int $blue): string {
+            $image = imagecreatetruecolor(48, 48);
+            imagefill($image, 0, 0, (int) imagecolorallocate($image, $red, $green, $blue));
+            ob_start();
+            imagewebp($image);
+
+            return app(MediaUpload::class)->store(UploadedFile::fake()->createWithContent('paper.webp', (string) ob_get_clean()), null)->src();
+        };
+        $paper = $tile(252, 241, 226);
+        $grey = $tile(120, 120, 120);
+        $save = fn (?string $light, ?string $dark) => NarviServer::tool(SaveTheme::class, ['revision' => 0, 'texture_image' => ['light' => $light, 'dark' => $dark]]);
+
+        $save($grey, $paper)->assertHasErrors()->assertStructuredContentPaths(['violations.0.path' => '/texture_image/light', 'violations.0.rule' => 'contrast', 'violations.1.path' => '/texture_image/dark']);
+        $save('/storage/media/none.webp', null)->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'reference');
+        $save('https://example.com/paper.webp', null)->assertHasErrors()->assertStructuredContentPath('violations.0.rule', 'pattern');
+        $save($paper, null)->assertOk();
+
+        $this->assertStringContainsString("--texture:url(\"$paper\");", Theme::css(Site::current()->theme));
+        $this->assertSame([Media::findBySrc($grey)?->id], app(MediaUses::class)->unused());
     }
 
     public function test_a_dry_run_shows_the_theme_and_writes_nothing(): void

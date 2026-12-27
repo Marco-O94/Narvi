@@ -175,31 +175,41 @@ Under `/admin` and `/settings`, and on the sign-in pages, an error has a page of
 
 ## Theme
 
-The theme is the look of every block, chosen once for the site. No block of Narvi has a colour or a font of its own: a page that needs
-another look needs another theme. A [markup block](blocks.md#markup-blocks) reads the variables of the theme, and can write a colour that does not follow it. It is data, never CSS: each choice is one of a list, or a colour of six digits.
+The theme is the look of every block, chosen once for the site. No block of Narvi has a colour or a font of its own. A page without the header and the footer of the site can have
+[a theme of its own](pages.md#a-look-of-its-own). A [markup block](blocks.md#markup-blocks) reads the variables of the theme, and can write a colour that does not follow it. It is data, never CSS: each choice is one of a list, or a colour of six digits.
 
-| Field          | Values                                                                                                                             | Default              |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `primary`      | `light` and `dark`, a colour each: what a visitor presses, and the text that stands out                                            | `#fd9401` in both    |
-| `band`         | `light` and `dark`, a colour each: the background of the sections and the cards that use `primary`                                 | `#111f37`, `#1a2a47` |
-| `neutral`      | `warm`, `cool` or `plain`: the backgrounds, texts and borders                                                                      | `warm`               |
-| `font_heading` | The font of the titles, one of [the list](#fonts)                                                                                  | `instrument-sans`    |
-| `font_body`    | The font of the rest, from the same list                                                                                           | `instrument-sans`    |
-| `radius`       | `none`, `sm`, `md` or `lg`: the corners                                                                                            | `md`                 |
-| `density`      | `compact`, `comfortable` or `spacious`: the space above and below in a section, in a card, and between blocks. Text keeps its size | `comfortable`        |
-| `texture`      | `none`, or `paper`: a fine grain behind the pages. A section with a background covers it                                           | `none`               |
+| Field           | Values                                                                                                                                                  | Default              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `primary`       | `light` and `dark`, a colour each: what a visitor presses, and the text that stands out                                                                 | `#fd9401` in both    |
+| `band`          | `light` and `dark`, a colour each: the background of the sections and the cards that use `primary`                                                      | `#111f37`, `#1a2a47` |
+| `neutral`       | `warm`, `cool` or `plain`: the backgrounds, texts and borders                                                                                           | `warm`               |
+| `background`    | `light` and `dark`, a colour or `null` each: the page of a design that has its own. `null` leaves it to `neutral`                                       | `null` in both       |
+| `text`          | The same for the texts                                                                                                                                  | `null` in both       |
+| `font_heading`  | The font of the titles, one of [the list](#fonts)                                                                                                       | `instrument-sans`    |
+| `font_body`     | The font of the rest, from the same list                                                                                                                | `instrument-sans`    |
+| `radius`        | `none`, `sm`, `md` or `lg`: the corners                                                                                                                 | `md`                 |
+| `density`       | `compact`, `comfortable` or `spacious`: the space above and below in a section, in a card, and between blocks. Text keeps its size                      | `comfortable`        |
+| `texture`       | `none`, or `paper`: a fine grain behind the pages. A section with a background covers it                                                                | `none`               |
+| `texture_image` | `light` and `dark`, the `src` of an image of the [library](media.md) or `null` each: it repeats at its own size behind the pages, in place of `texture` | `null` in both       |
 
-`schemas/theme.json` describes it. All eight fields are always stored, and one from before `texture` existed has `none`. A theme that this version cannot show is logged, at most once an hour, and the default takes its place.
+`schemas/theme.json` describes it. A field that says nothing (`background`, `text`, `texture` and `texture_image` with their defaults) is not stored, and a theme from before it existed is read with that default. A theme that this version cannot show is logged, at most once an hour, and the default takes its place.
 
 `App\Theme` derives everything else: the text on a button, the button under the pointer, a shade of the main colour that can be read as text, and all
 that is inside a band. A band of about the colour of the button inverts the button. The result is a set of custom properties, which each public page holds in a `<style>` and which replace the defaults of `resources/css/app.css`. The default
 theme adds nothing to the page. The panel keeps its own look, but its previews of blocks follow the theme.
 
+### The colours of a design
+
+A design that comes with its own paper and ink has them in `background` and `text`, and everything else follows: cards, menus, muted texts, borders, the frames of the fields and the texts of errors are
+derived from the two. Each mode is apart, so a site can keep the usual dark theme, or have the same light page in both modes. What decides whether light or dark shades are derived is the colour itself, and not the name of the mode.
+
+The image of `texture_image` is drawn dot for dot, repeats in both directions and lies under every block without a background. Windows with the look `bare` and the menu of a navigation with the look `icon` have it too, and a markup block can draw it with `background-image: var(--texture)`.
+
 ### Contrast
 
 A theme is refused, with the rule `contrast`, when a text would have a contrast under 4.5:1 or the border of a field under 3:1, as
-[WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) defines it. Any main colour passes, because what is derived from it adapts. A band of a middle tone does not: no text is
-readable enough on it. The message gives the nearest shade that passes, and the panel has a button that takes it:
+[WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) defines it. Any main colour passes, because what is derived from it adapts. A band or a page of a middle tone does not: no text is
+readable enough on it. Of a `text` and a `background` that do not go together, the message is about the `text`. The message gives the nearest shade that passes, and the panel has a button that takes it:
 
 ```json
 {
@@ -216,6 +226,9 @@ the band that buttons are inverted there. The panel does not say so: look at its
 
 The grain of `paper` is darker than the background in the light theme and lighter in the dark one. On average it stays between the background and the colour of `muted`, on which every text is checked, so it lowers no contrast below the limit.
 
+A `texture_image` is measured: Narvi averages it in 16 by 16 parts, and refuses it, with the same rule, when a text would have less than 4.5:1 on any of them. A light paper is thus refused in the dark theme: leave it out there. Small dark marks
+in an even paper pass, because only the averages count.
+
 ### Fonts
 
 The site serves them itself, so a visitor asks nobody else for them, and a page declares only those of its theme. All are under the
@@ -228,7 +241,8 @@ The site serves them itself, so a visitor asks nobody else for them, and a page 
 Each has the weights 400, 500 and 600, but `dm-serif-display`, which has only 400: titles in it are not bold. `App\Theme` says when each fits, and `get_theme` gives it in `options`.
 
 `npm run build` puts them in `public/build`. With a build older than the code, a page shows a font of the system in place of the missing one, and
-the log says so, at most once an hour. Only `.woff2` files are built. Figures are all of the height of a capital letter, also in a font whose own go up and down. To add a font, add it to `vite.config.ts`, `schemas/theme.json` and `App\Theme`.
+the log says so, at most once an hour. `narvi:doctor`, the dashboard, the theme in the panel and the `warnings` of `save_theme` say so too, with the rule or the name `fonts`. On a development machine that happens when the server of
+`npm run dev` started before a font was added, or lost `public/fonts-manifest.dev.json`: stop it and start it again. Only `.woff2` files are built. Figures are all of the height of a capital letter, also in a font whose own go up and down. To add a font, add it to `vite.config.ts`, `schemas/theme.json` and `App\Theme`.
 
 ## Header and footer
 

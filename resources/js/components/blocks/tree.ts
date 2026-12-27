@@ -174,12 +174,20 @@ export type Moves = Record<
 export const retarget = (props: Props, rename: (id: string) => string): Props =>
     Object.fromEntries(
         Object.entries(props).map(([name, value]) => {
-            const { do: what, target } = (value ?? {}) as Props;
+            const { do: what, target, next } = (value ?? {}) as Props;
 
             return [
                 name,
                 what !== undefined && typeof target === 'string'
-                    ? { ...(value as Props), target: rename(target) }
+                    ? {
+                          ...(value as Props),
+                          target: rename(target),
+                          ...(Array.isArray(next) && {
+                              next: next.map(
+                                  (step) => retarget({ step }, rename).step,
+                              ),
+                          }),
+                      }
                     : value,
             ];
         }),

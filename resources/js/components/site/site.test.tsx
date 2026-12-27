@@ -196,6 +196,7 @@ const lists = {
         allow_ai_training: ['GPTBot', 'CCBot'],
     },
     rendering: null,
+    fonts: null,
     themeOptions: {} as never,
     defaultTheme: {} as never,
 };

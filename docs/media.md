@@ -33,12 +33,14 @@ The file is kept exactly as it was uploaded, and served so at its address:
 
 ## Smaller copies
 
-A page does not make visitors download the original. Each upload also gets copies in WebP, 480, 960 and 1600 pixels wide,
+A page does not make visitors download the original. Each upload also gets copies in WebP, 480, 960, 1600 and 2560 pixels wide,
 next to it as `<file>-<width>.webp`, and the browser takes the one that fits. The Media page and the picker show the smallest. `App\MediaVariants` makes them, with the GD
 extension of PHP, or with Imagick for the types that GD cannot read.
 
-- A copy is never wider than the image. One between 480 and 1600 pixels wide also gets a copy at its own width, and one of
+- A copy is never wider than the image. One between 480 and 2560 pixels wide also gets a copy at its own width, and one of
   480 pixels or less gets none.
+- At its own width a WebP or an AVIF is shown as it was uploaded, and not compressed a second time, so with the metadata that it had. A JPEG or a PNG gets a copy of high quality there. An image drawn as wide as the window stays sharp on a screen of double density up to 1280 pixels, so upload the photos of a
+  full-width design at least 2560 pixels wide.
 - They have no metadata, so no place and no camera. The orientation of a JPEG or a PNG is applied first. The colour
   profile goes too: a photo with colours outside sRGB, as recent phones take, looks slightly duller than the original.
 - Animations are served as uploaded, and so are AVIF files that say how to turn them and the types that the server cannot
@@ -55,7 +57,7 @@ The size in the header is checked before anything is decoded: over 8192 pixels o
 once the upload is answered, also that of an agent, by the same PHP process, so no queue worker is needed: about 0.4 seconds for a photo of 12 megapixels and 1 for the largest image on a
 recent laptop, up to 5 with Imagick. Until then a page shows the original. With PHP-FPM, FrankenPHP and LiteSpeed the browser does not wait for them. With another way to run PHP it may,
 and nothing else changes. A process killed in the middle leaves the image without copies: `narvi:media:variants` makes them.
-For a large image GD may raise `memory_limit` for that process, up to about 420 MB. If the server does not allow it, the
+For a large image GD may raise `memory_limit` for that process, up to about 430 MB. If the server does not allow it, the
 image gets no copies.
 
 ```sh

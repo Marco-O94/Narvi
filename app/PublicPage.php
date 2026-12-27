@@ -100,7 +100,7 @@ final readonly class PublicPage
         }
 
         $response = Inertia::render($component ?? 'site/page', [...$props, ...$own])->withViewData([
-            ...$this->look($site),
+            ...$this->look($site, $page->look($site)),
             ...$appearance,
             // The same candidates as BlockImage writes, or the browser may download two files.
             'lead' => $lead === null ? null : [
@@ -219,17 +219,20 @@ final readonly class PublicPage
     /**
      * What every public page has in its head.
      *
+     * @param  stdClass|null  $theme  for a page with one of its own
      * @return array{theme: string, fonts: Htmlable, icon: Media|null, verification: array<string, string|null>}
      */
-    public function look(Site $site): array
+    public function look(Site $site, ?stdClass $theme = null): array
     {
+        $theme ??= $site->theme;
+
         return [
-            'theme' => Theme::css($site->theme),
+            'theme' => Theme::css($theme),
             // An image restored from the history may have been deleted since.
             'icon' => Media::findBySrc($site->icon),
             'verification' => ['google-site-verification' => $site->google_verification, 'msvalidate.01' => $site->bing_verification],
             // A build older than the code does not have every font. The text then shows in one of the system.
-            'fonts' => rescue(fn (): Htmlable => Vite::fonts(Theme::fonts($site->theme)), function (Throwable $exception): Htmlable {
+            'fonts' => rescue(fn (): Htmlable => Vite::fonts(Theme::fonts($theme)), function (Throwable $exception): Htmlable {
                 Theme::hourly('fonts', fn () => report($exception));
 
                 return Vite::fonts();

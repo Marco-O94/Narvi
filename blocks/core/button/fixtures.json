@@ -50,5 +50,21 @@
             "action": { "do": "open", "target": "size-guide" },
             "variant": "outline"
         }
+    },
+    {
+        "name": "two-steps",
+        "props": {
+            "label": "See the route",
+            "action": {
+                "do": "close",
+                "target": "tokyo",
+                "next": [
+                    {
+                        "do": "open",
+                        "target": "route"
+                    }
+                ]
+            }
+        }
     }
 ]
