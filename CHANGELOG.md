@@ -3,7 +3,7 @@
 What changes for a site, by release. The form is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with each entry
 on one line and without markup, because a site shows them as plain text. The top entry carries the version of `App\Narvi`.
 
-## [0.4.0] - 2026-12-25
+## [0.4.0] - 2026-12-27
 
 ### Added
 
@@ -129,8 +129,6 @@ on one line and without markup, because a site shows them as plain text. The top
 - The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
 - A block whose action lists something that is not a text among what it can do is refused with the reason, and no longer with an error of the server.
 - The tool create_article says that no path can be made from a title without letters or digits, together with the other mistakes, and asks for the language of the text.
-- Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.
-- The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account, also when the mail is slow or cannot be sent: that goes to the log.
 - After too many attempts to log in, with a password, with a code or with a passkey, the page says how many seconds to wait. Before, the message of the last wrong attempt stayed.
 - A wrong code of the two-factor authentication and the errors of a passkey are in Italian when the panel is.
 - An access token with a last day in the past says in Italian too to choose today or a later day.
@@ -145,6 +143,11 @@ on one line and without markup, because a site shows them as plain text. The top
 - Reload, in the builder and in the settings of the site, no longer makes the browser ask whether to leave. The window that restores an old state has that button too, when somebody else changed the page.
 - After a save that was refused, Checks counts only what there is to fix, and says each thing once.
 - On a server whose PHP has Imagick and not GD, an image is read only as the type that it has in the library, a GIF gets copies in its own size and no longer fills the disk when it holds many pictures, and a photo for print is measured in its own colours when it is chosen as the image behind the pages. An image that moves is refused there with either extension.
+
+### Security
+
+- Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.
+- The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account, also when the mail is slow or cannot be sent: that goes to the log.
 
 ### Upgrade notes
 
