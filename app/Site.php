@@ -30,6 +30,9 @@ final readonly class Site
     /** The settings that are lists of blocks. */
     public const array BLOCKS = ['header', 'footer'];
 
+    /** The settings about what an agent may do: no tool of the MCP server changes them, and no old revision brings them back. */
+    public const array FOR_A_PERSON = ['person_publishes', 'agents_send_markup'];
+
     /**
      * The crawlers that /robots.txt names, by the setting that lets them in. The panel shows them. Those that open a page because a
      * person asked for it, such as ChatGPT-User, are left alone.
@@ -61,6 +64,7 @@ final readonly class Site
      * @param  bool  $allow_ai_search  lets the crawlers of AI search read the site
      * @param  bool  $allow_ai_training  lets the crawlers that collect text to train AI models read the site
      * @param  bool  $person_publishes  refuses every call of the MCP server that would change what visitors see
+     * @param  bool  $agents_send_markup  lets the MCP server take markup blocks, each of which waits for an administrator
      * @param  stdClass  $theme  the look of the public site, as schemas/theme.json describes it
      * @param  list<stdClass>|null  $dashboard  the sections of the dashboard of the panel, which App\Dashboard reads and checks. Null until somebody changes them
      * @param  int  $revision  goes up by one with each change, 0 before the first
@@ -77,6 +81,7 @@ final readonly class Site
         public bool $allow_ai_search,
         public bool $allow_ai_training,
         public bool $person_publishes,
+        public bool $agents_send_markup,
         public array $modules,
         public array $header,
         public array $footer,
@@ -106,6 +111,7 @@ final readonly class Site
             allow_ai_search: $stored['site.allow_ai_search'] ?? true,
             allow_ai_training: $stored['site.allow_ai_training'] ?? true,
             person_publishes: $stored['site.person_publishes'] ?? false,
+            agents_send_markup: $stored['site.agents_send_markup'] ?? false,
             modules: (array) ($stored['site.modules'] ?? []),
             header: $stored['site.header'] ?? [],
             footer: $stored['site.footer'] ?? [],
@@ -327,7 +333,7 @@ final readonly class Site
             'bing_verification' => ['nullable', new VerificationCode],
             'allow_ai_search' => ['sometimes', 'boolean:strict'],
             'allow_ai_training' => ['sometimes', 'boolean:strict'],
-            'person_publishes' => ['sometimes', 'boolean:strict'],
+            ...array_fill_keys(self::FOR_A_PERSON, ['sometimes', 'boolean:strict']),
         ];
     }
 
@@ -460,7 +466,7 @@ final readonly class Site
     }
 
     /**
-     * What the site was at a revision, by the names of the properties above, but for "person_publishes" and "modules": whoever brings back
+     * What the site was at a revision, by the names of the properties above, but for those of FOR_A_PERSON and "modules": whoever brings back
      * an old header must not change them without knowing.
      *
      * @return array<string, mixed>|null
@@ -486,7 +492,7 @@ final readonly class Site
         }
 
         // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
-        return $values === null ? null : array_diff_key($values, ['person_publishes' => null, 'modules' => null]) + [
+        return $values === null ? null : array_diff_key($values, array_flip([...self::FOR_A_PERSON, 'modules'])) + [
             'theme' => Theme::defaults(),
             'dashboard' => null,
             'icon' => null,
@@ -508,7 +514,7 @@ final readonly class Site
         $before = self::at($revision) ?? [];
         $after = self::at($revision + 1) ?? $current;
         $name = self::firstChange($before, $after) ?? self::firstChange(
-            array_intersect_key(Revision::content(null, $revision) ?? [], ['languages' => null, 'person_publishes' => null]),
+            array_intersect_key(Revision::content(null, $revision) ?? [], array_flip(['languages', ...self::FOR_A_PERSON])),
             Revision::content(null, $revision + 1) ?? $current,
         );
 

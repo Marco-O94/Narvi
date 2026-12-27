@@ -137,7 +137,7 @@ function Drawn({
         ) : (
             <Missing>
                 {t(
-                    'A part of :title is not installed, or its module is off. Visitors do not see that part.',
+                    'A part of :title is not installed, its module is off, or an administrator has to approve it first. Visitors do not see that part.',
                     { title: type.title },
                 )}
             </Missing>
@@ -150,7 +150,7 @@ function Drawn({
         return (
             <Missing>
                 {t(
-                    ':type is not installed, or its module is off. Visitors do not see it.',
+                    ':type is not installed, its module is off, or an administrator has to approve it first. Visitors do not see it.',
                     { type: block.type },
                 )}
             </Missing>

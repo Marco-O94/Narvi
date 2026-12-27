@@ -165,7 +165,7 @@ class SavePage extends NarviTool
         $unfinished = [];
         $warnings = [];
         // The blocks are filled only here: a value that is not checked yet may not even fit the model.
-        $prepare = function (BlockRegistry $future) use ($blocks, $page, &$wrapped, &$unfinished, &$warnings): array {
+        $prepare = function (BlockRegistry $future) use ($blocks, $page, $install, $registry, &$wrapped, &$unfinished, &$warnings): array {
             $validator = new PageValidator($future);
             [$stored, $wrapped, $refused] = $validator->inSections($blocks);
 
@@ -173,7 +173,7 @@ class SavePage extends NarviTool
                 $page->fill(['blocks' => $stored]);
                 // The blocks as they were sent, because the caller has to find the paths in them.
                 $unfinished = $validator->check($blocks);
-                $warnings = $unfinished === [] ? PageWarnings::for($blocks, $future, $page->path) : [];
+                $warnings = [...$unfinished === [] ? PageWarnings::for($blocks, $future, $page->path) : [], ...self::lost(array_keys($install), $future, $registry)];
             }
 
             return $refused;

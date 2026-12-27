@@ -25,6 +25,7 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Tool;
 use Narvi\Core\Blocks\BlockLoader;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
@@ -125,6 +126,30 @@ abstract class NarviTool extends Tool
             str_ends_with($usage->file, '/'.BlockLoader::MANIFEST) => self::isShown(dirname($usage->file), $except),
             default => true,
         });
+    }
+
+    /**
+     * Why this site does not take a block, or null: one of kind "markup" comes from an agent only where an administrator allows it.
+     *
+     * @param  string  $path  a JSON Pointer to the block in the arguments
+     */
+    protected static function refusedMarkup(mixed $block, string $path): ?Violation
+    {
+        return ($block->kind ?? null) !== 'markup' || Site::current()->agents_send_markup ? null : new Violation('arguments', "$path/kind", 'markup', 'This site does not take blocks of kind "markup" from an agent, and nothing was written. Build it with the blocks of list_blocks, or with a composite of them. When only a markup block can show it, tell the user: an administrator allows them in the admin panel, under Site, Identity, with "Agents may send markup blocks". No tool changes that, so do not try again before the user says that it is on.', 'markup');
+    }
+
+    /**
+     * What visitors lose now, because a markup block that they see gets a new content that no administrator approved.
+     *
+     * @param  list<string>  $types  what the call puts in place. Ask before it does
+     * @return list<Violation>
+     */
+    protected static function lost(array $types, BlockRegistry $future, BlockRegistry $current): array
+    {
+        return array_values(array_map(
+            fn (string $type): Violation => new Violation("$type/block.json", '', 'approval', "Visitors see the block \"$type\" now, and its new content waits for an administrator: until it is approved they see nothing in its place, on every page that uses it. To keep the present one until then, do not replace it: send the new one under another type, and put it in the pages once it is approved.", $type),
+            array_filter($types, fn (string $type): bool => ($future->blocks[$type] ?? null)?->isHeld() === true && ($current->blocks[$type] ?? null)?->isHeld() === false && self::isShown($type)),
+        ));
     }
 
     /**

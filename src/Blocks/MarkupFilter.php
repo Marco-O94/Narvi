@@ -131,7 +131,7 @@ final class MarkupFilter
         $known = array_map(strtolower(...), ['slot', ...self::lists()->html, ...self::lists()->svg]);
 
         foreach (array_unique(array_diff(array_column($written, 0), $known)) as $name) {
-            $this->refuse('element', 'A markup block cannot have this element.', "<$name>");
+            $this->refuse('element', sprintf('A markup block cannot have this element. It takes these: %s.', implode(', ', [...self::lists()->html, 'slot', ...self::lists()->svg])), "<$name>");
         }
 
         if ($this->violations !== []) {
@@ -229,7 +229,8 @@ final class MarkupFilter
             $kind = $lists->attributes->{$tag}->{$name} ?? ($isDrawing ? $lists->attributes->{'svg *'}->{$name} ?? null : null) ?? $lists->attributes->{'*'}->{$name} ?? null;
 
             if ($kind === null) {
-                $this->refuse('attribute', 'A markup block cannot have this attribute here.', "<$tag $name>");
+                $names = [...array_keys((array) ($lists->attributes->{$tag} ?? [])), ...array_keys((array) $lists->attributes->{'*'}), ...$isDrawing ? array_keys((array) $lists->attributes->{'svg *'}) : []];
+                $this->refuse('attribute', sprintf('This element cannot have this attribute. It takes these: %s.', implode(', ', $names)), "<$tag $name>");
             } else {
                 $attributes->{$name} = $this->attribute($name, $kind, $attribute->value);
             }
@@ -384,7 +385,10 @@ final class MarkupFilter
         return null;
     }
 
-    private static function lists(): stdClass
+    /**
+     * What the markup can hold, from schemas/markup.json.
+     */
+    public static function lists(): stdClass
     {
         static $lists = null;
 

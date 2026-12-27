@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BlockPackageRequest;
+use App\Models\BlockReview;
 use App\Models\Page;
 use App\Models\Proposal;
+use App\PublicPage;
 use App\Site;
 use App\StoredText;
 use Illuminate\Http\RedirectResponse;
@@ -21,8 +23,10 @@ use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\InvalidBlock;
 use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Pages\PageValidator;
 use stdClass;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class BlockController extends Controller
 {
@@ -44,6 +48,7 @@ class BlockController extends Controller
                     'source' => $block->source(),
                     'title' => $block->title,
                     'description' => $block->description,
+                    'review' => $block->review,
                     'fixtures' => $this->examples($registry, $block, array_slice($block->fixtures, 0, 1), $budget, $bytes),
                 ];
             }, array_values($registry->blocks)),
@@ -75,6 +80,8 @@ class BlockController extends Controller
                 'children' => $block->children,
                 'data' => $block->data->source ?? null,
                 'tree' => $block->tree,
+                'written' => $block->written,
+                'review' => $this->review($block),
                 'fixtures' => $this->examples($registry, $block, $block->fixtures, $budget, $bytes),
             ],
             // The blocks of the tree and those it can hold that are there, for their names.
@@ -86,9 +93,10 @@ class BlockController extends Controller
     /**
      * Behind the middleware that asks for the password: whoever is here typed it, and finds the dialog open that needed it.
      */
-    public function unlock(?string $namespace = null, ?string $name = null): RedirectResponse
+    public function unlock(Request $request, ?string $namespace = null, ?string $name = null): RedirectResponse
     {
-        Inertia::flash('unlocked', true);
+        // Which dialog, on a screen with more than one: "approve", or the one that changes the files.
+        Inertia::flash('unlocked', $request->query('for') === 'approve' ? 'approve' : true);
 
         return $name === null ? redirect()->route('admin.blocks.index') : redirect()->route('admin.blocks.show', [$namespace, $name]);
     }
@@ -105,9 +113,97 @@ class BlockController extends Controller
             $this->refuse($violations);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Installed: :types.', ['types' => implode(', ', array_keys($blocks))])]);
+        $held = array_filter(array_intersect_key(app(BlockRegistry::class)->blocks, $blocks), fn (BlockDefinition $block): bool => $block->isHeld());
+        Inertia::flash('toast', ['type' => 'success', 'message' => $held === []
+            ? __('Installed: :types.', ['types' => implode(', ', array_keys($blocks))])
+            : __('Installed: :types. Visitors do not see :held until you approve it.', ['types' => implode(', ', array_keys($blocks)), 'held' => implode(', ', array_keys($held))])]);
 
         return redirect()->route('admin.blocks.index');
+    }
+
+    /**
+     * An example of a markup block on a page of the public site, for a frame: nothing of the panel is around it.
+     */
+    public function example(string $namespace, string $name, Request $request, BlockRegistry $registry): SymfonyResponse
+    {
+        $block = $this->reviewable($registry, "$namespace/$name");
+        $example = $request->query('example');
+        $fixture = array_find($block->fixtures, fn (stdClass $fixture): bool => $fixture->name === $example) ?? $block->fixtures[0];
+        $revealed = $registry->revealed();
+
+        // Only for the answer to this request, also of the pieces that the public page is made of.
+        app()->instance(BlockRegistry::class, $revealed);
+
+        try {
+            [$blocks] = (new PageValidator($revealed))->inSections([self::withIds(self::instance($block, $fixture))]);
+
+            return app(PublicPage::class)->show($request, new Page(['path' => '/', 'title' => $block->title, 'layout' => 'blank', 'noindex' => true, 'blocks' => $blocks]));
+        } finally {
+            app()->forgetInstance(BlockRegistry::class);
+        }
+    }
+
+    public function approve(string $namespace, string $name, string $hash, BlockRegistry $registry): RedirectResponse
+    {
+        BlockReview::answer($this->reviewable($registry, "$namespace/$name", $hash), 'approved');
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Approved. Visitors see :type on the pages that use it.', ['type' => "$namespace/$name"])]);
+
+        return redirect()->route('admin.blocks.show', [$namespace, $name]);
+    }
+
+    public function refuseReview(string $namespace, string $name, string $hash, BlockRegistry $registry): RedirectResponse
+    {
+        BlockReview::answer($this->reviewable($registry, "$namespace/$name", $hash), 'refused');
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Refused. Visitors do not see :type.', ['type' => "$namespace/$name"])]);
+
+        return redirect()->route('admin.blocks.show', [$namespace, $name]);
+    }
+
+    /**
+     * The blocks of an example have none, and those of a page do.
+     */
+    private static function withIds(stdClass $node): stdClass
+    {
+        return (object) [...(array) $node, 'id' => (string) Str::uuid(), 'children' => array_map(self::withIds(...), $node->children)];
+    }
+
+    /**
+     * A block that needs an approval, in the content that the administrator looked at.
+     */
+    private function reviewable(BlockRegistry $registry, string $type, ?string $hash = null): BlockDefinition
+    {
+        $block = $registry->blocks[$type] ?? null;
+
+        abort_if($block?->review === null, 404);
+
+        return $hash === null || $block->hash === $hash
+            ? $block
+            : throw ValidationException::withMessages(['hash' => __('This block was replaced after you opened it. Reload the page, and look at what it is now.')]);
+    }
+
+    /**
+     * What an administrator said of a markup block, and who sent it. Null for a block that needs no approval.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function review(BlockDefinition $block): ?array
+    {
+        if ($block->review === null) {
+            return null;
+        }
+
+        $review = BlockReview::query()->with(['user:id,name', 'reviewer:id,name'])->firstWhere(['type' => $block->type, 'hash' => $block->hash]);
+
+        return [
+            'state' => $block->review,
+            'hash' => $block->hash,
+            'user' => $review?->user?->name,
+            'token' => $review?->token_name,
+            'local' => $review->is_local ?? false,
+            'sentAt' => $review?->created_at,
+            'reviewer' => $review?->reviewer?->name,
+            'reviewedAt' => $review?->reviewed_at,
+        ];
     }
 
     public function destroy(string $namespace, string $name, Installer $installer): RedirectResponse
@@ -175,14 +271,14 @@ class BlockController extends Controller
      */
     private function preview(BlockRegistry $registry, BlockDefinition $block, stdClass $fixture, int &$budget, int &$bytes): ?stdClass
     {
-        $instance = (object) [
-            'type' => $block->type,
-            'version' => $block->version,
-            'props' => $fixture->props,
-            'children' => $fixture->children ?? [],
-        ];
+        $instance = self::instance($block, $fixture);
 
-        return $registry->check($instance, BlockLoader::FIXTURES, '', $budget, $bytes) === [] ? $registry->example($instance, $fixture->data ?? null) : null;
+        return ! $block->isHeld() && $registry->check($instance, BlockLoader::FIXTURES, '', $budget, $bytes) === [] ? $registry->example($instance, $fixture->data ?? null) : null;
+    }
+
+    private static function instance(BlockDefinition $block, stdClass $fixture): stdClass
+    {
+        return (object) ['type' => $block->type, 'version' => $block->version, 'props' => $fixture->props, 'children' => $fixture->children ?? []];
     }
 
     /**

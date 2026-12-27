@@ -177,7 +177,7 @@ class SiteController extends Controller
         $changed = explode('/', Site::changedAfter($restore) ?? 'history');
 
         Inertia::flash('toast', $site->save($values, "restored revision $restore") === $site->revision
-            ? ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and who may publish stay as they are.', ['revision' => $restore])]
+            ? ['type' => 'info', 'message' => __('Nothing changed. The languages added since revision :revision, the modules and what agents may do stay as they are.', ['revision' => $restore])]
             : ['type' => 'success', 'message' => __('Revision :revision restored.', ['revision' => $restore])]);
 
         // Where the change was made that is undone now: the builder of a header or of a footer, their texts in another language, the dashboard, or

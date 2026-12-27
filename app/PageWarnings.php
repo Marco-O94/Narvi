@@ -4,6 +4,7 @@ namespace App;
 
 use App\Models\Media;
 use App\Models\Page;
+use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\InlineText;
 use Narvi\Core\Blocks\Violation;
@@ -96,6 +97,8 @@ final class PageWarnings
             }
         }
 
+        array_push($found->warnings, ...self::held($blocks, $registry));
+
         $missing = Media::missing(array_column($found->images, 0));
 
         foreach ($found->images as [$src, $path]) {
@@ -105,6 +108,50 @@ final class PageWarnings
         }
 
         return $found->warnings;
+    }
+
+    /**
+     * The blocks that visitors do not see because no administrator approved them, also inside composites: each type once, at its first place.
+     *
+     * @param  list<stdClass>  $blocks  valid or not
+     * @param  string  $file  what holds them, such as "header"
+     * @return list<Violation>
+     */
+    public static function held(array $blocks, BlockRegistry $registry, string $file = 'page'): array
+    {
+        $held = array_filter($registry->blocks, fn (BlockDefinition $block): bool => $block->isHeld());
+        $found = [];
+        $look = function (stdClass $node, string $path) use (&$look, &$found, $held, $registry): void {
+            foreach ($held as $type => $block) {
+                if (! isset($found[$type]) && ($node->type === $type || $registry->uses($node->type, $type))) {
+                    $found[$type] = $path;
+                }
+            }
+
+            foreach ($node->children as $index => $child) {
+                $look($child, "$path/children/$index");
+            }
+        };
+
+        foreach ($held === [] ? [] : $blocks as $index => $block) {
+            $look($block, "/$index");
+        }
+
+        return array_map(fn (string $type, string $path): Violation => new Violation($file, $path, 'approval', $held[$type]->review === 'refused'
+            ? __('An administrator refused the block ":type", so visitors see nothing in its place, nor the blocks inside it. Use another block, or ask what to change in this one.', ['type' => $type])
+            : __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see nothing in its place, nor the blocks inside it.', ['type' => $type]), $type), array_keys($found), $found);
+    }
+
+    /**
+     * The same for every header and footer of the site.
+     *
+     * @return list<Violation> with the name of the list as the file, as Site::lists() has it
+     */
+    public static function heldInSite(Site $site, BlockRegistry $registry): array
+    {
+        $lists = $site->lists();
+
+        return array_merge([], ...array_map(fn (array $blocks, string $list): array => self::held($blocks, $registry, $list), $lists, array_keys($lists)));
     }
 
     /**
@@ -148,8 +195,8 @@ final class PageWarnings
      */
     private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, ?stdClass $window = null): void
     {
-        // One that is not there, or is of a module that is off, shows nothing.
-        if (! isset($this->registry->blocks[$node->type])) {
+        // One that is not there, or is of a module that is off, shows nothing. Nor does one that no administrator approved: see held().
+        if (! isset($this->registry->blocks[$node->type]) || $this->registry->blocks[$node->type]->isHeld()) {
             return;
         }
 

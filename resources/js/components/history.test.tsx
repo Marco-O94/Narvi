@@ -135,7 +135,7 @@ test('a restore says what it leaves as it is, and a refusal stays when its chang
     const said = screen.querySelector('[role=dialog]')?.textContent;
     expect(said).toContain('Undo “name changed” and the later changes?');
     expect(said).toContain(
-        'Modules, who may publish and languages added since stay as they are.',
+        'Modules, what agents may do and languages added since stay as they are.',
     );
     // What comes back is another section or another screen, from its start.
     expect(said).toContain('"preserveScroll":"errors"');

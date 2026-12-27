@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Models\Page;
+use App\PageWarnings;
 use App\RevisionConflict;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -14,6 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_page_revision')]
@@ -42,7 +44,7 @@ class RestorePageRevision extends NarviTool
             || (is_int($id) && is_int($restore) && (Page::firstWhere('id', $id)?->at($restore)['published_at'] ?? null) !== null);
     }
 
-    public function run(Request $request, PageValidator $validator): ResponseFactory
+    public function run(Request $request, PageValidator $validator, BlockRegistry $registry): ResponseFactory
     {
         $violations = $this->check($request, [
             'id' => ['required', 'integer:strict'],
@@ -80,6 +82,6 @@ class RestorePageRevision extends NarviTool
             $page->save(['summary' => "restored revision $restore"]);
         }
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', ...$this->written($page)]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', ...$this->written($page), 'warnings' => PageWarnings::held($page->blocks, $registry)]);
     }
 }

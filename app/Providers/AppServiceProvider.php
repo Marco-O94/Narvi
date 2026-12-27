@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\DefaultAccountPolicy;
+use App\Models\BlockReview;
 use App\Models\Page;
 use App\Models\Proposal;
 use App\Models\User;
@@ -46,13 +47,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(BlockRegistry::class, fn (): BlockRegistry => BlockRegistry::cached(
+        $this->app->singleton(BlockRegistry::class, fn (): BlockRegistry => BlockReview::of(BlockRegistry::cached(
             $this->app->make(Repository::class),
             base_path('blocks'),
             $this->app->make(LoggerInterface::class),
             storage_path('app/blocks'),
             $this->app->make(Modules::class)->composites(),
-        ));
+        )));
 
         $this->app->bind(Installation::class, fn (): Installation => new Installation(Narvi::root(), Narvi::VERSION, Narvi::fromArchive()));
 
@@ -81,6 +82,8 @@ class AppServiceProvider extends ServiceProvider
             changed: fn () => $this->app->forgetInstance(BlockRegistry::class),
             log: $this->app->make(LoggerInterface::class),
             modules: $this->app->make(Modules::class)->composites(),
+            reviewed: BlockReview::of(...),
+            replaced: BlockReview::ask(...),
         ));
 
         $this->registerModules();

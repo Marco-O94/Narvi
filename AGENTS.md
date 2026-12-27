@@ -14,7 +14,7 @@ An agent builds with the first of these that is enough:
 | --- | --- | --- |
 | Pages, the theme, the settings, composite blocks: JSON | The MCP server, checked on each write, live at once or as a draft | Yes |
 | Behaviour: directives from a closed list, such as "open this window" | The same, as props of blocks. An engine of the repository runs them | No |
-| Markup and style of its own, without script | The MCP server with a scope of its own, off until an administrator turns it on. Filtered, kept inside its block | No |
+| Markup and style of its own, without script | Blocks of kind `markup` through the MCP server, with the scope `admin`, off until an administrator turns it on in the panel. Filtered, kept inside its block, and shown to visitors once an administrator approved exactly that content | Yes |
 | A block with code | A package that waits where no visitor sees it. The source rules check it, and an administrator who saw its source and its preview turns it on | No |
 | Anything else | This repository, behind review and `narvi:verify` | Yes |
 
@@ -94,6 +94,7 @@ Before you call a change done, run the checks that cover it. `composer ci:check`
 | `app/MediaVariants.php`                                | Makes the copies of an uploaded image: smaller ones, one for shared links and the icons. `Media::images()` gives the smaller ones to a page, and `BlockImage` shows them                                                            |
 | `app/MediaUses.php`                                    | Where each image of the library is used, in the core and in the modules, for its details, for a refusal to delete it and for the list of those that nothing uses                                                                                       |
 | `app/Models/Proposal.php`                              | The version of a public page that an agent proposes, until a person accepts or refuses it                                                                                     |
+| `app/Models/BlockReview.php` | Who sent a markup block at runtime and what an administrator said of it, tied to a hash of the content. `BlockRegistry::expand()` leaves out a block that `isHeld()`, for every reader at once, and only `BlockController` answers |
 | `app/Models/Redirect.php`                              | The paths that lead to a page, or that are gone for good. `Page::save(['keep_redirect' => true])` makes one, and `Redirect::add()` one written by hand                                                   |
 | `app/Rules/PagePath.php`                               | Which paths a page may take. `RedirectPath.php` is for the source of a redirect                                                                                                                                                   |
 | `blocks/<namespace>/<name>/`                           | The blocks. `blocks/core/` holds Narvi's own                                                                                                                                  |
@@ -191,6 +192,7 @@ cover Laravel, tests, Inertia, Tailwind, Fortify, Socialite, Wayfinder and MCP: 
 - Weaken, skip or bypass `narvi:verify`. When it fails, fix the block, not the verifier.
 - Let code that AI wrote run for visitors before the checks passed and an administrator approved it. No tool of the MCP server approves a block or turns one on.
 - Run code that AI wrote on the server, or in a page of the panel outside a frame that is isolated from it.
+- Give a tool of the MCP server a way to approve a markup block, or to change a setting of `Site::FOR_A_PERSON`.
 - Accept markup or style from an agent that can run script, load from another address, cover the rest of the page or send a form.
 - Put a text that people read inside markup or code, where the builder and the translation do not reach it.
 - Let anything but a release signed by the project replace the code of Narvi: no setting, variable, option or tool for another address or key, or to skip the signature.

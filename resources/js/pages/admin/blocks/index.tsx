@@ -39,16 +39,20 @@ import { Violations } from '@/components/violations';
 import { cn } from '@/lib/utils';
 import { downloadAll, index, show, unlock } from '@/routes/admin/blocks';
 import { exampleLook } from './example-look';
-import { t, tn } from '@/lib/t';
+import { msg, t, tn } from '@/lib/t';
 
 type Block = {
     type: string;
     source: 'shipped' | 'installed';
     title: string;
     description: string;
+    /** What an administrator said of a markup block that was sent to the site. Null for a block that needs no approval. */
+    review: 'waiting' | 'approved' | 'refused' | null;
     /** Only the first one: the others are on the page of the block. */
     fixtures: { name: string; tree: BlockNode | null }[];
 };
+
+const waitingTitle = msg('Waiting for approval');
 
 const everything = { search: '', source: 'all', kind: 'all' };
 
@@ -92,7 +96,7 @@ export default function BlockCatalogue({
     };
     const field = useRef<HTMLInputElement>(null);
 
-    const groups = findBlocks(
+    const found = findBlocks(
         blocks.filter(
             ({ type }) =>
                 [namespaceOf(type), 'all'].includes(filters.source) &&
@@ -100,7 +104,16 @@ export default function BlockCatalogue({
         ),
         filters.search,
     );
-    const shown = groups.flatMap(({ blocks }) => blocks);
+    const shown = found.flatMap(({ blocks }) => blocks);
+    const isWaiting = ({ review }: Block) => review === 'waiting';
+    // First, because each of them waits for somebody.
+    const groups = [
+        { title: waitingTitle, blocks: shown.filter(isWaiting) },
+        ...found.map(({ title, blocks }) => ({
+            title: title as string,
+            blocks: blocks.filter((block) => !isWaiting(block)),
+        })),
+    ].filter(({ blocks }) => blocks.length > 0);
     const sources = [...new Set(blocks.map(({ type }) => namespaceOf(type)))];
 
     return (
@@ -280,7 +293,13 @@ function BlockTile({ block }: { block: Block }) {
                         </Link>
                     </h3>
                     {block.source === 'installed' && (
-                        <Badge>{t('Installed')}</Badge>
+                        <Badge>
+                            {block.review === 'waiting'
+                                ? t('Waiting for approval')
+                                : block.review === 'refused'
+                                  ? t('Refused')
+                                  : t('Installed')}
+                        </Badge>
                     )}
                 </div>
                 <p className="line-clamp-2 text-sm/6 text-pretty text-muted-foreground">
@@ -333,7 +352,7 @@ function InstallDialog({ isLocked }: { isLocked: boolean }) {
                             <Alert variant="warning" role="note">
                                 <AlertDescription>
                                     {t(
-                                        'A block that is already installed is replaced, and the pages that use it change at once.',
+                                        'A block that is already installed is replaced, and the pages that use it change at once. Visitors see a markup block only after you approve it.',
                                     )}
                                 </AlertDescription>
                             </Alert>
@@ -386,7 +405,9 @@ function FileDrop() {
                 {name && <span aria-hidden="true">{name}</span>}
             </label>
             <p id="package-hint" className="text-xs/5 text-muted-foreground">
-                {t('A .zip of blocks built from other blocks, 2 MB at most.')}
+                {t(
+                    'A .zip of blocks built from other blocks, or of markup blocks, 2 MB at most.',
+                )}
             </p>
             <input
                 id="package"

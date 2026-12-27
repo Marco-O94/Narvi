@@ -57,7 +57,7 @@ class BlockToolsTest extends TestCase
         }}}');
 
         $this->assertSame(
-            ['ok' => true, 'dry_run' => false, 'action' => 'install', 'type' => 'site/gap', 'filled' => []],
+            ['ok' => true, 'dry_run' => false, 'action' => 'install', 'type' => 'site/gap', 'filled' => [], 'warnings' => []],
             json_decode($transport->sent, true)['result']['structuredContent'],
         );
     }

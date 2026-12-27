@@ -67,6 +67,7 @@ type Props = {
         allow_ai_search: boolean;
         allow_ai_training: boolean;
         person_publishes: boolean;
+        agents_send_markup: boolean;
         theme: Theme;
         revision: number;
     };
@@ -97,6 +98,7 @@ const sections: Section[] = [
             'texts',
             'icon',
             'person_publishes',
+            'agents_send_markup',
         ],
     },
     { id: 'theme', title: msg('Theme'), icon: Palette, settings: ['theme'] },
@@ -164,6 +166,7 @@ export default function Site({
         allow_ai_search: site.allow_ai_search,
         allow_ai_training: site.allow_ai_training,
         person_publishes: site.person_publishes,
+        agents_send_markup: site.agents_send_markup,
     });
     // Not the prop: a refused save brings the site as it is now, and what is open here is still based on the old one.
     const [revision, setRevision] = useState(site.revision);
@@ -445,23 +448,44 @@ export default function Site({
                                             icon={Bot}
                                             title={t('AI agents')}
                                         >
-                                            <CheckboxField
-                                                label={t(
-                                                    'Only a person changes what visitors see',
-                                                )}
-                                                hint={t(
-                                                    'Agents can still save drafts and propose changes that you accept or refuse.',
-                                                )}
-                                                checked={
-                                                    form.data.person_publishes
-                                                }
-                                                onChange={(checked) =>
-                                                    form.setData(
-                                                        'person_publishes',
-                                                        checked,
-                                                    )
-                                                }
-                                            />
+                                            <div className="space-y-5">
+                                                <CheckboxField
+                                                    label={t(
+                                                        'Only a person changes what visitors see',
+                                                    )}
+                                                    hint={t(
+                                                        'Agents can still save drafts and propose changes that you accept or refuse.',
+                                                    )}
+                                                    checked={
+                                                        form.data
+                                                            .person_publishes
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'person_publishes',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
+                                                <CheckboxField
+                                                    label={t(
+                                                        'Agents may send markup blocks',
+                                                    )}
+                                                    hint={t(
+                                                        'Drawings and layouts in HTML, SVG and CSS, without script. Visitors see each one only after you approve it under Blocks.',
+                                                    )}
+                                                    checked={
+                                                        form.data
+                                                            .agents_send_markup
+                                                    }
+                                                    onChange={(checked) =>
+                                                        form.setData(
+                                                            'agents_send_markup',
+                                                            checked,
+                                                        )
+                                                    }
+                                                />
+                                            </div>
                                         </SectionCard>
                                     </div>
                                 </CardGrid>

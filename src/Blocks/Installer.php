@@ -38,6 +38,8 @@ final class Installer
      * @param  Closure(): iterable<string, list<stdClass>>  $stored  every stored list of blocks, by owner, such as "page /about"
      * @param  Closure(): void  $changed  called after the installed blocks change
      * @param  array<string, list<string>|null>  $modules  the directories of the composites of each module, by its namespace. Null when it is off
+     * @param  (Closure(BlockRegistry): BlockRegistry)|null  $reviewed  gives each markup block the answer of an administrator. Without it all of them wait
+     * @param  (Closure(array<string, BlockDefinition|null>): void)|null  $replaced  called with the blocks that a change put in place, by type, or null for one that it removed. When it throws, the change is undone
      */
     public function __construct(
         private readonly string $shipped,
@@ -47,6 +49,8 @@ final class Installer
         private readonly LoggerInterface $log,
         private readonly Filesystem $files = new Filesystem,
         private readonly array $modules = [],
+        private readonly ?Closure $reviewed = null,
+        private readonly ?Closure $replaced = null,
     ) {}
 
     /**
@@ -142,11 +146,13 @@ final class Installer
             }
 
             $current = $this->registry();
+            $staged = [];
             $violations = (new Verifier($staging, new BlockLoader(reserved: array_keys($this->modules))))->verify($staging, execute: false, current: $current)->violations;
 
             if ($violations === []) {
-                $staged = BlockRegistry::fromDirectory($staging, $this->log)->blocks;
-                $future = new BlockRegistry([...$current->blocks, ...$staged]);
+                // Read as blocks of a repository, so the markup blocks among them have to be told that they are not.
+                $staged = array_map(fn (BlockDefinition $block): BlockDefinition => $block->kind === 'markup' ? $block->reviewed('waiting') : $block, BlockRegistry::fromDirectory($staging, $this->log)->blocks);
+                $future = $this->review(new BlockRegistry([...$current->blocks, ...$staged]));
                 $after = new PageValidator($future);
 
                 foreach ($pending as $owner => $nodes) {
@@ -168,6 +174,7 @@ final class Installer
 
             if ($violations === [] && ! $dryRun) {
                 $this->publish($staging, array_keys($blocks));
+                $this->replaced === null || ($this->replaced)($staged);
                 ($this->changed)();
             }
 
@@ -196,6 +203,7 @@ final class Installer
 
             if ($violations === [] && ! $dryRun) {
                 $this->move("$this->installed/$type", "$staging/$type");
+                $this->replaced === null || ($this->replaced)([$type => null]);
                 ($this->changed)();
             }
 
@@ -233,7 +241,12 @@ final class Installer
 
     private function registry(): BlockRegistry
     {
-        return BlockRegistry::fromDirectory($this->shipped, $this->log, $this->installed, $this->modules);
+        return $this->review(BlockRegistry::fromDirectory($this->shipped, $this->log, $this->installed, $this->modules));
+    }
+
+    private function review(BlockRegistry $registry): BlockRegistry
+    {
+        return $this->reviewed === null ? $registry : ($this->reviewed)($registry);
     }
 
     private static function isType(string $type): bool

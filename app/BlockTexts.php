@@ -16,7 +16,13 @@ use stdClass;
  */
 final readonly class BlockTexts
 {
-    public function __construct(private BlockRegistry $registry, private LanguageLinks $languages) {}
+    private BlockRegistry $registry;
+
+    public function __construct(BlockRegistry $registry, private LanguageLinks $languages)
+    {
+        // Also those that wait for an approval: their texts are translated before visitors see them.
+        $this->registry = $registry->revealed();
+    }
 
     /**
      * What visitors can read or hear, also in the composites, and where a prop is left out what the component writes in its place.

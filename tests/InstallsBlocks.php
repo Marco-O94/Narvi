@@ -45,6 +45,22 @@ trait InstallsBlocks
     }
 
     /**
+     * The markup block of tests/fixtures/markup.
+     *
+     * @param  array<string, mixed>  $manifest  what to change in it
+     * @return array{'block.json': string, 'fixtures.json': string}
+     */
+    private static function markup(array $manifest = []): array
+    {
+        $directory = base_path('tests/fixtures/markup/site/growth-ring');
+
+        return [
+            'block.json' => (string) json_encode([...(array) json_decode((string) file_get_contents("$directory/block.json")), ...$manifest]),
+            'fixtures.json' => (string) file_get_contents("$directory/fixtures.json"),
+        ];
+    }
+
+    /**
      * A composite around core/heading, with one required prop "text".
      *
      * @param  array<string, mixed>  $manifest

@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Administration;
+use App\PageWarnings;
 use App\RevisionConflict;
 use App\Site;
 use App\SiteFrame;
@@ -17,12 +18,13 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_site')]
-#[Description('Change the name, the language, the header, the footer and what else every page of the site shares. Only the arguments you send change, but header and footer are each replaced as a whole. It needs the revision you read: when the site has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_site_revisions. There is no draft: visitors see the change at once, on every page. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another. "filled" lists what blocks sent without an id, a version or children got, and "warnings" the "texts" that translate nothing.')]
+#[Description('Change the name, the language, the header, the footer and what else every page of the site shares. Only the arguments you send change, but header and footer are each replaced as a whole. It needs the revision you read: when the site has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_site_revisions. There is no draft: visitors see the change at once, on every page. When anything is not valid nothing is saved and the violations found are returned: fixing one can reveal another. "filled" lists what blocks sent without an id, a version or children got, and "warnings" the "texts" that translate nothing, and the blocks that an administrator has to approve before visitors see them.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -65,14 +67,19 @@ class SaveSite extends NarviTool implements Administration
         ];
     }
 
-    public function run(Request $request, PageValidator $validator, SiteFrame $frame): ResponseFactory
+    public function run(Request $request, PageValidator $validator, SiteFrame $frame, BlockRegistry $registry): ResponseFactory
     {
+        $forAPerson = array_intersect(Site::FOR_A_PERSON, array_keys($request->all()));
+
+        if ($forAPerson !== []) {
+            return $this->refuse(array_values(array_map(fn (string $name): Violation => new Violation('arguments', "/$name", 'person', "Only a person changes \"$name\", and nothing was written. Tell the user: an administrator finds it in the admin panel, under Site, Identity, AI agents. Leave it out to change the rest."), $forAPerson)));
+        }
+
         $this->trim($request, ['name', 'description', 'language', 'google_verification', 'bing_verification']);
 
         $violations = $this->check($request, [
             'revision' => ['required', 'integer:strict'],
-            // Whether a person publishes is for a person to say.
-            ...array_map(fn (array $rules): array => ['sometimes', ...$rules], Arr::except(Site::rules(), 'person_publishes')),
+            ...array_map(fn (array $rules): array => ['sometimes', ...$rules], Arr::except(Site::rules(), Site::FOR_A_PERSON)),
             'header' => [],
             'footer' => [],
             'languages' => [],
@@ -115,7 +122,7 @@ class SaveSite extends NarviTool implements Administration
         $dryRun = $request->get('dry_run', false);
         $revision = $dryRun ? $site->revision : $site->save($values);
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'update', 'changed' => array_keys($values), 'revision' => $revision, 'filled' => $filled, 'warnings' => self::unused($sent, $site->with($values), $frame)]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'update', 'changed' => array_keys($values), 'revision' => $revision, 'filled' => $filled, 'warnings' => [...self::unused($sent, $site->with($values), $frame), ...PageWarnings::heldInSite($site->with($values), $registry)]]);
     }
 
     /**

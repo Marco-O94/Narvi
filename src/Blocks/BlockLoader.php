@@ -109,6 +109,9 @@ final class BlockLoader
             actions: $manifest->actions ?? [],
             written: $drawing === null ? null : (object) ['markup' => $manifest->markup, 'style' => $manifest->style ?? ''],
             drawing: $drawing,
+            // Of what was read here, and not of the files again: another process may replace them.
+            hash: $drawing === null ? null : hash('sha256', json_encode([$manifest, $fixtures], JSON_THROW_ON_ERROR)),
+            review: $drawing === null || ! $installed ? null : 'waiting',
         );
     }
 
@@ -165,7 +168,7 @@ final class BlockLoader
         $namespace = strstr($manifest->type, '/', before_needle: true);
 
         return match (true) {
-            $namespace === 'core' => [new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi.', $manifest->type)],
+            $namespace === 'core' => [new Violation(self::MANIFEST, '/type', 'namespace', 'The "core" namespace is for the blocks shipped with Narvi. Use "site".', $manifest->type)],
             in_array($namespace, $this->reserved, true) => [new Violation(self::MANIFEST, '/type', 'namespace', "The \"$namespace\" namespace is for the blocks of the module \"$namespace\".", $manifest->type)],
             default => [],
         };

@@ -56,7 +56,8 @@ You can make nearly any design with JSON. Follow this order, and stop at the fir
 2. **Ready-made blocks.** `core/hero`, `core/feature-grid`, `core/card` and the others of `list_blocks`.
 3. **Layout blocks.** `core/box`, `core/stack`, `core/grid`, `core/styled-text` and `core/badge` inside a `core/section`, for what no ready-made block shows.
 4. **Your own composites**, sent [in the same call as the page](#design-something-new). There is nothing to install first.
-5. **Code, only for behaviour** that no block has, such as a cart. You cannot add it here: tell the user that a developer must write a primitive block in the
+5. **A markup block**, for a drawing or a layout that no block and no composite can show, such as an illustration, a diagram or parts that overlap in their own way. Never for behaviour, and only where the site allows it: see [Draw something of its own](#draw-something-of-its-own).
+6. **Code, only for behaviour** that no block has, such as a cart. You cannot add it here: tell the user that a developer must write a primitive block in the
    repository, with the `narvi-create-block` skill and a review. Never fake it with something that only looks like it.
 
 ## Set the look
@@ -344,6 +345,18 @@ Send the definitions in `composites` of `save_page`, up to 10. It needs the scop
 
 `tests/fixtures/composites/site/` in the repository of Narvi has a pricing table, an opening beside an image and a row of logos to start from.
 
+## Draw something of its own
+
+A markup block is HTML, SVG and CSS from closed lists, without script. Use it last: a person has to approve each one, and visitors see **nothing in its place** until then.
+
+1. **Look at `agents_send_markup` in `get_site`.** While it is `false` a markup block is refused with the rule `markup`. Do not look for a way around it: build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send markup blocks**.
+2. **Write the block** as the `narvi-create-block` skill says, steps 4 to 6: `kind` `markup`, with `markup` and `style`. Every text that people read, every link and every image is a prop, written `{{name}}`. Colours and fonts come from the variables of the theme.
+3. **Send it** in `composites` of `save_page`, like a composite, or with `install_block` for the header or the footer. It needs the scope `admin`. Try `dry_run: true` first.
+4. **Tell the user what waits.** `install_block` gives a `review_url`; after `save_page` it is the page of the block under Blocks in the admin panel. An administrator looks at it there and approves or refuses it. No tool can. The warning `approval` stays until then, and nothing else is wrong with the page.
+5. **Make the page work without it.** Say in words what the drawing shows, and keep the page a draft when it makes no sense without. `review` in `list_blocks` says when it is `approved`.
+
+Never replace a markup block that visitors see: it disappears from every page until the new content is approved. Send the new one under another type, and put it in the pages after the approval. When one is `refused`, ask the user what to change: the same content sent again stays refused.
+
 ## The header and the footer
 
 They belong to the site, not to a page: set them **once** with `save_site`, and every page shows them, except those with `layout: "blank"`. The rules are in
@@ -567,6 +580,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `texts`               | The `texts` of `save_site` have another shape than `{"en": {"text": "translation"}}`, or name a language that the site does not have                                                      |
 | `path`                | The application now uses the path of the page. Ask the user for another, then save                                                                                                        |
 | `forbidden`           | The access token does not allow the tool. Do not try again: tell the user which scope the message names                                                                                   |
+| `markup`              | The site takes no markup block from an agent. [Build it without, and tell the user](#draw-something-of-its-own)                                                                           |
 | `person`              | The site leaves this to a person. [Propose it, or tell the user what to do](#when-a-person-publishes)                                                                                     |
 | `internal`            | Not your data. Tell the user to check the log of the application, the database and that `storage/`, with the audit log, can be written                                                    |
 | any other, on `props` | Compare the value with the schema from `get_block`                                                                                                                                        |

@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Mcp\Administration;
+use App\PageWarnings;
 use App\RevisionConflict;
 use App\Site;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -15,6 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_site_revision')]
@@ -34,7 +36,7 @@ class RestoreSiteRevision extends NarviTool implements Administration
         ];
     }
 
-    public function run(Request $request, PageValidator $validator): ResponseFactory
+    public function run(Request $request, PageValidator $validator, BlockRegistry $registry): ResponseFactory
     {
         $violations = $this->check($request, [
             'restore' => ['required', 'integer:strict'],
@@ -63,6 +65,6 @@ class RestoreSiteRevision extends NarviTool implements Administration
         $dryRun = $request->get('dry_run', false);
         $revision = $dryRun ? $site->revision : $site->save($values, "restored revision $restore");
 
-        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', 'revision' => $revision]);
+        return Response::structured(['ok' => true, 'dry_run' => $dryRun, 'action' => 'restore', 'revision' => $revision, 'warnings' => PageWarnings::heldInSite($site->with($values), $registry)]);
     }
 }

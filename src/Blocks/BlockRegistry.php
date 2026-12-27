@@ -167,7 +167,25 @@ final readonly class BlockRegistry
     }
 
     /**
-     * What the builder of the admin panel needs to know about each block.
+     * The same blocks, with what $answer says of each one that needs an approval. Until then each of those waits.
+     *
+     * @param  Closure(BlockDefinition): ('waiting'|'approved'|'refused')  $answer
+     */
+    public function reviewed(Closure $answer): self
+    {
+        return new self(array_map(fn (BlockDefinition $block): BlockDefinition => $block->review === null ? $block : $block->reviewed($answer($block)), $this->blocks), $this->schemas);
+    }
+
+    /**
+     * The same blocks as if all were approved: for who translates them, and for the preview of an administrator. Never for visitors.
+     */
+    public function revealed(): self
+    {
+        return $this->reviewed(fn (): string => 'approved');
+    }
+
+    /**
+     * What the builder of the admin panel needs to know about each block that an author can use.
      *
      * @return list<array<string, mixed>>
      */
@@ -185,7 +203,7 @@ final readonly class BlockRegistry
             ...$block->drawing === null ? [] : ['drawing' => $block->drawing],
             ...$block->data === null ? [] : ['data' => $block->data->source],
             ...$block->actions === [] ? [] : ['actions' => $block->actions],
-        ], array_values($this->blocks));
+        ], array_values(array_filter($this->blocks, fn (BlockDefinition $block): bool => ! $block->isHeld())));
     }
 
     /**
@@ -328,14 +346,15 @@ final readonly class BlockRegistry
      * Replace every composite under an instance by its tree, leaving primitives and markup blocks, each with its drawing.
      *
      * Call it only on instances that passed check(), but for blocks that are not there: each becomes what answer() leaves of
-     * a block without an answer. Only the blocks that an action can have as its target keep their id.
+     * a block without an answer. So does one that no administrator approved, with nothing of it left. Only the blocks that an action can have as its target keep their id.
      */
     public function expand(stdClass $node): stdClass
     {
         $block = $this->blocks[$node->type] ?? null;
 
-        if ($block === null) {
-            return (object) ['type' => $node->type, 'props' => new stdClass, 'children' => [], 'data' => null];
+        if ($block === null || $block->isHeld()) {
+            // No block has an empty type, so whoever reads the tree finds nothing of one that is held, not even its name.
+            return (object) ['type' => $block === null ? $node->type : '', 'props' => new stdClass, 'children' => [], 'data' => null];
         }
 
         if ($block->tree !== null) {

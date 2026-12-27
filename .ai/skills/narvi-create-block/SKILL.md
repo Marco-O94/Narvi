@@ -33,7 +33,10 @@ Use the MCP tool `install_block` only for a block without a page: one for the he
 pages use already (`block` and `fixtures` are the content of the two files):
 
 1. Call it with `dry_run: true` and fix every violation. It makes the checks of `narvi:verify` that run no code.
-2. Call it without `dry_run`. Pages can use the block at once.
+2. Call it without `dry_run`. Pages can use a composite at once.
+
+A markup block on a running site is refused with the rule `markup` until an administrator turns on "Agents may send markup blocks" in the panel, under Site, Identity. It then waits: visitors see nothing in its place until an administrator approves it at the `review_url` of the answer, and each new content waits again.
+No tool does either: tell the user. To change one that visitors see, install the new one under another type. In the repository it needs no approval.
 
 Skip steps 3 and 7. The type cannot be in `core` or in the namespace of a module, or be one that ships in `blocks/`, and every block in the tree must be
 installed already. To change the block, install the same type again: that is refused when a stored page, or the

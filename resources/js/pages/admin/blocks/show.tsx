@@ -1,8 +1,10 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
+    CodeXml,
     Download,
     Info,
     ListTree,
+    ShieldCheck,
     SlidersHorizontal,
     Trash2,
 } from 'lucide-react';
@@ -19,6 +21,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CopyField } from '@/components/copy-field';
 import { Appear } from '@/components/motion';
 import { Page, PageHeader } from '@/components/page';
+import { RelativeTime } from '@/components/relative-time';
 import { SectionCard } from '@/components/section-card';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -34,11 +37,25 @@ import {
 import { UsedIn } from '@/components/used-at';
 import type { Use } from '@/components/used-at';
 import { cn } from '@/lib/utils';
-import { download, index, show, unlock } from '@/routes/admin/blocks';
+import { download, example, index, show, unlock } from '@/routes/admin/blocks';
 import { exampleLook } from './example-look';
-import { t } from '@/lib/t';
+import { t, tx } from '@/lib/t';
 
 type Fixture = { name: string; tree: BlockNode | null };
+
+/** What an administrator said of a markup block that was sent to the site, and who sent it. */
+type Review = {
+    state: 'waiting' | 'approved' | 'refused';
+    /** Of the content on this screen: the answer is for that and nothing else. */
+    hash: string;
+    user: string | null;
+    token: string | null;
+    local: boolean;
+    /** Null when somebody put the block on the disk. */
+    sentAt: string | null;
+    reviewer: string | null;
+    reviewedAt: string | null;
+};
 
 type Block = {
     type: string;
@@ -51,6 +68,10 @@ type Block = {
     data: string | null;
     /** What a composite is made of, with {"$bind": "name"} where one of its settings goes. */
     tree: BlockNode | null;
+    /** Of a markup block, as its author wrote it. */
+    written: { markup: string; style: string } | null;
+    /** Null for a block that needs no approval. */
+    review: Review | null;
     fixtures: Fixture[];
 };
 
@@ -123,17 +144,157 @@ export default function BlockDetail({
                 }
             />
 
+            {block.review && (
+                <Approval
+                    type={block.type}
+                    review={block.review}
+                    canManage={canManage}
+                    isLocked={isLocked}
+                />
+            )}
+
             {/* Without the key, another block would open on the example chosen for this one. */}
-            <Examples key={block.type} block={block} />
+            <Examples key={block.type} block={block} canManage={canManage} />
 
             <div className="grid items-start gap-6 xl:grid-cols-[2fr_1fr]">
-                <div className="space-y-6 empty:hidden">
+                <div className="min-w-0 space-y-6 empty:hidden">
                     <Settings schema={block.props} />
+                    {block.written && <Written {...block.written} />}
                     {block.tree && <MadeOf tree={block.tree} parts={parts} />}
                 </div>
                 <About block={block} parts={parts} usages={usages} />
             </div>
         </Page>
+    );
+}
+
+function Approval({
+    type,
+    review,
+    canManage,
+    isLocked,
+}: {
+    type: string;
+    review: Review;
+    canManage: boolean;
+    isLocked: boolean;
+}) {
+    const [open, setOpen] = useState(usePage().flash.unlocked === 'approve');
+    const button = useRef<HTMLButtonElement>(null);
+    const { state, hash, user, token, reviewer } = review;
+    const answered = { ...route(type), hash };
+
+    return (
+        <SectionCard
+            icon={ShieldCheck}
+            title={t(
+                state === 'waiting'
+                    ? 'Waiting for approval'
+                    : state === 'approved'
+                      ? 'Approved'
+                      : 'Refused',
+            )}
+            description={
+                review.sentAt === null
+                    ? t('Nobody knows who put it on this site.')
+                    : tx(
+                          user
+                              ? token
+                                  ? 'Sent :when by :user with the token “:token”'
+                                  : 'Sent :when by :user'
+                              : token
+                                ? 'Sent :when by a deleted account with the token “:token”'
+                                : review.local
+                                  ? 'Sent :when by the local agent'
+                                  : 'Sent :when by a deleted account',
+                          {
+                              when: <RelativeTime date={review.sentAt} />,
+                              user,
+                              token,
+                          },
+                      )
+            }
+        >
+            <div className="space-y-4">
+                <p className="max-w-prose text-sm/6 text-pretty">
+                    {state === 'waiting'
+                        ? t(
+                              'Visitors see nothing in its place. Look at each example in the three widths and read the markup and the style, then approve it only if you want every visitor to see it.',
+                          )
+                        : state === 'approved'
+                          ? t(
+                                'Visitors see it on the pages that use it. The approval is for this content: when somebody replaces the block, it waits again.',
+                            )
+                          : t('Visitors see nothing in its place.')}
+                </p>
+                {state !== 'waiting' && review.reviewedAt && (
+                    <p className="text-sm/6 text-muted-foreground">
+                        {tx(
+                            reviewer
+                                ? 'Answered :when by :user'
+                                : 'Answered :when by a deleted account',
+                            {
+                                when: <RelativeTime date={review.reviewedAt} />,
+                                user: reviewer,
+                            },
+                        )}
+                    </p>
+                )}
+                {canManage && (
+                    <div className="flex flex-wrap gap-2">
+                        {state !== 'approved' &&
+                            (isLocked ? (
+                                <Button asChild>
+                                    <Link
+                                        href={unlock(route(type), {
+                                            query: { for: 'approve' },
+                                        })}
+                                    >
+                                        {t('Approve')}
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <ConfirmDialog
+                                    open={open}
+                                    onOpenChange={setOpen}
+                                    trigger={
+                                        <Button ref={button}>
+                                            {t('Approve')}
+                                        </Button>
+                                    }
+                                    title={t('Approve this block?')}
+                                    description={t(
+                                        'Visitors see it at once on the public pages that use it, and authors find it in the builder.',
+                                    )}
+                                    confirmLabel={t('Approve')}
+                                    // Nothing had it before a dialog that is open from the start.
+                                    focusAfter={button}
+                                    form={BlockController.approve.form(
+                                        answered,
+                                    )}
+                                />
+                            ))}
+                        {state !== 'refused' && (
+                            <ConfirmDialog
+                                trigger={
+                                    <Button variant="outline">
+                                        {t('Refuse')}
+                                    </Button>
+                                }
+                                title={t('Refuse this block?')}
+                                description={t(
+                                    'Visitors see nothing in its place, and authors do not find it in the builder. It stays here, and you can still approve it.',
+                                )}
+                                confirmLabel={t('Refuse')}
+                                form={BlockController.refuseReview.form(
+                                    answered,
+                                )}
+                            />
+                        )}
+                    </div>
+                )}
+            </div>
+        </SectionCard>
     );
 }
 
@@ -195,7 +356,8 @@ function Remove({
     );
 }
 
-function Examples({ block }: { block: Block }) {
+function Examples({ block, canManage }: { block: Block; canManage: boolean }) {
+    const isHeld = block.review !== null && block.review.state !== 'approved';
     const typical = block.fixtures.filter((fixture) => !isLimit(fixture));
     const limits = block.fixtures.filter(isLimit);
     const [name, setName] = useState([...typical, ...limits][0]?.name);
@@ -248,7 +410,18 @@ function Examples({ block }: { block: Block }) {
                 className="max-h-[70svh] overflow-auto bg-muted p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset md:p-8"
             >
                 <Appear key={name}>
-                    {nodes ? (
+                    {isHeld && canManage && name ? (
+                        // A page of the public site, so that nothing of the panel is around what nobody approved yet.
+                        <iframe
+                            src={example.url(route(block.type), {
+                                query: { example: name },
+                            })}
+                            title={t('Preview')}
+                            sandbox="allow-scripts allow-same-origin"
+                            style={{ width }}
+                            className="mx-auto h-[60svh] max-w-full bg-background"
+                        />
+                    ) : nodes ? (
                         <BlockStage
                             tree={nodes}
                             width={width}
@@ -257,7 +430,9 @@ function Examples({ block }: { block: Block }) {
                     ) : (
                         <p className="max-w-prose text-sm/6 text-muted-foreground">
                             {t(
-                                'This example has no preview. A block it uses is missing or has changed, or the examples of this block are too large together.',
+                                isHeld
+                                    ? 'Only an administrator sees the preview of a block that is not approved.'
+                                    : 'This example has no preview. A block it uses is missing or has changed, or the examples of this block are too large together.',
                             )}
                         </p>
                     )}
@@ -398,6 +573,43 @@ function defaultText({ default: value }: PropSchema): ReactNode {
         <span className="font-mono text-[0.8125rem]/6 wrap-anywhere">
             {typeof value === 'string' ? value : JSON.stringify(value)}
         </span>
+    );
+}
+
+/** The source of a markup block, to read before it is approved. */
+function Written({ markup, style }: { markup: string; style: string }) {
+    return (
+        <SectionCard
+            icon={CodeXml}
+            title={t('Markup and style')}
+            description={t(
+                'What the block draws. {{name}} is where the value of a setting goes.',
+            )}
+        >
+            <div className="space-y-5">
+                {[
+                    [t('Markup'), markup],
+                    [t('Style'), style],
+                ].map(
+                    ([title, source]) =>
+                        source !== '' && (
+                            <div key={title} className="space-y-1.5">
+                                <h3 className="text-sm/6 font-medium">
+                                    {title}
+                                </h3>
+                                <pre
+                                    // It scrolls, and holds nothing that takes the focus.
+                                    tabIndex={0}
+                                    aria-label={title}
+                                    className="max-h-96 overflow-auto rounded-md bg-muted p-3 font-mono text-[0.8125rem]/5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                >
+                                    {source}
+                                </pre>
+                            </div>
+                        ),
+                )}
+            </div>
+        </SectionCard>
     );
 }
 

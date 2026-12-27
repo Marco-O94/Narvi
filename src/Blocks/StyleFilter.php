@@ -273,7 +273,7 @@ final class StyleFilter
                 self::refuse('A block does not change a variable of the theme. Choose another name.', $name);
             }
         } elseif (preg_match(self::PROPERTIES, $name = strtolower($name)) !== 1) {
-            self::refuse('A markup block cannot set this property.', $name);
+            self::refuse('A markup block cannot set this property. Leave it out, and reach the look with others.', $name);
         }
 
         return (str_starts_with($name, '--') ? $this->variable($name) : $name).':'.trim($this->value($name, $tokens)).';';
@@ -294,7 +294,7 @@ final class StyleFilter
                     : self::refuse('A text that people read is a prop, and never part of the style.', $text),
                 $kind === 'hash' => ctype_xdigit(substr($text, 1)) ? $text : self::refuse('This is not a colour.', $text),
                 $kind === 'reference' => 'url('.$this->id($text).')',
-                $kind === 'function' => preg_match(self::FUNCTIONS, strtolower($text)) === 1 ? "$text(" : self::refuse('A markup block cannot use this function of CSS.', "$text()"),
+                $kind === 'function' => preg_match(self::FUNCTIONS, strtolower($text)) === 1 ? "$text(" : self::refuse('A markup block cannot use this function of CSS. A value has colours, gradients, calculations, transforms, filters, shapes, var() of the theme and url(#id) of this block.', "$text()"),
                 $kind === 'name' && str_starts_with($text, '--') => $this->variable($text),
                 $kind === 'name' && in_array($name, ['animation', 'animation-name'], true) => $this->animation($text),
                 $kind === 'name', $kind === 'sign' && str_contains(',/()[]+-*', $text) => $text,
@@ -315,7 +315,7 @@ final class StyleFilter
         return match (true) {
             in_array(substr($name, 2), self::THEME, true) => $name,
             isset($this->variables[$name]) => "--$this->prefix".substr($name, 2),
-            default => self::refuse('This variable is not one of the theme, and the style does not set it.', $name),
+            default => self::refuse(sprintf('This variable is not one of the theme, and the style does not set it. Set it in the style, or use one of the theme: %s.', '--'.implode(', --', self::THEME)), $name),
         };
     }
 
@@ -353,7 +353,7 @@ final class StyleFilter
                 $css .= match (true) {
                     $after === 'name' && preg_match(self::PSEUDO, strtolower($name)) === 1 => $colons.$name,
                     $after === 'function' && preg_match(self::PSEUDO_FUNCTIONS, strtolower($name)) === 1 => "$colons$name(",
-                    default => self::refuse('A markup block cannot use this in a selector.', $colons.$name),
+                    default => self::refuse('A markup block cannot use this in a selector. It takes elements, classes, ids and states such as :hover, :first-child and ::before.', $colons.$name),
                 };
             } elseif ($text === '.' && $after === 'name') {
                 // As the browser writes the classes of a markup block, so that none is one of the site.
@@ -363,7 +363,7 @@ final class StyleFilter
                 $css .= match (true) {
                     $kind === 'hash' => $this->id(substr($text, 1)),
                     $kind === 'space', $kind === 'name', $kind === 'number', $kind === 'sign' && str_contains('*>+~,)', $text) => $text,
-                    default => self::refuse('A markup block cannot use this in a selector.', $text),
+                    default => self::refuse('A markup block cannot use this in a selector. It takes elements, classes, ids and states such as :hover, :first-child and ::before.', $text),
                 };
             }
         }

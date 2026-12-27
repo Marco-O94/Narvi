@@ -348,6 +348,18 @@ With `"children": ["*"]`, or a list of types, the markup has one `<slot></slot>`
 - The style stops there, and so does what a text inherits: a block inside has the colour, the font and the size that it has anywhere else in the site. For a dark surface put the markup block in a `core/section` with the background `primary`, and do not paint one behind the slot.
 - The blocks stand in the element around the slot: with `display: grid; gap: 1rem` there they have that space.
 
+### The approval
+
+A markup block that came in [at runtime](#installing-blocks-at-runtime), from an agent or as a package, is **`waiting`** until an administrator approves it on its page under **Blocks**. One in the repository, in `blocks/` or in a module, needs none: the
+repository is its review.
+
+- **Visitors get nothing of it.** The block, what it holds and its name are left out of the page, its Markdown, its structured data and what the server renders, also inside a composite, a header or a footer. A section that holds nothing else goes too.
+- **A page that uses one can be saved and published.** The builder says that the block has to be approved, and the tools of the [MCP server](mcp.md#a-markup-block) return the warning `approval`. The builder does not offer the block to authors before.
+- **The page of the block** shows an administrator each example in a frame, which is a page of the public site with nothing of the panel, the markup and the style as they were written, and who sent them and when. **Approve** asks for the password. **Refuse** does not, and works on an approved block too: it is the way to take one away from
+  visitors at once. A refused block stays there and can still be approved, or removed when nothing uses it.
+- **The approval is for the exact content** of `block.json` and `fixtures.json`, by its hash. Replaced by any other, the block waits again, and visitors lose it until the next answer: to change one that they see, install the new one under another type. The same content sent again keeps its answer. After a removal it waits when it comes back.
+- The answers are in the table `block_reviews`, by `App\Models\BlockReview`, and the files in `storage/app/blocks/`. A file changed there by hand, or restored without the database, waits too. Two sites that share the files each have their own answers.
+
 ### Limits
 
 | Limit               | Value                                                                 |
@@ -980,8 +992,8 @@ There are three ways in, and all go through `Narvi\Core\Blocks\Installer`:
 - the **Blocks** page of the admin panel, `/admin/blocks`, which takes a package. Every approved user sees the
   catalogue and downloads installed blocks. Each block has a page of its own, `/admin/blocks/<namespace>/<name>`, with
   its examples, its settings, the tree of a composite to read, and where it is used. Only an administrator installs and removes, after confirming their password, which
-  is asked for before the window opens. A block that something uses cannot be removed;
-- the `install_block` and `remove_block` tools of the [MCP server](mcp.md);
+  is asked for before the window opens. A block that something uses cannot be removed. A markup block then waits for [the approval](#the-approval);
+- the `install_block` and `remove_block` tools of the [MCP server](mcp.md), which take a markup block only where [an administrator allows it](mcp.md#a-markup-block);
 - `composites` of its tool `save_page`, which saves a page together with the blocks it needs: see [Composites with a page](mcp.md#composites-with-a-page).
 
 An installed block is stored in `storage/app/blocks/<namespace>/<name>/`, outside the repository: include it in the
@@ -1007,7 +1019,7 @@ rules are added:
 `header` or `footer` for those of the site.
 
 - A package is installed whole or not at all.
-- Installing a type that is already installed replaces it, and the pages that use it change at once. It is refused when
+- Installing a type that is already installed replaces it, and the pages that use it change at once: with a markup block they show nothing in its place until it is approved again. It is refused when
   another block, a stored page, or the header or footer of the site, that was valid would no longer be: the version is still `1`, so what is stored must
   keep working.
 - Accessibility and rendering are not checked, because nothing is run. Look at the examples in the catalogue: it shows

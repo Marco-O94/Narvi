@@ -66,6 +66,13 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
     Route::get('blocks/{namespace}/{name}', [BlockController::class, 'show'])->name('blocks.show');
     Route::get('blocks/{namespace}/{name}/package', [BlockController::class, 'download'])->name('blocks.download');
 
+    Route::middleware('can:administer')->group(function () {
+        // It draws what nobody approved yet.
+        Route::get('blocks/{namespace}/{name}/example', [BlockController::class, 'example'])->name('blocks.example');
+        // Without the password, which only an approval asks for: it takes a block away from visitors.
+        Route::delete('blocks/{namespace}/{name}/review/{hash}', [BlockController::class, 'refuseReview'])->name('blocks.refuse');
+    });
+
     Route::get('ai', AiController::class)->name('ai');
 
     Route::middleware('can:administer')->group(function () {
@@ -108,6 +115,7 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
         Route::get('blocks-unlock/{namespace?}/{name?}', [BlockController::class, 'unlock'])->name('blocks.unlock');
         Route::post('blocks', [BlockController::class, 'store'])->name('blocks.store');
         Route::delete('blocks/{namespace}/{name}', [BlockController::class, 'destroy'])->name('blocks.destroy');
+        Route::post('blocks/{namespace}/{name}/review/{hash}', [BlockController::class, 'approve'])->name('blocks.approve');
     });
 
     // A module can change what visitors see, who may register and what an agent may do.

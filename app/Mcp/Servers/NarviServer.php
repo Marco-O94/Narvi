@@ -73,7 +73,7 @@ use Throwable;
 #[Name('Narvi')]
 #[Version(Narvi::VERSION)]
 #[Instructions(<<<'MARKDOWN'
-    Narvi is a CMS. A page is a list of blocks, and you build it with JSON only: never HTML, CSS or code.
+    Narvi is a CMS. A page is a list of blocks, and you build it with JSON only: never code. HTML and CSS go only in a block of kind "markup", where the site allows it.
 
     To build a page:
     1. list_blocks: see which blocks are installed.
@@ -87,7 +87,8 @@ use Throwable;
     1. save_theme: colours, fonts, corners, spacing and texture, for the whole site.
     2. Compose with the blocks there are. For what no ready-made block shows, use core/box, core/stack, core/grid, core/styled-text and core/badge inside a core/section. A photo behind a text is the "backgroundImage" of a core/section or a core/box.
     3. When such a part repeats or deserves a name, define it as a composite block, which is a JSON tree of other blocks, and send its definition in "composites" of the same save_page call that uses it. No separate install. validate_page takes them too.
-    4. Tabs, a window that opens over the page, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
+    4. For a drawing or a layout that neither shows, and only while "agents_send_markup" in get_site is true, write a block of kind "markup": HTML, SVG and CSS from closed lists, sent with "composites" or install_block. Visitors see nothing in its place until an administrator approves it in the admin panel, and each new content waits again: tell the user, and say what the page is without it. No tool approves a block or changes that setting. While it is false, do without, and tell the user what is missing.
+    5. Tabs, a window that opens over the page, a gallery, a carousel, a map, a countdown and icons are blocks: see list_blocks. Only other behaviour, such as a cart, needs code. You cannot add it here: say so to the user.
 
     To link to a part of a page, give a core/box around it an "anchor", such as "prices", and link to "/services#prices". An email address or a phone number is a core/styled-text with an "href" such as "mailto:info@example.com".
 
@@ -119,7 +120,7 @@ use Throwable;
 
     delete_page moves a page to the trash for 30 days: list_deleted_pages shows it and restore_deleted_page brings it back. purge_deleted_page removes it for good, so call it only when the user asks.
 
-    install_block adds or replaces one composite block without a page, such as one for the header or the footer. It cannot add new markup or behaviour. remove_block removes it again.
+    install_block adds or replaces one composite or markup block without a page, such as one for the header or the footer. It cannot add behaviour. remove_block removes it again.
 
     get_updates says whether a newer release of Narvi is available. You cannot install one: tell the user, who does it in the admin panel, under Updates.
 
