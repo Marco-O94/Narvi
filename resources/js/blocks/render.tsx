@@ -1,11 +1,13 @@
 import type { ComponentType, ReactNode } from 'react';
 import { BlockId } from '@/blocks/actions';
+import { filled } from '@/blocks/inside';
+import type { Place } from '@/blocks/inside';
 import { MarkupBlock } from '@/blocks/markup';
 import type { Drawing } from '@/blocks/markup';
 import { SentBlock } from '@/blocks/sent';
 
 /** A block after composites are expanded on the server: a primitive or a markup block. */
-export type BlockNode = {
+export type BlockNode = Place & {
     /** Only of a block that an action can have as its target. */
     id?: string;
     type: string;
@@ -68,7 +70,10 @@ export function RenderBlock({
 
     if (!Component && node.fallback !== undefined) {
         const fallback = node.fallback && (
-            <RenderBlock node={node.fallback} components={components} />
+            <RenderBlock
+                node={filled(node.fallback, node.children)}
+                components={components}
+            />
         );
 
         return node.file ? (

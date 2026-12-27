@@ -11,5 +11,11 @@
         "properties": {}
     },
     "children": ["*"],
-    "actions": ["next", "previous"]
+    "actions": ["next", "previous"],
+    "fallback": {
+        "type": "site/still-row",
+        "version": 1,
+        "props": {},
+        "children": [{ "$bind": "children" }]
+    }
 }

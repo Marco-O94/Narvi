@@ -1,3 +1,5 @@
+import { filled } from '@/blocks/inside';
+import type { Place } from '@/blocks/inside';
 import type { BlockNode } from '@/blocks/render';
 import { fits, schemaType } from '@/components/blocks/schema';
 import type { Props, PropSchema } from '@/components/blocks/schema';
@@ -5,7 +7,7 @@ import { retarget, typeOf } from '@/components/blocks/tree';
 import type { BlockType } from '@/components/blocks/tree';
 
 /** A part of a composite or of a fallback, ready to draw: a primitive or a markup block. */
-export type Part = {
+export type Part = Place & {
     /** Only of a block that an action can have as its target. */
     id?: string;
     type: string;
@@ -47,11 +49,16 @@ export function expand(
         slot?: string;
         type: string;
         props: Props;
+        /** Left out, the fallback keeps the place for them. */
         children?: BlockNode[];
-    },
+    } & Place,
     catalogue: BlockType[],
     depth = 0,
 ): Part | null {
+    if (node.$bind) {
+        return placeOf(node);
+    }
+
     const definition = typeOf(catalogue, node.type);
 
     // As deep as the server allows: a composite may contain itself until the server refuses it.
@@ -60,35 +67,47 @@ export function expand(
     }
 
     const tree = treeOf(definition);
+    const children = node.children?.map((child) =>
+        expand(child, catalogue, depth + 1),
+    );
 
-    if (!tree) {
-        const children = (node.children ?? []).map((child) =>
-            expand(child, catalogue, depth + 1),
-        );
-
-        return children.includes(null)
-            ? null
-            : {
-                  ...(definition.actions && { id: node.id }),
-                  ...(node.slot !== undefined && { slot: node.slot }),
-                  type: node.type,
-                  props: node.props,
-                  children: children as Part[],
-                  origins: {},
-              };
+    if (children?.includes(null)) {
+        return null;
     }
 
-    const part = bind(
+    if (!tree) {
+        return {
+            ...(definition.actions && { id: node.id }),
+            ...(node.slot !== undefined && { slot: node.slot }),
+            type: node.type,
+            props: node.props,
+            children: (children ?? []) as Part[],
+            origins: {},
+        };
+    }
+
+    const bound = bind(
         scoped(tree, node.id ?? ''),
         { ...defaultsOf(definition), ...node.props },
         catalogue,
         depth + 1,
     );
+    const part = bound && children ? filled(bound, children as Part[]) : bound;
 
     return part && node.slot !== undefined
         ? { ...part, slot: node.slot }
         : part;
 }
+
+/** The place of the blocks inside, in the tree of a fallback. */
+const placeOf = ({ $bind, slot }: Pick<Part, '$bind' | 'slot'>): Part => ({
+    $bind,
+    ...(slot !== undefined && { slot }),
+    type: '',
+    props: {},
+    children: [],
+    origins: {},
+});
 
 /** What the fallback of a block that runs draws in its place, while its file is on the way and after an error. */
 export function instead(
@@ -108,14 +127,17 @@ export function instead(
 /** The tree with ids for one instance of the composite alone, as Actions::scoped() gives it on the server. */
 export function scoped(tree: BlockNode, scope: string): BlockNode {
     const name = (id: string) => (id === tree.id ? scope : `${scope}/${id}`);
-    const node = (one: BlockNode, place: string): BlockNode => ({
-        ...one,
-        id: name(one.id ?? `#${place}`),
-        props: retarget(one.props, name),
-        children: one.children.map((child, index) =>
-            node(child, `${place}.${index}`),
-        ),
-    });
+    const node = (one: BlockNode, place: string): BlockNode =>
+        one.$bind
+            ? one
+            : {
+                  ...one,
+                  id: name(one.id ?? `#${place}`),
+                  props: retarget(one.props, name),
+                  children: one.children.map((child, index) =>
+                      node(child, `${place}.${index}`),
+                  ),
+              };
 
     return { ...node(tree, ''), id: scope };
 }
@@ -133,9 +155,20 @@ function bind(
     catalogue: BlockType[],
     depth: number,
 ): Part | null {
+    if (node.$bind) {
+        return placeOf(node);
+    }
+
     const bound: Record<string, string> = {};
     const props = resolve(node.props, given, '', bound) as Props;
     const type = typeOf(catalogue, node.type);
+    const children = node.children.map((child) =>
+        bind(child, given, catalogue, depth + 1),
+    );
+
+    if (!type || depth > 64 || children.includes(null)) {
+        return null;
+    }
 
     if (treeOf(type)) {
         const part = expand(
@@ -144,23 +177,17 @@ function bind(
             depth + 1,
         );
 
-        return part && through(part, bound);
+        return part && filled(through(part, bound), children as Part[]);
     }
 
-    const children = node.children.map((child) =>
-        bind(child, given, catalogue, depth + 1),
-    );
-
-    return !type || depth > 64 || children.includes(null)
-        ? null
-        : {
-              ...(type.actions && { id: node.id }),
-              ...(node.slot !== undefined && { slot: node.slot }),
-              type: node.type,
-              props,
-              children: children as Part[],
-              origins: bound,
-          };
+    return {
+        ...(type.actions && { id: node.id }),
+        ...(node.slot !== undefined && { slot: node.slot }),
+        type: node.type,
+        props,
+        children: children as Part[],
+        origins: bound,
+    };
 }
 
 /** The parts of a composite inside another one, whose values come from the props of the outer one. */

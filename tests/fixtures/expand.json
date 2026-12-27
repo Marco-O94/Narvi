@@ -290,6 +290,124 @@
             "children": ["*"],
             "tree": null,
             "actions": ["open", "close"]
+        },
+        {
+            "type": "test/row",
+            "version": 1,
+            "kind": "primitive",
+            "title": "test/row",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    }
+                }
+            },
+            "children": ["*"],
+            "tree": null,
+            "fallback": {
+                "type": "test/box",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/text",
+                        "version": 1,
+                        "props": {
+                            "text": {
+                                "$bind": "title"
+                            }
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/box",
+                        "version": 1,
+                        "props": {},
+                        "children": [
+                            {
+                                "$bind": "children",
+                                "slot": "body"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "held": true,
+            "file": null
+        },
+        {
+            "type": "test/rows",
+            "version": 1,
+            "kind": "primitive",
+            "title": "test/rows",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {}
+            },
+            "children": ["*"],
+            "tree": null,
+            "fallback": {
+                "type": "test/row",
+                "version": 1,
+                "props": {
+                    "title": "Outer"
+                },
+                "children": [
+                    {
+                        "type": "test/text",
+                        "version": 1,
+                        "props": {
+                            "text": "First"
+                        },
+                        "children": []
+                    },
+                    {
+                        "$bind": "children"
+                    }
+                ]
+            },
+            "held": true,
+            "file": null
+        },
+        {
+            "type": "test/filled",
+            "version": 1,
+            "kind": "composite",
+            "title": "test/filled",
+            "description": "For the test.",
+            "props": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "words": {
+                        "type": "string"
+                    }
+                }
+            },
+            "children": [],
+            "tree": {
+                "type": "test/row",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/text",
+                        "version": 1,
+                        "props": {
+                            "text": {
+                                "$bind": "words"
+                            }
+                        },
+                        "children": []
+                    }
+                ]
+            }
         }
     ],
     "cases": [
@@ -650,6 +768,201 @@
                                 "slot": "body",
                                 "type": "test/box",
                                 "props": {},
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "the blocks inside one that waits, in its fallback",
+            "node": {
+                "id": "a",
+                "type": "test/row",
+                "props": {
+                    "title": "A"
+                },
+                "children": [
+                    {
+                        "id": "b",
+                        "type": "test/panel",
+                        "props": {},
+                        "children": []
+                    },
+                    {
+                        "id": "c",
+                        "type": "test/card",
+                        "props": {
+                            "title": "C"
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "A"
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/box",
+                        "props": {},
+                        "children": [
+                            {
+                                "id": "b",
+                                "slot": "body",
+                                "type": "test/panel",
+                                "props": {},
+                                "children": []
+                            },
+                            {
+                                "slot": "body",
+                                "type": "test/box",
+                                "props": {
+                                    "size": "md",
+                                    "items": [
+                                        {
+                                            "label": "C"
+                                        },
+                                        "fixed"
+                                    ]
+                                },
+                                "children": [
+                                    {
+                                        "type": "test/text",
+                                        "props": {
+                                            "text": "C"
+                                        },
+                                        "children": []
+                                    },
+                                    {
+                                        "type": "test/text",
+                                        "props": {
+                                            "text": "Fixed"
+                                        },
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "nothing inside one that waits",
+            "node": {
+                "type": "test/row",
+                "props": {
+                    "title": "A"
+                },
+                "children": []
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "A"
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/box",
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            }
+        },
+        {
+            "name": "a fallback in a fallback",
+            "node": {
+                "type": "test/rows",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "B"
+                        },
+                        "children": []
+                    }
+                ]
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/text",
+                        "props": {
+                            "text": "Outer"
+                        },
+                        "children": []
+                    },
+                    {
+                        "type": "test/box",
+                        "props": {},
+                        "children": [
+                            {
+                                "slot": "body",
+                                "type": "test/text",
+                                "props": {
+                                    "text": "First"
+                                },
+                                "children": []
+                            },
+                            {
+                                "slot": "body",
+                                "type": "test/text",
+                                "props": {
+                                    "text": "B"
+                                },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "one that waits in a composite",
+            "node": {
+                "type": "test/filled",
+                "props": {
+                    "words": "A"
+                },
+                "children": []
+            },
+            "expanded": {
+                "type": "test/box",
+                "props": {},
+                "children": [
+                    {
+                        "type": "test/text",
+                        "props": {},
+                        "children": []
+                    },
+                    {
+                        "type": "test/box",
+                        "props": {},
+                        "children": [
+                            {
+                                "slot": "body",
+                                "type": "test/text",
+                                "props": {
+                                    "text": "A"
+                                },
                                 "children": []
                             }
                         ]

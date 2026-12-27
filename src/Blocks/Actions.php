@@ -149,7 +149,7 @@ final readonly class Actions
         $copy->children = [];
 
         foreach ($node->children as $index => $child) {
-            $copy->children[] = self::inScope($child, "$place.$index", $name);
+            $copy->children[] = BlockRegistry::isPlace($child) ? $child : self::inScope($child, "$place.$index", $name);
         }
 
         return $copy;
@@ -207,7 +207,7 @@ final readonly class Actions
             }
         }
 
-        foreach ($node->children as $index => $child) {
+        foreach (BlockRegistry::blocksIn($node) as $index => $child) {
             $this->collect($child, $isInside ? $path : "$path/children/$index", $isInside, $targets, $actions);
         }
     }

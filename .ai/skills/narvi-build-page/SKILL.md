@@ -372,7 +372,7 @@ Never replace a markup block that visitors see: it disappears from every page un
 Tabs, windows, galleries, carousels, countdowns and actions between blocks, such as a photo that opens a window, are there already: use them. For other behaviour, or a drawing that moves, send a block with code. It runs for visitors only once an administrator approved it.
 
 1. **Look at `agents_send_code` in `get_site`.** While it is `false`, `submit_block` is refused with the rule `not_allowed`. Build the page without, and tell the user what is missing and that an administrator can allow it in the panel, under Site, Identity, with **Agents may send blocks with code**.
-2. **Write the block** as the `narvi-create-block` skill says, with a **`fallback`**: a tree of other blocks that says the same without the behaviour, about as tall as the block.
+2. **Write the block** as the `narvi-create-block` skill says, with a **`fallback`**: a tree of other blocks that says the same without the behaviour, about as tall as the block, with `{"$bind": "children"}` where the blocks inside it go.
 3. **Send it** with `submit_block`, first with `dry_run: true`. It needs the scope `admin`.
 4. **Build the page so that it works with the fallback**, and save it. It can be published before the approval: visitors then get the fallback, and the warning `approval` stays. A button whose action needs the block does nothing until then, and the warning `action` names it: give it an `href`, or leave it out until the approval.
 5. **Give the user the `review_url`**, and say what visitors see until then. `review` in `get_block` says when it is `approved`, and `checks` and `violations` what to correct when it did not pass.

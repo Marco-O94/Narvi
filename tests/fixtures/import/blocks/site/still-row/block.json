@@ -1,0 +1,16 @@
+{
+    "contract": 1,
+    "type": "site/still-row",
+    "version": 1,
+    "kind": "markup",
+    "title": "Still row",
+    "description": "The cards of a turning row where they start, for as long as its code does not run. A small screen shows fewer, and a finger moves them.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+    },
+    "children": ["*"],
+    "markup": "<div class=\"row\"><slot></slot></div>",
+    "style": ".row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1vw; padding: 0 2vw }\n@media (max-width: 759.98px) {\n  .row { grid-auto-columns: calc(50% - 1.5vw); gap: 3vw; padding: 0 6vw; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 6vw; scrollbar-width: none }\n}\n@media (max-width: 539.98px) {\n  .row { grid-auto-columns: 100% }\n}\n"
+}

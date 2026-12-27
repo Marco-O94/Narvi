@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import {
+    cloneElement,
     Component,
     createContext,
     Fragment,
@@ -7,9 +8,15 @@ import {
     useCallback,
     useContext,
 } from 'react';
-import type { ComponentType, FragmentInstance, ReactNode } from 'react';
+import type {
+    ComponentType,
+    FragmentInstance,
+    ReactElement,
+    ReactNode,
+} from 'react';
 import { BlockId } from '@/blocks/actions';
 import { components } from '@/blocks/components';
+import { hasPlace } from '@/blocks/inside';
 import { MarkupBlock } from '@/blocks/markup';
 import { SentBlock } from '@/blocks/sent';
 import type { Props } from '@/components/blocks/schema';
@@ -136,9 +143,20 @@ function Drawn({
         />
     ));
     const props = (type && drawable(type.props, block.props)) as Props;
-    // The fallback of a block with code holds none of the blocks in it: they stand below, to be written.
+    const inside =
+        children.length > 0
+            ? children
+            : place
+              ? [<Empty key="empty" place={place} />]
+              : [];
+    const held = inside.length > 0 ? inside : undefined;
     const standsIn = type && (
-        <Instead type={type} node={{ type: block.type, props }} stored={block}>
+        <Instead
+            type={type}
+            node={{ type: block.type, props }}
+            stored={block}
+            inside={inside}
+        >
             {type.fallback !== undefined && children.length > 0 && (
                 <Below>{children}</Below>
             )}
@@ -162,9 +180,6 @@ function Drawn({
         );
     }
 
-    const inside =
-        children.length > 0 ? children : place && <Empty place={place} />;
-
     return (
         <OriginsContext value={null}>
             <TypeContext value={block.type}>
@@ -177,10 +192,10 @@ function Drawn({
                                 props={props}
                                 fallback={standsIn}
                             >
-                                {inside}
+                                {held}
                             </SentBlock>
                         ) : (
-                            Block && <Block {...props}>{inside}</Block>
+                            Block && <Block {...props}>{held}</Block>
                         )
                     }
                 </Answered>
@@ -194,6 +209,7 @@ function Instead({
     type,
     node,
     stored,
+    inside = [],
     children,
 }: {
     type: BlockType;
@@ -201,6 +217,9 @@ function Instead({
     node: Pick<Part, 'id' | 'type' | 'props'> & Partial<Part>;
     /** With the props as they are stored. */
     stored: Pick<Part, 'id' | 'type' | 'props'>;
+    /** What goes in the place that a fallback has for the blocks inside. */
+    inside?: ReactElement<{ slot?: string }>[];
+    /** The same blocks, to be selected and written, where it has no such place. */
     children?: ReactNode;
 }) {
     const { catalogue } = useContext(CanvasContext)!;
@@ -219,16 +238,19 @@ function Instead({
 
     return part && storedPart ? (
         <>
-            <DrawnPart part={part} stored={storedPart} />
-            {children}
+            <DrawnPart part={part} stored={storedPart} inside={inside} />
+            {!hasPlace(part) && children}
         </>
     ) : (
-        <Missing>
-            {t(
-                'A part of :title is not installed, its module is off, or an administrator has to approve it first. Visitors do not see that part.',
-                { title: type.title },
-            )}
-        </Missing>
+        <>
+            <Missing>
+                {t(
+                    'A part of :title is not installed, its module is off, or an administrator has to approve it first. Visitors do not see that part.',
+                    { title: type.title },
+                )}
+            </Missing>
+            {children}
+        </>
     );
 }
 
@@ -256,9 +278,12 @@ const Answered = ({
 function DrawnPart({
     part,
     stored,
+    inside,
 }: {
     part: Part;
     stored: Part;
+    /** As in Instead. */
+    inside?: ReactElement<{ slot?: string }>[];
     /** Read by the markup block around it. */
     slot?: string;
 }) {
@@ -278,10 +303,16 @@ function DrawnPart({
         );
     }
 
-    const children =
-        part.children.length === 0
-            ? undefined
-            : part.children.map((child, index) => (
+    const drawn = part.children.flatMap((child, index) =>
+        child.$bind
+            ? (inside ?? []).map((block) =>
+                  // Not the key of a part beside it.
+                  cloneElement(block, {
+                      key: `inside ${block.key}`,
+                      slot: child.slot,
+                  }),
+              )
+            : [
                   <DrawnPart
                       // The parts of a composite never reorder.
                       // eslint-disable-next-line react/no-array-index-key
@@ -289,8 +320,11 @@ function DrawnPart({
                       part={child}
                       slot={child.slot}
                       stored={stored.children[index]}
-                  />
-              ));
+                      inside={inside}
+                  />,
+              ],
+    );
+    const children = drawn.length === 0 ? undefined : drawn;
 
     return (
         <BlockId id={part.id}>
@@ -311,6 +345,7 @@ function DrawnPart({
                                             type={type}
                                             node={part}
                                             stored={stored}
+                                            inside={drawn}
                                         />
                                     }
                                 >

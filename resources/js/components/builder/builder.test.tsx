@@ -291,6 +291,28 @@ const catalogue = [
         },
     }),
     type('turning', { children: ['*'], fallback: null, held: true }),
+    type('waiting', {
+        children: ['*'],
+        fallback: {
+            type: 'core/places',
+            props: {},
+            children: [
+                {
+                    type: 'core/text',
+                    props: { text: 'Beside' },
+                    children: [],
+                },
+                {
+                    $bind: 'children',
+                    slot: 'menu',
+                    type: '',
+                    props: {},
+                    children: [],
+                },
+            ],
+        },
+        held: true,
+    }),
     type('running', {
         children: ['*'],
         props: {
@@ -713,6 +735,32 @@ test('an error in the code of a block leaves its fallback, and the blocks in it,
     expect(container.querySelector('main')!.textContent).not.toContain(
         'In its place',
     );
+});
+
+test('the blocks inside one that waits stand in the place that its fallback has for them, and are written there', () => {
+    open([
+        block('w', 'waiting', {}, [
+            block('a', 'text', { text: 'one' }),
+            block('b', 'text', { text: 'two' }),
+        ]),
+        block('e', 'waiting', {}),
+    ]);
+    const menu = container.querySelector('[data-markup-slot=menu]')!;
+    expect(menu.textContent).toBe('onetwo');
+    expect(container.querySelector('main')!.textContent).toContain(
+        'onetwoBeside',
+    );
+    // An empty one takes its first block there.
+    expect(
+        container.querySelectorAll('[data-markup-slot=menu]')[1].textContent,
+    ).toContain('Add a block');
+
+    click(on('a'));
+    click(on('a'));
+    write('three');
+    key('Escape');
+    const [{ children }] = stored();
+    expect(children[0].children[0].props).toEqual({ text: 'three' });
 });
 
 test('a blank page has colours of its own, which wait while it has the header of the site', () => {

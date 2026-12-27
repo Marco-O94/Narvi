@@ -35,6 +35,17 @@ test('a composite expands here as it does on the server', () => {
     }
 });
 
+test('a text of a composite that is inside a block with code keeps its prop in the fallback', () => {
+    const row = expand(
+        { type: 'test/filled', props: { words: 'A' } },
+        catalogue,
+    )!;
+
+    expect(originOf(row.children[1].children[0].origins, 'text')).toBe('words');
+    // Which the composite leaves out.
+    expect(originOf(row.children[0]?.origins, 'text')).toBeNull();
+});
+
 test('a value of a part tells which prop it comes from, through composites', () => {
     const card = expand(
         { type: 'test/card', props: { title: 'A', note: 'B' } },

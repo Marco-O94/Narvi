@@ -105,7 +105,13 @@ A block with code that only turns the blocks inside it. The buttons in your mark
         "properties": {}
     },
     "children": ["*"],
-    "actions": ["next", "previous"]
+    "actions": ["next", "previous"],
+    "fallback": {
+        "type": "site/still-row",
+        "version": 1,
+        "props": {},
+        "children": [{ "$bind": "children" }]
+    }
 }
 ```
 
@@ -165,7 +171,28 @@ export default function TurningRow({ children }: { children?: ReactNode }) {
 - Give the blocks that turn their place with classes such as `max-[760px]:hidden`, for the breakpoints of the source.
 - The code arrives a moment after the page. Give the element around the slot a `min-height` as tall as the row, in `vw` and at each breakpoint, so that nothing below it jumps.
 
-**A fallback** is for a block with code that says something of its own: until the approval, without JavaScript and after an error visitors have it. Drawings such as petals need none. That of a block that holds others cannot show them: until the approval visitors do not see the cards of this row, so tell the user, and leave the fallback out unless a short text helps.
+**A fallback** is for a block with code that says something of its own: until the approval, without JavaScript and after an error visitors have it. Drawings such as petals need none. One of a block that holds others shows them where it says `{"$bind": "children"}`, once, among the `children` of one of its blocks. In a markup block with several places add the name: `{"$bind": "children", "slot": "body"}`. Without it visitors do not see the cards until the approval.
+
+It is also what every visitor sees for the moment before the code arrives, so draw it as the block is when it starts. For the row above that is a markup block with the same widths, and on a phone the finger moves it. A `core/grid` or a `core/carousel` does it too where the sizes agree. Send it before the block with code:
+
+```json
+{
+    "contract": 1,
+    "type": "site/still-row",
+    "version": 1,
+    "kind": "markup",
+    "title": "Still row",
+    "description": "The cards of a turning row where they start, for as long as its code does not run. A small screen shows fewer, and a finger moves them.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+    },
+    "children": ["*"],
+    "markup": "<div class=\"row\"><slot></slot></div>",
+    "style": ".row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1vw; padding: 0 2vw }\n@media (max-width: 759.98px) {\n  .row { grid-auto-columns: calc(50% - 1.5vw); gap: 3vw; padding: 0 6vw; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 6vw; scrollbar-width: none }\n}\n@media (max-width: 539.98px) {\n  .row { grid-auto-columns: 100% }\n}\n"
+}
+```
 
 ## 5. Compare before you send
 
@@ -175,7 +202,7 @@ Each content of a block waits for a person, so correct it before it leaves you. 
 
 In this order, because a block is refused while another in its example or on the page is not there:
 
-1. `install_block` for the markup blocks that are in the example of a block with code, such as the card of a row, first with `dry_run: true`.
+1. `install_block` for the markup blocks that are in the example or in the fallback of a block with code, such as the card of a row and the row that stands still, first with `dry_run: true`.
 2. `submit_block` for each block with code, first with `dry_run: true`.
 3. `validate_page` with the blocks, and all the markup blocks in `composites`, also those of step 1: the same content again changes nothing. Correct every violation and read every warning.
 4. `save_page` as a draft with the same arguments, up to 10 in `composites`, and `replace: true` on those that change. A prop that you add or remove changes in the same call as the page that uses it.
@@ -212,11 +239,11 @@ The page stays a draft until the user wants it public.
 
 ## A whole example
 
-This skill is enough without it. When you can read the [repository of Narvi](../../../tests/fixtures/import/), `tests/fixtures/import/` is a page with a design of its own as it was sent: `page.json` holds the arguments of `save_page`, and `blocks/site/` eight markup blocks and two with code. The addresses in it, such as `/storage/media/land.webp`, stand for the `src` that `upload_media` gave.
+This skill is enough without it. When you can read the [repository of Narvi](../../../tests/fixtures/import/), `tests/fixtures/import/` is a page with a design of its own as it was sent: `page.json` holds the arguments of `save_page`, and `blocks/site/` nine markup blocks and two with code. The addresses in it, such as `/storage/media/land.webp`, stand for the `src` that `upload_media` gave.
 
 - `blossom-hero`: a bar over a landscape with a menu for a phone, two slots, a background that drifts with the scroll, four breakpoints.
 - `hanami-split` and `tea-split`: a drawing that melts into the paper of the page.
-- `city-gallery`, `turning-row` and `city-card`: buttons in markup that turn a row, and cards that open a window.
+- `city-gallery`, `turning-row`, `still-row` and `city-card`: buttons in markup that turn a row, the same row until its code runs, and cards that open a window.
 - `trip-detail` and `arrow-button`: the inside of a window, and a button that replaces it with another.
 - `night-close`: a gradient over a photo, and the footer in it.
 - `drifting-petals`: a drawing over time in a slot.

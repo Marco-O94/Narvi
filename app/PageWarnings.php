@@ -174,13 +174,15 @@ final class PageWarnings
         $runs = $block->review === 'approved' && Site::current()->runs_code_blocks;
 
         if ($block->fallback !== null) {
-            return match ($block->review) {
-                'refused' => __('An administrator refused the block ":type", so visitors see its fallback in its place, without the blocks inside it. Use another block, or ask what to change in this one.', $type),
+            $why = match ($block->review) {
+                'refused' => __('An administrator refused the block ":type", so visitors see its fallback in its place. Use another block, or ask what to change in this one.', $type),
                 'approved' => $runs
-                    ? __('Visitors see the fallback of the block ":type" in its place, without the blocks inside it: it is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.', $type)
-                    : __('Visitors see the fallback of the block ":type" in its place, without the blocks inside it: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
-                default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see its fallback in its place, without the blocks inside it.', $type),
+                    ? __('Visitors see the fallback of the block ":type" in its place: it is approved, but its file could not be written. The web server needs permission to write in storage/app/public/blocks.', $type)
+                    : __('Visitors see the fallback of the block ":type" in its place: "Run blocks with code" is off in the admin panel, under Site, Identity. Only an administrator turns it on.', $type),
+                default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see its fallback in its place.', $type),
             };
+
+            return $block->children === [] || $block->showsInside() ? $why : $why.' '.__('They do not see the blocks inside it: its fallback has no place for them. Send it again with {"$bind": "children"} among the children of the block of the fallback that should hold them.');
         }
 
         $why = match ($block->review) {
@@ -191,7 +193,7 @@ final class PageWarnings
             default => __('The block ":type" waits for an administrator to approve it in the admin panel, under Blocks. Until then visitors see nothing in its place, nor the blocks inside it.', $type),
         };
 
-        return $block->isSent() ? $why.' '.__('It has no "fallback", which is right for a decoration. When it says something, send it again with one in block.json, a tree of other blocks that says the same, so that visitors and search engines find that in its place.') : $why;
+        return $block->isSent() ? $why.' '.($block->children !== [] ? __('It has no "fallback". Send it again with one in block.json: a tree of other blocks, with {"$bind": "children"} among the children of the one that should hold the blocks inside it, so that visitors and search engines find those in its place.') : __('It has no "fallback", which is right for a decoration. When it says something, send it again with one in block.json, a tree of other blocks that says the same, so that visitors and search engines find that in its place.')) : $why;
     }
 
     /**
@@ -244,8 +246,9 @@ final class PageWarnings
      * @param  bool  $isInside  the block is a part of an expanded composite, which has the path
      * @param  bool  $isColumn  the block is a column of what holds it
      * @param  stdClass|null  $window  the closest window around the block, which is closed until a visitor opens it
+     * @param  list<array{stdClass, string, bool}>  $inner  in a fallback, the blocks of the page that go in its place for them, each with its path and $isInside
      */
-    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, ?stdClass $window = null): void
+    private function visit(stdClass $node, string $path, bool $isInside = false, bool $isColumn = false, ?stdClass $window = null, array $inner = []): void
     {
         $block = $this->registry->blocks[$node->type] ?? null;
 
@@ -255,13 +258,26 @@ final class PageWarnings
         }
 
         if ($block->tree !== null || $block->isHeld()) {
-            $this->visit($this->registry->expand($node), $path, true, window: $window);
+            // The blocks of the page inside a fallback keep their own path.
+            $inner = [];
+
+            foreach ($node->children as $index => $child) {
+                $inner[] = [$child, $isInside ? $path : "$path/children/$index", $isInside];
+            }
+
+            $this->visit($this->registry->expand((object) [...(array) $node, 'children' => $inner === [] ? [] : [(object) ['$bind' => 'children']]]), $path, true, window: $window, inner: $inner);
 
             return;
         }
 
         $this->types[$node->type] = true;
         $at = fn (string $place): string => $isInside ? $path : $path.$place;
+        $children = [];
+
+        foreach ($node->children as $index => $child) {
+            array_push($children, ...BlockRegistry::isPlace($child) ? $inner : [[$child, $at("/children/$index"), $isInside]]);
+        }
+
         $props = $node->props;
 
         [$level, $place] = match ($node->type) {
@@ -324,11 +340,11 @@ final class PageWarnings
             $this->warn($at('/props/direction'), 'direction', __('This text is long for one that runs from top to bottom: it goes on in more lines beside the first, and can make the page wider than the screen. Keep it within :count characters, or let it run from left to right.', ['count' => self::VERTICAL]), $props->direction);
         }
 
-        if ($node->type === 'core/tabs' && count($node->children) !== count($props->labels)) {
+        if ($node->type === 'core/tabs' && count($children) !== count($props->labels)) {
             $this->warn(
                 $at('/props/labels'),
                 'tabs',
-                __('The tabs have :labels labels and :children child blocks. Give each label one child, in the same order: a label without one opens nothing, and the last label shows the children left over.', ['labels' => count($props->labels), 'children' => count($node->children)]),
+                __('The tabs have :labels labels and :children child blocks. Give each label one child, in the same order: a label without one opens nothing, and the last label shows the children left over.', ['labels' => count($props->labels), 'children' => count($children)]),
                 $props->labels,
             );
         }
@@ -353,12 +369,12 @@ final class PageWarnings
             array_push($this->outside, ...array_filter(array_slice($this->images, $before), fn (array $image): bool => ! str_starts_with($image[0], '/')));
         }
 
-        foreach ($node->children as $index => $child) {
+        foreach ($children as [$child, $place, $isPart]) {
             if ($node->type === 'core/grid') {
-                $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $at("/children/$index"), $isInside);
+                $this->checkSpan($child, self::COLUMNS[$props->columns ?? 'halves'] ?? 2, $place, $isPart);
             }
 
-            $this->visit($child, $at("/children/$index"), $isInside, in_array($node->type, ['core/grid', 'core/columns'], true), $node->type === 'core/dialog' ? $node : $window);
+            $this->visit($child, $place, $isPart, in_array($node->type, ['core/grid', 'core/columns'], true), $node->type === 'core/dialog' ? $node : $window, $inner);
         }
     }
 

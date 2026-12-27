@@ -88,7 +88,7 @@ The schemas are in `schemas/`: `block.json`, `props.json`, `fixtures.json`, `nod
 - `actions` lists what a press on another block can make this one do, for a primitive: see [Actions between blocks](#actions-between-blocks).
 - `data` is for a primitive that shows [what the site knows now](#blocks-with-live-data).
 - `markup` and `style` are for a [markup block](#markup-blocks).
-- `fallback` is for a primitive whose code came in at runtime: [what stands in for it](#the-fallback).
+- `fallback` is for a primitive whose code came in at runtime: [what stands in for it](#the-fallback), also with the blocks inside it.
 - Style choices are enums in `props` (`"enum": ["sm", "md", "lg"]`). A block never takes CSS classes as data. The builder shows the usual values
   in words for people, such as "Small", "Normal" and "Large", and makes words of any other: `with-seconds` is "With seconds".
 
@@ -472,8 +472,21 @@ The builder shows a page as visitors get it, so it draws an approved block from 
 after an error. An error of one block never breaks the rest of the page.
 
 - Without a fallback there is nothing in its place. Write one that says the same as the block, so that the page works with it. A decoration, such as petals in the wind, needs none.
-- It stands where the block stands, so it cannot start with a `core/section`: the rule `section` refuses that. Make it about as tall as the block, or the page jumps when the code arrives. The blocks that a page put inside the block are not in it, and it cannot hold them: visitors do not see those until the block runs.
-- The builder draws it in place of a block that is held or that fails. Without one it shows a note with the title of the block. The blocks that the page put inside stand under it, to be selected and written.
+- It stands where the block stands, so it cannot start with a `core/section`: the rule `section` refuses that. Make it about as tall as the block, or the page jumps when the code arrives.
+- **The blocks inside.** When the block takes `children`, say where they go: `{"$bind": "children"}` among the `children` of a block of the fallback, once. The blocks that the page put inside stand there, beside what else is there, each as a block of its own, for visitors, search engines and the Markdown of the page.
+  In a markup block with several places it takes a `slot` too: `{"$bind": "children", "slot": "body"}`. The block around the place has to accept all that this one accepts, and it has to have a place of that name: `narvi:verify` and every way in say so. Without a place visitors do not see the blocks inside until the code runs, and the
+  [warning](mcp.md#warnings) `approval` names that.
+
+    ```json
+    "fallback": {
+        "type": "core/grid",
+        "version": 1,
+        "props": { "columns": "thirds" },
+        "children": [{ "$bind": "children" }]
+    }
+    ```
+
+- The builder draws it in place of a block that is held or that fails. Without one it shows a note with the title of the block. The blocks that the page put inside stand in their place there, or under it when it has none, to be selected and written.
 - It is not a review: the blocks in it are those that the site has, and a visitor sees them before anybody approved the code.
 - A block of the repository can have one too. It is checked and never shown.
 

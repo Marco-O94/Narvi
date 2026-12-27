@@ -7,11 +7,12 @@ on one line and without markup, because a site shows them as plain text. The top
 
 ### Added
 
+- The fallback of a block with code can say where the blocks inside it go, so visitors and search engines get them also before the approval, without JavaScript and after an error, and the builder shows them there.
 - The builder shows a page as visitors see it: it runs the blocks with code that an administrator approved and that visitors get, draws their windows open to be written in, and shows a tablet and a phone at their own width also for blocks whose style asks for the width of the window.
 - A new skill for AI agents, narvi-import-page: how to rebuild on a site a page that exists already, such as a mockup, so that it looks the same. It compares the two at three widths, has a whole example, and says what is still different.
 - Before an administrator approves a block, its preview is as wide as on the page and has the colours of that page, also for a block with buttons. The builder shows the blocks inside one with code, to write in them, and the Page tab lists all that a page has of its own.
 - A menu can be drawn in a markup block, at any width and with any look. A markup block shows only images of the site.
-- The theme can have the page colour and the text colour of a design, and an image of the library that repeats behind the pages. A page without the header and the footer can have a theme of its own. A change of the theme of the site names the pages whose own colours no longer go with it.
+- The theme can have the page colour and the text colour of a design, and an image of the library that repeats behind the pages. A page without the header and the footer can have a theme of its own. A change of the theme of the site, also by going back to an old version, names the pages whose own colours no longer go with it.
 - A blank page lets the blocks that draw a design go from edge to edge, with no width, space or veil to turn off. It is also a choice of every section.
 - A window can be bare, for blocks that draw all of it, the pause button and the menu on a phone can be round icons, and a carousel can go round, show a whole slide on a phone and leave its arrows to the page.
 - One press can do more than one thing, such as close a window and open another. The menu on a phone closes with a press elsewhere, and the classes of a block with code reach the windows that it opens.

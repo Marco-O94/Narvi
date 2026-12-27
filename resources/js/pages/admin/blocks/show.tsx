@@ -808,6 +808,19 @@ function Part({
     node: BlockNode;
     parts: Record<string, string>;
 }) {
+    if (node.$bind) {
+        return (
+            <li className="py-1.5 text-sm/6 text-muted-foreground">
+                {node.slot === undefined
+                    ? t('The blocks that a page puts inside it')
+                    : t(
+                          'The blocks that a page puts inside it, in the place “:slot”',
+                          { slot: node.slot },
+                      )}
+            </li>
+        );
+    }
+
     const { icon: Icon } = blockLook(node.type);
     const props = Object.entries(node.props);
 

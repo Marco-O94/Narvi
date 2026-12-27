@@ -406,7 +406,7 @@ final class Installer
     {
         $found = Str::is($type, $node->type) ? ["$path/type"] : [];
 
-        foreach ($node->children as $index => $child) {
+        foreach (BlockRegistry::blocksIn($node) as $index => $child) {
             array_push($found, ...self::find($type, $child, "$path/children/$index"));
         }
 

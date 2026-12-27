@@ -21,8 +21,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Narvi\Core\Blocks\BlockDefinition;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Verifier;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 use stdClass;
 use Tests\InstallsBlocks;
@@ -35,8 +37,8 @@ class ImportPageTest extends TestCase
 {
     use InstallsBlocks, RefreshDatabase;
 
-    /** The first is in the example of the second, so it is there before. */
-    private const array FIRST = ['site/city-card', 'site/turning-row', 'site/drifting-petals'];
+    /** The first is in the examples of the next two, and the second in the fallback of the third, so they are there before. */
+    private const array FIRST = ['site/city-card', 'site/still-row', 'site/turning-row', 'site/drifting-petals'];
 
     public function test_its_blocks_pass_every_check(): void
     {
@@ -44,7 +46,7 @@ class ImportPageTest extends TestCase
 
         $this->assertSame([], $report->violations);
         $this->assertSame([], $report->skipped);
-        $this->assertCount(10, $report->blocks);
+        $this->assertCount(11, $report->blocks);
     }
 
     public function test_an_agent_saves_it_and_visitors_get_it_after_the_approvals(): void
@@ -57,13 +59,31 @@ class ImportPageTest extends TestCase
         $this->assertCount(5, $saved->blocks[0]->children);
 
         NarviServer::tool(PublishPage::class, ['id' => $saved->id, 'revision' => $saved->revision, 'published' => true])->assertOk();
-        $this->assertSame(['waiting' => 10], BlockReview::query()->pluck('state')->countBy()->all());
+        $this->assertSame(['waiting' => 11], BlockReview::query()->pluck('state')->countBy()->all());
 
         $this->approve();
         $this->withoutVite()->get('/haru')->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
             ->where('blocks.0.children.0.type', 'site/blossom-hero')
             ->where('blocks.0.children.2.props.title', 'Dove vedere i ciliegi')
             ->where('blocks.1.children.0.children.0.children.0.props.press.next.0.target', 'itinerary'));
+    }
+
+    public function test_visitors_get_the_cards_before_the_block_that_turns_them_is_approved(): void
+    {
+        $page = $this->send();
+        NarviServer::tool(PublishPage::class, ['id' => $page->id, 'revision' => $page->revision, 'published' => true])->assertOk();
+        $this->approve(except: ['site/turning-row']);
+
+        $this->withoutVite()->get('/haru')->assertOk()->assertInertia(fn (Assert $inertia) => $inertia
+            ->where('blocks.0.children.2.children.0.type', 'site/still-row')
+            ->where('blocks.0.children.2.children.0.children', fn (mixed $cards): bool => collect($cards)->pluck('props.name')->all() === ['Tokyo', 'Kyoto', 'Nara'])
+            ->where('blocks.0.children.2.children.0.children.0.props.open.target', 'tokyo'));
+        $this->get('/haru.md')->assertOk()->assertSeeInOrder(['Dove vedere i ciliegi', 'Tokyo', 'Kyoto', 'Nara', 'Il rito del tè']);
+
+        // Its two buttons are all that waits with it.
+        $warnings = PageWarnings::for($page->blocks, $this->app->make(BlockRegistry::class), '/haru');
+        $this->assertSame([['action', 'cities'], ['action', 'cities'], ['approval', 'site/turning-row']], array_map(fn (Violation $warning): array => [$warning->rule, $warning->found], $warnings));
+        $this->assertStringNotContainsString('do not see', $warnings[2]->message);
     }
 
     public function test_an_agent_is_not_told_that_nothing_opens_its_windows_while_the_buttons_wait(): void
@@ -168,11 +188,13 @@ class ImportPageTest extends TestCase
 
     /**
      * As after an administrator approved each of them.
+     *
+     * @param  list<string>  $except  types that still wait
      */
-    private function approve(): void
+    private function approve(array $except = []): void
     {
         $built = array_map(fn (): string => '/storage/blocks/built.js', self::blocks());
-        $this->app->instance(BlockRegistry::class, $this->app->make(BlockRegistry::class)->reviewed(fn (): string => 'approved', $built));
+        $this->app->instance(BlockRegistry::class, $this->app->make(BlockRegistry::class)->reviewed(fn (BlockDefinition $block): string => in_array($block->type, $except, true) ? 'waiting' : 'approved', $built));
     }
 
     /**

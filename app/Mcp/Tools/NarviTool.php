@@ -335,7 +335,7 @@ abstract class NarviTool extends Tool
         $filled = [];
 
         foreach (is_array($blocks) ? $blocks : [] as $index => $block) {
-            if (! $block instanceof stdClass) {
+            if (! $block instanceof stdClass || BlockRegistry::isPlace($block)) {
                 continue;
             }
 

@@ -194,6 +194,14 @@ final class Verifier
             return [...$violations, new Violation(BlockLoader::MANIFEST, $place, 'cycle', 'This block contains itself: '.implode(' > ', $cycle).'.')];
         }
 
+        foreach ($block->fallback === null ? [] : BlockRegistry::places($block->fallback) as $path => $around) {
+            $holder = $registry->blocks[array_last($around)] ?? null;
+
+            if ($holder !== null && ! in_array('*', $holder->children, true) && array_diff($block->children, $holder->children) !== []) {
+                $violations[] = new Violation(BlockLoader::MANIFEST, "/fallback$path", 'children', "\"$holder->type\" does not accept each block that this one can hold. Accepted there: ".json_encode($holder->children, JSON_UNESCAPED_SLASHES).', and here: '.json_encode($block->children, JSON_UNESCAPED_SLASHES).'. Put {"$bind": "children"} in a block that does, such as a core/stack.');
+            }
+        }
+
         // A tree is only as valid as what it becomes, so it is checked once per fixture.
         $seen = [];
 

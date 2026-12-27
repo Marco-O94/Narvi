@@ -72,9 +72,32 @@
                 "children": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/$defs/template"
+                        "if": {
+                            "type": "object",
+                            "required": ["$bind"]
+                        },
+                        "then": {
+                            "$ref": "#/$defs/inside"
+                        },
+                        "else": {
+                            "$ref": "#/$defs/template"
+                        }
                     },
                     "maxItems": 200
+                }
+            }
+        },
+        "inside": {
+            "description": "Among the children of a node of a fallback, the place of the blocks that a page puts inside the block: {\"$bind\": \"children\"}. With \"slot\" they go in that place of the markup block around it.",
+            "type": "object",
+            "required": ["$bind"],
+            "additionalProperties": false,
+            "properties": {
+                "$bind": {
+                    "type": "string"
+                },
+                "slot": {
+                    "$ref": "#/$defs/template/properties/slot"
                 }
             }
         }

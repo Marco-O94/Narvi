@@ -89,6 +89,24 @@ class ExpandTest extends TestCase
                 ],
             ]),
             'test/panel' => $this->block('test/panel', [], actions: ['open', 'close']),
+            // With code that waits for an approval. Its fallback holds the blocks inside it, there in a place with a name.
+            'test/row' => $this->block('test/row', ['title' => ['type' => 'string']], fallback: [
+                'type' => 'test/box',
+                'version' => 1,
+                'props' => new stdClass,
+                'children' => [
+                    ['type' => 'test/text', 'version' => 1, 'props' => ['text' => $bind('title')], 'children' => []],
+                    ['type' => 'test/box', 'version' => 1, 'props' => new stdClass, 'children' => [['$bind' => 'children', 'slot' => 'body']]],
+                ],
+            ]),
+            // The same around another one, which gets them from it.
+            'test/rows' => $this->block('test/rows', [], fallback: ['type' => 'test/row', 'version' => 1, 'props' => ['title' => 'Outer'], 'children' => [
+                ['type' => 'test/text', 'version' => 1, 'props' => ['text' => 'First'], 'children' => []],
+                ['$bind' => 'children'],
+            ]]),
+            'test/filled' => $this->block('test/filled', ['words' => ['type' => 'string']], ['type' => 'test/row', 'version' => 1, 'props' => new stdClass, 'children' => [
+                ['type' => 'test/text', 'version' => 1, 'props' => ['text' => $bind('words')], 'children' => []],
+            ]]),
         ]);
 
         $cases = [
@@ -104,6 +122,15 @@ class ExpandTest extends TestCase
                 ['type' => 'test/card', 'slot' => 'menu', 'props' => ['title' => 'A'], 'children' => []],
                 ['type' => 'test/places', 'slot' => 'side', 'props' => new stdClass, 'children' => []],
             ]],
+            'the blocks inside one that waits, in its fallback' => ['id' => 'a', 'type' => 'test/row', 'props' => ['title' => 'A'], 'children' => [
+                ['id' => 'b', 'type' => 'test/panel', 'props' => new stdClass, 'children' => []],
+                ['id' => 'c', 'type' => 'test/card', 'props' => ['title' => 'C'], 'children' => []],
+            ]],
+            'nothing inside one that waits' => ['type' => 'test/row', 'props' => ['title' => 'A']],
+            'a fallback in a fallback' => ['type' => 'test/rows', 'props' => new stdClass, 'children' => [
+                ['type' => 'test/text', 'props' => ['text' => 'B'], 'children' => []],
+            ]],
+            'one that waits in a composite' => ['type' => 'test/filled', 'props' => ['words' => 'A']],
             'a composite in a composite' => ['type' => 'test/pair', 'props' => ['first' => 'A']],
         ];
 
@@ -125,8 +152,9 @@ class ExpandTest extends TestCase
      * @param  array<string, array<string, string>>  $props
      * @param  array<string, mixed>|null  $tree
      * @param  list<string>  $actions
+     * @param  array<string, mixed>|null  $fallback
      */
-    private function block(string $type, array $props, ?array $tree = null, array $actions = []): BlockDefinition
+    private function block(string $type, array $props, ?array $tree = null, array $actions = [], ?array $fallback = null): BlockDefinition
     {
         $object = fn (mixed $value): stdClass => json_decode(json_encode($value, JSON_THROW_ON_ERROR), flags: JSON_THROW_ON_ERROR);
 
@@ -137,11 +165,14 @@ class ExpandTest extends TestCase
             title: $type,
             description: 'For the test.',
             props: $object(['type' => 'object', 'additionalProperties' => false, 'properties' => (object) $props]),
-            children: $type === 'test/box' || $type === 'test/panel' ? ['*'] : [],
+            children: in_array($type, ['test/box', 'test/panel', 'test/row', 'test/rows'], true) ? ['*'] : [],
             fixtures: [],
             tree: $tree === null ? null : $object($tree),
             directory: '',
             actions: $actions,
+            installed: $fallback !== null,
+            review: $fallback === null ? null : 'waiting',
+            fallback: $fallback === null ? null : $object($fallback),
         );
     }
 }

@@ -83,6 +83,14 @@ final readonly class BlockDefinition
     }
 
     /**
+     * Whether its fallback says where the blocks go that a page puts inside the block.
+     */
+    public function showsInside(): bool
+    {
+        return $this->fallback !== null && BlockRegistry::places($this->fallback) !== [];
+    }
+
+    /**
      * @return 'shipped'|'installed'
      */
     public function source(): string

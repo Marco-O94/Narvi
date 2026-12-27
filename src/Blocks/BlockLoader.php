@@ -327,6 +327,7 @@ final class BlockLoader
 
     /**
      * In the tree of a composite and in a fallback, a prop value of {"$bind": "name"} takes the block's own prop "name".
+     * Among the children of a fallback {"$bind": "children"} is the place of the blocks inside, which BlockRegistry::filled() puts there.
      * Every other key starting with "$" is reserved, so a typo cannot pass as literal data.
      *
      * @return list<Violation>
@@ -343,9 +344,14 @@ final class BlockLoader
         $declared = array_keys(get_object_vars($manifest->props->properties));
 
         $ids = self::ids($tree);
+        $places = array_keys(BlockRegistry::places($tree));
 
         return [
-            ...$this->checkNodeBindings($tree, $path, $declared),
+            ...array_map(
+                fn (string $place): Violation => new Violation(self::MANIFEST, $path.$place, 'unique', 'The blocks inside this one have a place in the fallback already, and they cannot be there twice. Keep one {"$bind": "children"}.'),
+                array_slice($places, 1),
+            ),
+            ...$this->checkNodeBindings($tree, $path, $declared, isset($manifest->tree) || $manifest->children === []),
             ...array_map(
                 fn (string $id): Violation => new Violation(self::MANIFEST, $path, 'unique', 'Two blocks of the tree have this id.', $id),
                 array_values(array_unique(array_diff_key($ids, array_unique($ids)))),
@@ -358,14 +364,15 @@ final class BlockLoader
      */
     private static function ids(stdClass $node): array
     {
-        return array_merge(isset($node->id) ? [$node->id] : [], ...array_map(self::ids(...), $node->children));
+        return array_merge(isset($node->id) ? [$node->id] : [], ...array_map(self::ids(...), array_values(BlockRegistry::blocksIn($node))));
     }
 
     /**
      * @param  list<string>  $declared
+     * @param  bool  $isClosed  a page puts no block inside this one, so there is none to give a place to
      * @return list<Violation>
      */
-    private function checkNodeBindings(stdClass $node, string $path, array $declared): array
+    private function checkNodeBindings(stdClass $node, string $path, array $declared, bool $isClosed): array
     {
         $violations = [];
 
@@ -383,7 +390,17 @@ final class BlockLoader
         }
 
         foreach ($node->children as $index => $child) {
-            array_push($violations, ...$this->checkNodeBindings($child, "$path/children/$index", $declared));
+            if (BlockRegistry::isPlace($child)) {
+                array_push($violations, ...match (true) {
+                    $child->{'$bind'} !== 'children' => [new Violation(self::MANIFEST, "$path/children/$index", 'bind', 'Among the children only {"$bind": "children"} can stand for blocks: the place of those that a page puts inside this one. A block that holds blocks in one place has no other. For a place of the markup block around it add its name as "slot".', $child->{'$bind'})],
+                    $isClosed => [new Violation(self::MANIFEST, "$path/children/$index", 'bind', 'A page puts no blocks inside this one, so they have no place here. Remove {"$bind": "children"}, or, in a block with code, say in "children" of block.json which blocks go inside.', $child->{'$bind'})],
+                    default => [],
+                });
+
+                continue;
+            }
+
+            array_push($violations, ...$this->checkNodeBindings($child, "$path/children/$index", $declared, $isClosed));
         }
 
         return $violations;

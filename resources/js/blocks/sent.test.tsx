@@ -133,6 +133,59 @@ test('the fallback stays when the file is not there, and comes back after an err
     quiet.mockRestore();
 });
 
+test('a fallback has the blocks inside in its place for them, each a block of its own, until the file is there', async () => {
+    const row = (file: string | undefined): BlockNode[] => [
+        {
+            id: 'a',
+            type: 'site/counter',
+            props: { title: 'Pressed' },
+            children: [text('One'), text('Two')],
+            fallback: {
+                type: 'core/grid',
+                props: { columns: 'thirds' },
+                children: [
+                    text('Zero'),
+                    {
+                        $bind: 'children',
+                        type: '',
+                        props: {},
+                        children: [],
+                        data: null,
+                    },
+                ],
+            },
+            file,
+        },
+    ];
+    // The server draws them for whoever has no JavaScript, and so does a preview.
+    // Another file than that of the tests above, which is here already.
+    const built = await serve(source.replace('237px', '238px'));
+
+    for (const file of [undefined, built]) {
+        const container = document.body.appendChild(
+            document.createElement('div'),
+        );
+        container.innerHTML = renderToString(draw(row(file)));
+        expect(
+            [...container.querySelector('.grid')!.children].map(
+                ({ textContent }) => textContent,
+            ),
+        ).toEqual(['Zero', 'One', 'Two']);
+
+        const failed = vi.fn();
+        await act(() =>
+            hydrateRoot(container, draw(row(file)), {
+                onRecoverableError: failed,
+            }),
+        );
+        await settle();
+        expect(failed).not.toHaveBeenCalled();
+        expect(container.textContent).toMatch(
+            file ? /^Pressed 0movesOneTwo/ : /^ZeroOneTwo/,
+        );
+    }
+});
+
 test('what the page does not have does not build', async () => {
     for (const name of [
         'axios',

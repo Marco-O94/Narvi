@@ -394,7 +394,7 @@ class BlockController extends Controller
             return null;
         }
 
-        $tree = $registry->tree($block, $block->fixtures[0]->props, '');
+        $tree = $registry->tree($block, $block->fixtures[0]->props, '', $block->fixtures[0]->children ?? []);
 
         return $registry->check($tree, BlockLoader::FIXTURES, '') === [] ? $registry->example($tree) : null;
     }
@@ -506,7 +506,7 @@ class BlockController extends Controller
      */
     private static function types(stdClass $node): array
     {
-        return array_values(array_unique([$node->type, ...array_merge([], ...array_map(self::types(...), $node->children))]));
+        return array_values(array_unique([$node->type, ...array_merge([], ...array_map(self::types(...), array_values(BlockRegistry::blocksIn($node))))]));
     }
 
     /**
