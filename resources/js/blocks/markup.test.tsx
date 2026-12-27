@@ -370,7 +370,10 @@ test('a style shows an image of the library, and no other', () => {
     expect(styleOf(photo)).toBe(
         'p{background:image-set(url("/storage/media/a-1600.webp") 0.4000x)',
     );
-    expect(styleOf(photo, 1600)).toBe(`p{background:url("${photo}")`);
+    // Also at its own width, where the server says which of the two files it is.
+    expect(styleOf(photo, 1600)).toBe(
+        'p{background:url("/storage/media/a-1600.webp")',
+    );
     expect(styleOf('/storage/media/b.png')).toBe(
         'p{background:url("/storage/media/b.png")',
     );

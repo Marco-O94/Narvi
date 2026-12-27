@@ -203,7 +203,7 @@ theme adds nothing to the page. The panel keeps its own look, but its previews o
 A design that comes with its own paper and ink has them in `background` and `text`, and everything else follows: cards, menus, muted texts, borders, the frames of the fields and the texts of errors are
 derived from the two. Each mode is apart, so a site can keep the usual dark theme, or have the same light page in both modes. What decides whether light or dark shades are derived is the colour itself, and not the name of the mode.
 
-The image of `texture_image` is drawn dot for dot, repeats in both directions and lies under every block without a background. Windows with the look `bare` and the menu of a navigation with the look `icon` have it too, and a markup block can draw it with `background-image: var(--texture)`.
+The image of `texture_image` is drawn dot for dot, from its [copy](media.md) where there is a lighter one, repeats in both directions and lies under every block without a background. Windows with the look `bare` and the menu of a navigation with the look `icon` have it too, and a markup block can draw it with `background-image: var(--texture)`.
 
 ### Contrast
 

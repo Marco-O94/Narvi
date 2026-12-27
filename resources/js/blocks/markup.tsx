@@ -112,12 +112,12 @@ const inLibrary = (value: unknown): value is string =>
 const isHere = (value: unknown): value is string =>
     typeof value === 'string' && /^\/(?![/\\])/.test(value);
 
-/** The largest copy of an image, when the original is larger than any page needs. */
+/** The largest copy of an image: the original can be larger than any page needs, or many times heavier. */
 const copyOf = (src: string, images: BlockImages) => {
     const image = Object.hasOwn(images, src) ? images[src] : undefined;
     const copy = image?.variants.at(-1);
 
-    return image && copy && copy.width < image.width
+    return image && copy && copy.width <= image.width
         ? { src: copy.src, scale: copy.width / image.width }
         : { src, scale: 1 };
 };

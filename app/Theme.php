@@ -332,8 +332,17 @@ final class Theme
         // Stronger than :root and .dark, so it does not matter which style comes first.
         $css = '';
 
+        $images = Media::images([], '', array_filter((array) $theme->texture_image));
         foreach (['light' => 'html:root', 'dark' => 'html.dark:root'] as $mode => $selector) {
             $css .= "$selector{background-color:var(--background);";
+            $image = $images[$theme->texture_image->{$mode} ?? ''] ?? null;
+
+            // Every page loads it, so the largest copy, which is lighter. It repeats at the size of the original.
+            if ($image !== null && $image['variants'] !== []) {
+                ['src' => $src, 'width' => $width] = array_last($image['variants']);
+                $tokens[$mode]['--texture'] = $width === $image['width'] ? "url(\"$src\")" : sprintf('image-set(url("%s") %.4Fx)', $src, $width / $image['width']);
+            }
+
 
             foreach ($tokens[$mode] as $name => $value) {
                 $css .= "$name:$value;";

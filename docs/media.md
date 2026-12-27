@@ -39,7 +39,7 @@ extension of PHP, or with Imagick for the types that GD cannot read.
 
 - A copy is never wider than the image. One between 480 and 2560 pixels wide also gets a copy at its own width, and one of
   480 pixels or less gets none.
-- At its own width a WebP or an AVIF is shown as it was uploaded, and not compressed a second time, so with the metadata that it had. A JPEG or a PNG gets a copy of high quality there. An image drawn as wide as the window stays sharp on a screen of double density up to 1280 pixels, so upload the photos of a
+- At its own width a WebP or an AVIF is shown as it was uploaded, and not compressed a second time, so with the metadata that it had, unless its file is more than twice as heavy as a copy of high quality. That copy takes the place of a heavier one, and of a JPEG or a PNG, except a PNG that is no heavier than it. An image drawn as wide as the window stays sharp on a screen of double density up to 1280 pixels, so upload the photos of a
   full-width design at least 2560 pixels wide.
 - They have no metadata, so no place and no camera. The orientation of a JPEG or a PNG is applied first. The colour
   profile goes too: a photo with colours outside sRGB, as recent phones take, looks slightly duller than the original.

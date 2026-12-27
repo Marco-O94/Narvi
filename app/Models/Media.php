@@ -159,6 +159,20 @@ class Media extends Model
     }
 
     /**
+     * Whether it is shown at its own width as it was uploaded, and not as this copy: a second compression would only take from one that is small
+     * already. One without loss, or of the highest quality, can be many times heavier than the copy, and nobody sees why. A PNG of few colours can
+     * be the lighter of the two.
+     *
+     * @param  array{width: int, path: string, bytes: int}  $copy
+     */
+    private function isBetterThan(array $copy): bool
+    {
+        $times = ['image/webp' => 2, 'image/avif' => 2, 'image/png' => 1][$this->mime_type] ?? 0;
+
+        return $copy['width'] === $this->width && $this->size <= $times * $copy['bytes'];
+    }
+
+    /**
      * What the browser needs to choose a file, and whom to credit, for each image of the library that is a value somewhere in
      * these blocks. The credit is missing where nobody wrote who made the image, and where no block shows it: visitors can
      * read all of this in the source of the page.
@@ -175,13 +189,12 @@ class Media extends Model
 
         return $paths === [] ? [] : self::query()
             ->whereIn('path', $paths)
-            ->get(['path', 'mime_type', 'width', 'height', 'variants', 'credit', 'creator', 'taken_on', 'license_url'])
+            ->get(['path', 'mime_type', 'size', 'width', 'height', 'variants', 'credit', 'creator', 'taken_on', 'license_url'])
             ->mapWithKeys(fn (self $media): array => [$media->src() => [
                 'width' => $media->width,
                 'height' => $media->height,
                 'variants' => array_map(fn (array $variant): array => [
-                    // At its own width one that is small already is shown as it was uploaded: a second compression would only take from it.
-                    'src' => $variant['width'] === $media->width && in_array($media->mime_type, ['image/webp', 'image/avif'], true) ? $media->src() : "/storage/{$variant['path']}",
+                    'src' => $media->isBetterThan($variant) ? $media->src() : "/storage/{$variant['path']}",
                     'width' => $variant['width'],
                 ], $media->variants ?? []),
                 ...($media->credit === null && $media->creator === null) || ! in_array($media->path, $credited, true) ? [] : ['credit' => [
