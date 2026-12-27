@@ -111,7 +111,7 @@ class AuthenticationTest extends TestCase
             ->assertSessionHasErrors(['email' => 'Too many attempts. Try again in 60 seconds.']);
         $this->post(route('login.store'), $credentials, ['Accept-Language' => 'it'])
             ->assertSessionHasErrors(['email' => 'Troppi tentativi. Riprova tra 60 secondi.']);
-        $this->postJson(route('login.store'), $credentials)->assertTooManyRequests();
+        $this->postJson(route('login.store'), $credentials)->assertTooManyRequests()->assertHeader('Retry-After', '60');
         $this->assertGuest();
     }
 

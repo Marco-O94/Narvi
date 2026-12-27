@@ -129,15 +129,15 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Limit the attempts in a minute, and say how long to wait: at the field of a form, or else in the answer 429.
+     * Limit the attempts in a minute, and say how long to wait: at the field of a form, or else in the answer 429 with its headers.
      */
     private function limit(int $attempts, mixed $key, ?string $field = null): Limit
     {
         // The limiter runs before SetPanelLanguage.
-        return Limit::perMinute($attempts)->by($key)->response(fn (Request $request, array $headers) => PanelLanguage::during($request, function () use ($headers, $field): never {
+        return Limit::perMinute($attempts)->by($key)->response(fn (Request $request, array $headers) => PanelLanguage::during($request, function () use ($request, $headers, $field): never {
             $message = __('Too many attempts. Try again in :seconds seconds.', ['seconds' => $headers['Retry-After']]);
 
-            throw $field === null
+            throw $field === null || $request->expectsJson()
                 ? new ThrottleRequestsException($message, headers: $headers)
                 : ValidationException::withMessages([$field => $message])->status(429);
         }));
