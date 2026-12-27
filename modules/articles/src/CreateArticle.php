@@ -19,6 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 /**
@@ -41,6 +42,8 @@ class CreateArticle extends SavePage
             ...Arr::only(parent::schema($schema), self::OF_PAGE),
             'path' => $schema->string()->max(255)
                 ->description('Where the article is, such as "/articles/spring-roses". Left out, it is made from the title, under the address that list_article_categories gives for the articles of the language. Required for a title without letters or digits that fit in an address.'),
+            'language' => $schema->string()->max(35)
+                ->description('The language the article is written in: that of the site, or one of the "languages" of get_site. Left out, it is that of the site, whatever the text is, so send the language of the text.'),
             ...SaveArticle::fields($schema),
         ];
     }
@@ -61,7 +64,13 @@ class CreateArticle extends SavePage
         [$title, $language] = [$values['title'] ?? null, $values['language'] ?? Site::current()->language];
 
         if (! array_key_exists('path', $values) && is_string($title) && is_string($language)) {
-            $values = [...$values, ...array_filter(['path' => Addresses::current()->article($title, $language)])];
+            $path = Addresses::current()->article($title, $language);
+
+            if ($path === null && $title !== '') {
+                return $this->refuse([new Violation('arguments', '/path', 'required', 'No path can be made from this title, because it has no letters or digits that fit in an address. Send "path", such as "/articles/spring-roses".', $title)]);
+            }
+
+            $values = [...$values, ...array_filter(['path' => $path])];
         }
 
         // Together with the blocks of "composites", whose files are no part of the transaction.

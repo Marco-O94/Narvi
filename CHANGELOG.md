@@ -118,6 +118,7 @@ on one line and without markup, because a site shows them as plain text. The top
 - When a night is taken, a new booking in the panel proposes near days and not near times, and the page where visitors book speaks of a day or a time.
 - The lowest price in the list of the booking offers, and the price before in the list of the prices to confirm, have the decimal sign of the language of the panel.
 - The SEO check shows the links of a page to the same address that leads nowhere once, with how many there are.
+- The tool create_article says that no path can be made from a title without letters or digits, and asks for the language of the text.
 - Two libraries of Narvi, Carbon and the PKI framework, are updated because of security advisories.
 - The page for a forgotten password gives the same answer whether an account has the address or not, and so does a link to choose a new one that is not valid. Neither tells a stranger any more who has an account.
 - After too many attempts to log in, with a password, with a code or with a passkey, the page says how many seconds to wait. Before, the message of the last wrong attempt stayed.
