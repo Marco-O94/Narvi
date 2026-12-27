@@ -9,6 +9,16 @@ import Catalogue from '@/pages/admin/blocks/index';
 import BlockPage from '@/pages/admin/blocks/show';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+vi.stubGlobal(
+    'ResizeObserver',
+    class {
+        constructor(private readonly measure: () => void) {}
+        observe() {
+            this.measure();
+        }
+        disconnect() {}
+    },
+);
 
 const { page, replace, refused } = vi.hoisted(() => ({
     page: { url: '/blocks', flash: {} as Record<string, unknown> },
@@ -323,6 +333,9 @@ const sent = {
 };
 
 test('a markup block that waits is drawn in a frame of its own, with its source and who sent it', () => {
+    const room = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(640);
     const container = render(
         <BlockPage canManage isLocked parts={{}} usages={[]} block={sent} />,
     );
@@ -330,6 +343,10 @@ test('a markup block that waits is drawn in a frame of its own, with its source 
 
     expect(frame.getAttribute('src')).toBe('/example?example=default');
     expect(frame.getAttribute('sandbox')).not.toContain('allow-top');
+    // The page in it keeps its width, and is drawn as small as the room asks.
+    expect(frame.style.width).toBe('1280px');
+    expect(frame.style.transform).toBe('scale(0.5)');
+    room.mockRestore();
     expect(container.querySelector('[data-stage]')).toBeNull();
     expect(
         [...container.querySelectorAll('pre')].map((pre) => pre.textContent),
