@@ -34,12 +34,12 @@ function Field({ chosen }: { chosen: string }) {
 const field = () => screen.querySelector<HTMLInputElement>('#language')!;
 const names = () =>
     [...screen.querySelectorAll('[role=option]')].map(
-        ({ firstChild }) => firstChild?.textContent,
+        ({ firstChild }) => firstChild?.firstChild?.textContent,
     );
 const active = () =>
     document.getElementById(
         field().getAttribute('aria-activedescendant') ?? '-',
-    )?.firstChild?.textContent;
+    )?.firstChild?.firstChild?.textContent;
 const press = (key: string) =>
     act(() => {
         const event = new KeyboardEvent('keydown', {

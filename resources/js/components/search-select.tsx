@@ -213,14 +213,17 @@ export function SearchSelect({
                                 className="relative flex min-h-10 cursor-default items-center gap-2 rounded-sm px-2 py-1.5 select-none hover:bg-accent/50 aria-selected:bg-accent aria-selected:text-accent-foreground md:min-h-8"
                                 onClick={() => choose(option.value)}
                             >
-                                <span className="wrap-anywhere">
-                                    {option.name}
-                                </span>
-                                {option.name !== option.value && (
-                                    <span className="wrap-anywhere text-muted-foreground">
-                                        {option.value}
+                                {/* The value goes under a long name. */}
+                                <span className="flex flex-wrap gap-x-2">
+                                    <span className="wrap-anywhere">
+                                        {option.name}
                                     </span>
-                                )}
+                                    {option.name !== option.value && (
+                                        <span className="wrap-anywhere text-muted-foreground">
+                                            {option.value}
+                                        </span>
+                                    )}
+                                </span>
                                 {option.value === value && (
                                     <>
                                         <Check
