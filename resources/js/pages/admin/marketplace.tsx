@@ -32,7 +32,7 @@ export type Module = {
     on: boolean;
     /** False for a module that the code of the site turns on. */
     switchable: boolean;
-    /** What shows its blocks, as the server names it: "page /about", "proposed version of page /about", "header", "footer in it" or "site/hero/block.json". */
+    /** What shows its blocks, as the server names it: "page /about", "proposed version of page /about", "header", "footer in it", "template articles/article" or "site/hero/block.json". */
     usages: string[];
     /** Its entries in the menu. None for a module that is off. */
     screens: { title: string; href: string }[];
@@ -458,6 +458,10 @@ const place = (owner: string) => {
         return t('Block :type', {
             type: owner.slice(0, -'/block.json'.length),
         });
+    }
+
+    if (owner.startsWith('template ')) {
+        return t('Template :name', { name: owner.slice('template '.length) });
     }
 
     const [part, language] = owner.split(' in ');

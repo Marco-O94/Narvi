@@ -5,7 +5,7 @@ import { typeOf } from '@/components/blocks/tree';
 import { labelOf } from '@/components/builder/document';
 import { targetOf } from '@/components/builder/findings';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
-import { nameOfRoot, useRoot } from '@/components/builder/root';
+import { useRoot } from '@/components/builder/root';
 import type { useChecks } from '@/components/builder/use-checks';
 import { Button } from '@/components/ui/button';
 import { msg, t } from '@/lib/t';
@@ -17,6 +17,8 @@ const heading = 'text-[15px]/5.5 font-semibold';
 export function Checks({
     checks: { blocks, violations, warnings, failed },
     refused,
+    name,
+    isPage,
     isPublic,
     catalogue,
     open,
@@ -27,7 +29,11 @@ export function Checks({
     checks: ReturnType<typeof useChecks>;
     /** Why the page itself, such as its path, cannot be saved. */
     refused: string[];
-    /** Visitors see what is saved, as they do of the header and the footer. */
+    /** What is built. */
+    name: string;
+    /** Not for the header, the footer or a template, which have no draft. */
+    isPage: boolean;
+    /** Visitors see what is saved. */
     isPublic: boolean;
     catalogue: BlockType[];
     open: boolean;
@@ -38,7 +44,6 @@ export function Checks({
     onOpen: (id: string, prop: string) => void;
 }) {
     const root = useRoot();
-    const isPage = root === 'page';
     const isDraft = isPage && !isPublic;
     const hasChosen = useRef(false);
     const ofPage = refused.map((message) => ({ path: '', message }));
@@ -167,7 +172,7 @@ export function Checks({
                                                           ]
                                                               .filter(Boolean)
                                                               .join(', ')
-                                                        : nameOfRoot(root)}
+                                                        : name}
                                                 </span>
                                                 {message}
                                             </span>

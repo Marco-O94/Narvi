@@ -3,7 +3,7 @@ import { Bot } from 'lucide-react';
 import { useContext, useState } from 'react';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
 import { LanguageContext, useRoot } from '@/components/builder/root';
-import type { StoredPage } from '@/components/builder/save';
+import type { SitePart, StoredPage } from '@/components/builder/save';
 import { CopyField } from '@/components/copy-field';
 import { FieldRow } from '@/components/field-row';
 import { Button } from '@/components/ui/button';
@@ -11,16 +11,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { ai } from '@/routes/admin';
 import { t, tx } from '@/lib/t';
 
-/** How to have an agent change this page, or this header or footer. Nothing runs here: the agent is one of the user, over MCP. */
+/** How to have an agent change this page, header, footer or template. Nothing runs here: the agent is one of the user, over MCP. */
 export function AskAgent({
     page,
+    template,
 }: {
-    /** Null for the header and the footer of the site, and for a page that was never saved, which an agent cannot find. */
+    /** Null for a part of the site, and for a page that was never saved, which an agent cannot find. */
     page: StoredPage | null;
+    template?: SitePart['template'];
 }) {
     const root = useRoot();
     const language = useContext(LanguageContext);
-    const isNew = root === 'page' && !page;
+    const isNew = root === 'page' && !page && !template;
     // It stays while this is closed, to look at the page and go on.
     const [wish, setWish] = useState('');
     const start = page
@@ -28,18 +30,23 @@ export function AskAgent({
               path: page.path,
               id: page.id,
           })
-        : language
+        : template
           ? t(
-                root === 'header'
-                    ? 'On my Narvi site, change the header that every page in :language shows:'
-                    : 'On my Narvi site, change the footer that every page in :language shows:',
-                { language },
+                'On my Narvi site, change the template of pages :name (“templates” of save_site):',
+                { name: `${template.module}/${template.name}` },
             )
-          : t(
-                root === 'header'
-                    ? 'On my Narvi site, change the header that every page shows:'
-                    : 'On my Narvi site, change the footer that every page shows:',
-            );
+          : language
+            ? t(
+                  root === 'header'
+                      ? 'On my Narvi site, change the header that every page in :language shows:'
+                      : 'On my Narvi site, change the footer that every page in :language shows:',
+                  { language },
+              )
+            : t(
+                  root === 'header'
+                      ? 'On my Narvi site, change the header that every page shows:'
+                      : 'On my Narvi site, change the footer that every page shows:',
+              );
 
     return (
         <Popover

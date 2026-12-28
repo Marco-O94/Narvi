@@ -56,12 +56,14 @@ const props: ArticleProps = {
         { id: 7, name: 'Garden' },
         { id: 8, name: 'Water' },
     ],
+    templateUrl: null,
     address: '/admin/articles/pages/3',
     authorsUrl: '/admin/articles/authors',
     categoriesUrl: '/admin/articles/categories',
 };
 
 const stored = {
+    template: 'default' as const,
     author_id: 1,
     published_on: '2027-03-01',
     updated_on: null,
@@ -100,7 +102,7 @@ test('what was changed stays when the fields are closed, and is saved on the rev
     // Closed at first, as every group but the one with the title.
     await press('ArticleAnna, Water');
     expect(document.body.textContent).toContain(
-        'AuthorAnnaPublishedMar 1, 2027CategoryWater',
+        'LayoutTemplate of the siteAuthorAnnaPublishedMar 1, 2027CategoryWater',
     );
     await press('Edit the article');
     await press('Garden');
@@ -139,6 +141,7 @@ test('the question about an article that goes takes the place of its fields, and
     ];
     await vi.waitFor(() => expect(open()).toHaveLength(1));
     expect(open()[0].textContent).toContain('Turn it back into a page?');
+    expect(open()[0].textContent).toContain('needs a title of its own');
     // Radix moves the focus a moment after the fields are gone.
     await act(async () => new Promise((done) => setTimeout(done, 20)));
     expect(open()[0].contains(document.activeElement)).toBe(true);
@@ -151,6 +154,37 @@ test('the question about an article that goes takes the place of its fields, and
     await vi.waitFor(() =>
         expect(document.activeElement?.textContent).toBe('Edit the article'),
     );
+});
+
+test('a page that becomes an article keeps its own layout, and an administrator finds the way to the template', async () => {
+    await show({ templateUrl: '/admin/articles/template' });
+    await press('ArticleNot an article');
+    await press('Make it an article');
+    expect(document.querySelector('#article-template')?.textContent).toBe(
+        'Custom',
+    );
+    expect(document.body.textContent).toContain('Edit the template');
+    await press('Save article');
+    expect(sent).toHaveBeenCalledWith(
+        props.address,
+        expect.objectContaining({ template: 'custom', revision: 0 }),
+    );
+});
+
+test('the choice of the layout is saved with the article', async () => {
+    await show({ article: { ...stored, template: 'custom' } });
+    await press('ArticleAnna, Water');
+    await press('Edit the article');
+    expect(document.body.textContent).not.toContain('Edit the template');
+    const select = document.querySelector<HTMLSelectElement>(
+        '#article-form select',
+    )!;
+    await act(async () => {
+        select.value = 'default';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await press('Save article');
+    expect(sent).toHaveBeenCalledWith(props.address, stored);
 });
 
 test('the builder finds the part by the name that the module gives', async () => {

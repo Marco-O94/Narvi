@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { Languages, PanelBottom, PanelTop } from 'lucide-react';
+import { Languages, LayoutTemplate, PanelBottom, PanelTop } from 'lucide-react';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
 import { ChangedOutside } from '@/components/changed-outside';
 import { EmptyState } from '@/components/empty-state';
@@ -19,7 +19,7 @@ import { edit } from '@/routes/admin/site';
 
 type Text = {
     /** Where it comes first. */
-    part: 'header' | 'footer';
+    part: 'header' | 'footer' | 'template';
     text: string;
     translation: string | null;
     /** It can hold bold, italic and links. */
@@ -37,6 +37,7 @@ type Props = {
 const parts = [
     { name: 'header', title: msg('Header'), icon: PanelTop },
     { name: 'footer', title: msg('Footer'), icon: PanelBottom },
+    { name: 'template', title: msg('Template'), icon: LayoutTemplate },
 ] as const;
 
 /** As save_site of the MCP server takes them: an empty one is no longer translated. */
@@ -50,7 +51,7 @@ const stored = ({ language, texts, revision }: Props) => ({
     },
 });
 
-/** The texts of the header and of the footer of the site in one of its other languages. */
+/** The texts of the header, of the footer and of the templates of the site in one of its other languages. */
 export default function SiteTexts(props: Props) {
     const { language, main, texts } = props;
     const name = inSentence(language);
@@ -72,15 +73,13 @@ export default function SiteTexts(props: Props) {
 
     return (
         <>
-            <Head
-                title={t('Header and footer in :language', { language: name })}
-            />
+            <Head title={t('Shared texts in :language', { language: name })} />
             {leaveDialog}
 
             <Page>
                 <PageHeader
                     sticky
-                    title={t('Header and footer in :language', {
+                    title={t('Shared texts in :language', {
                         language: name,
                     })}
                     actions={
@@ -114,7 +113,7 @@ export default function SiteTexts(props: Props) {
                         title={t('Nothing to translate')}
                     >
                         {t(
-                            'The header and the footer of the site hold no text, or :language has its own.',
+                            'The header, the footer and the saved templates of the site hold no text, or :language has a header and a footer of its own.',
                             { language: name },
                         )}
                     </EmptyState>

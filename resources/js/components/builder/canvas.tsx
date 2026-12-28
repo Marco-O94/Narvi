@@ -8,12 +8,16 @@ import type {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { ActionScope } from '@/blocks/actions';
-import { Frame } from '@/blocks/frame';
+import { Blocks, Frame } from '@/blocks/frame';
 import { PageWidthContext, pageWidthStyle } from '@/blocks/page-width';
 import type { BlockNode } from '@/blocks/render';
 import { locate, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType, Moves } from '@/components/blocks/tree';
-import { CanvasBlock, CanvasContext } from '@/components/builder/canvas-block';
+import {
+    AnyPage,
+    CanvasBlock,
+    CanvasContext,
+} from '@/components/builder/canvas-block';
 import type { CanvasTools } from '@/components/builder/canvas-block';
 import { ColumnHandle, seamOf } from '@/components/builder/column-handle';
 import { placeOf } from '@/components/builder/document';
@@ -37,7 +41,7 @@ import {
     REACH,
 } from '@/components/builder/overlay';
 import type { Point } from '@/components/builder/point-menu';
-import { nameOfRoot, useRoot } from '@/components/builder/root';
+import { useRoot } from '@/components/builder/root';
 import { EditableText } from '@/components/builder/text-editor';
 import type { Zoom } from '@/components/builder/view';
 import { DialogThemeContext } from '@/components/ui/dialog';
@@ -57,6 +61,19 @@ const NEAR = { across: 220, down: 22 };
 const PASS = 60;
 
 const noImages = {};
+
+/** The header and the footer of the site, and the template that the page has, if any. */
+export type CanvasFrame = {
+    header: BlockNode[];
+    footer: BlockNode[];
+    template?: {
+        before: BlockNode[];
+        after: BlockNode[];
+        title: string;
+        /** Its builder. Null for who cannot change it. */
+        href: string | null;
+    } | null;
+};
 
 export type CanvasRefs = {
     scroller: RefObject<HTMLDivElement | null>;
@@ -82,6 +99,7 @@ export function Canvas({
     refs,
     scene,
     tools,
+    name,
     blocks,
     catalogue,
     selected,
@@ -112,12 +130,14 @@ export function Canvas({
     /** What moves when the page changes. */
     scene: () => Scene;
     tools: CanvasTools;
+    /** What is built. */
+    name: string;
     blocks: BlockInstance[];
     catalogue: BlockType[];
     selected: BlockInstance | undefined;
     moves: Moves | undefined;
-    /** The header and the footer of the site. Null on a blank page. */
-    frame: { header: BlockNode[]; footer: BlockNode[] } | null;
+    /** What is around the blocks. Null on a blank page. */
+    frame: CanvasFrame | null;
     /** The colours and fonts of the site. */
     theme: CSSProperties | undefined;
     /** Of the page, in pixels. The one of a desktop grows with the window. */
@@ -140,7 +160,7 @@ export function Canvas({
     onAddInside: (id: string) => void;
     /** Another press on an image of the selected block. "order" counts its images. */
     onImage: (id: string, order: number) => void;
-    onLocked: (part: 'header' | 'footer') => void;
+    onLocked: (part: LockedPart) => void;
     /** Other columns for a grid. The changes of one drag have the same session. */
     onColumns: (id: string, columns: string, session: number) => void;
     /** A link that is pressed in the preview. */
@@ -340,15 +360,22 @@ export function Canvas({
 
         const corner = refs.stage.current!.getBoundingClientRect();
 
-        if (what === LOCKED.header || what === LOCKED.footer) {
-            const part = what === LOCKED.header ? 'header' : 'footer';
+        const part = lockedParts.find((part) => lockedId(part) === what);
+
+        if (part) {
             const locked = lockedPart(refs.page.current!, part);
             drawFrame(
                 overlay,
                 'hover',
                 (locked && boxOf([locked], corner)) ?? null,
                 time.fast,
-                t(part === 'header' ? 'Header, locked' : 'Footer, locked'),
+                t(
+                    part === 'header'
+                        ? 'Header, locked'
+                        : part === 'footer'
+                          ? 'Footer, locked'
+                          : 'Template, locked',
+                ),
             );
             partOf(overlay, 'hover').dataset.locked = '';
 
@@ -550,7 +577,7 @@ export function Canvas({
     }, [refs, elements]);
 
     const lockedAt = (target: EventTarget) =>
-        (['header', 'footer'] as const).find(
+        lockedParts.find(
             (part) =>
                 part !== root &&
                 lockedPart(refs.page.current!, part)?.contains(target as Node),
@@ -558,7 +585,7 @@ export function Canvas({
     const lockedHover = (target: EventTarget) => {
         const part = lockedAt(target);
 
-        return part ? LOCKED[part] : null;
+        return part ? lockedId(part) : null;
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -739,6 +766,17 @@ export function Canvas({
         [theme, width],
     );
     const places = blocks.map((_, index) => placeOf(blocks, index, catalogue));
+    const around = (part: 'before' | 'after') => {
+        const blocks = frame?.template?.[part] ?? [];
+
+        return (
+            blocks.length > 0 && (
+                <div data-around={part}>
+                    <Blocks blocks={blocks} />
+                </div>
+            )
+        );
+    };
     const built = (
         <ActionScope>
             <BlockTextContext value={isPreview ? null : EditableText}>
@@ -763,7 +801,7 @@ export function Canvas({
                 data-canvas=""
                 tabIndex={0}
                 role="group"
-                aria-label={isPreview ? t('Preview') : nameOfRoot(root)}
+                aria-label={isPreview ? t('Preview') : name}
                 aria-describedby={isPreview ? undefined : 'canvas-keys'}
                 onKeyDown={(event) => {
                     delete event.currentTarget.dataset.pointer;
@@ -885,7 +923,15 @@ export function Canvas({
                                                 : (frame?.footer ?? [])
                                         }
                                     >
-                                        {root === 'page' ? built : <AnyPage />}
+                                        {root === 'page' ? (
+                                            <>
+                                                {around('before')}
+                                                {built}
+                                                {around('after')}
+                                            </>
+                                        ) : (
+                                            <AnyPage />
+                                        )}
                                     </Frame>
                                 </DialogThemeContext>
                             </PageWidthContext>
@@ -966,19 +1012,11 @@ export function Canvas({
     );
 }
 
-/** Between the header and the footer that are changed: they go around every page, so none is shown. */
-const AnyPage = () => (
-    <div className="grid h-full min-h-80 place-items-center border-t border-dashed px-5 text-center text-sm/6 text-muted-foreground">
-        {t('The content of each page goes here.')}
-    </div>
-);
-
-/** The other blocks of the page, and the header and the footer around it. What holds the block is none of them. */
+/** The other blocks of the page, and the locked parts around it. What holds the block is none of them. */
 const othersAround = (page: HTMLElement, block: Element[], corner: DOMRect) =>
     [
         ...page.querySelectorAll('[data-block]'),
-        lockedPart(page, 'header'),
-        lockedPart(page, 'footer'),
+        ...lockedParts.map((part) => lockedPart(page, part)),
     ].flatMap((other) =>
         other === null ||
         block.some(
@@ -1054,11 +1092,21 @@ function textBeside(target: Element, id: string): HTMLElement | null {
     return null;
 }
 
-/** The header or the footer that Frame draws around <main>, and not one that a block has. */
-/** What the mouse is on when it is a locked part: no block has such an id, and one may well be called "header". */
-const LOCKED = { header: ' header', footer: ' footer' } as const;
+/** What is around the page and is changed elsewhere. The template of a page has a part before its blocks and one after them. */
+type LockedPart = 'header' | 'footer' | 'before' | 'after';
 
-const lockedPart = (page: HTMLElement, part: 'header' | 'footer') =>
+const lockedParts: LockedPart[] = ['header', 'footer', 'before', 'after'];
+
+/** What the mouse is on when it is a locked part: no block has such an id, and one may well be called "header". */
+const lockedId = (part: LockedPart) => ` ${part}`;
+
+/** The header or the footer that Frame draws around <main>, and not one that a block has. */
+const lockedPart = (page: HTMLElement, part: LockedPart) =>
     page.querySelector(
-        part === 'header' ? 'header:has(+ main)' : 'main + footer',
+        {
+            header: 'header:has(+ main)',
+            footer: 'main + footer',
+            before: 'main > [data-around=before]',
+            after: 'main > [data-around=after]',
+        }[part],
     );

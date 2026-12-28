@@ -3,7 +3,6 @@ import { Fragment, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { trail, typeOf } from '@/components/blocks/tree';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
-import { nameOfRoot, useRoot } from '@/components/builder/root';
 import { t } from '@/lib/t';
 
 /** Under the page: what the selected block is inside of, and how large the page is shown. */
@@ -12,17 +11,19 @@ export function Crumbs({
     selected,
     catalogue,
     onSelect,
+    name,
     children,
 }: {
+    /** What is built. */
+    name: string;
     blocks: BlockInstance[];
     selected: string | null;
     catalogue: BlockType[];
     onSelect: (id: string | null) => void;
     children: ReactNode;
 }) {
-    const root = useRoot();
     const path = [
-        { id: null, title: nameOfRoot(root) },
+        { id: null, title: name },
         ...(selected === null ? [] : trail(blocks, selected)).map(
             ({ id, type }) => ({
                 id,

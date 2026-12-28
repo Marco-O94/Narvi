@@ -27,6 +27,7 @@ import type { Elements } from '@/components/builder/elements';
 import { drawable, instead } from '@/components/builder/expand';
 import type { Part } from '@/components/builder/expand';
 import { LiveData } from '@/components/builder/live-data';
+import { CONTENT } from '@/components/builder/sections';
 import type { Writing } from '@/components/builder/writing';
 import { t } from '@/lib/t';
 
@@ -165,6 +166,10 @@ function Drawn({
 
     if (type?.tree || (type?.fallback !== undefined && !type.file)) {
         return standsIn;
+    }
+
+    if (type?.type === CONTENT) {
+        return <AnyPage />;
     }
 
     const Block = componentOf(type);
@@ -361,6 +366,13 @@ function DrawnPart({
         </BlockId>
     );
 }
+
+/** Where the content of a page goes, while what is around every page is changed. */
+export const AnyPage = () => (
+    <div className="grid h-full min-h-80 place-items-center border-t border-dashed px-5 text-center text-sm/6 text-muted-foreground">
+        {t('The content of each page goes here.')}
+    </div>
+);
 
 /** Gives an empty container a size, to be seen and to be dropped into. */
 const Empty = ({ place }: { place: string }) => (

@@ -4,7 +4,7 @@ import { Builder } from '@/components/builder/builder';
 import type { BuilderProps } from '@/components/builder/builder';
 import type { SitePart } from '@/components/builder/save';
 
-/** The builder on the header or the footer of the site. */
+/** The builder on the header or the footer of the site, or on a template of pages. */
 export default function Part(
     props: Pick<BuilderProps, 'history' | 'catalogue' | 'frame'> & {
         part: SitePart;
@@ -12,7 +12,9 @@ export default function Part(
 ) {
     return (
         <>
-            <Head title={humanise(props.part.name)} />
+            <Head
+                title={props.part.template?.title ?? humanise(props.part.name)}
+            />
             <Builder {...props} page={null} canEditSite />
         </>
     );

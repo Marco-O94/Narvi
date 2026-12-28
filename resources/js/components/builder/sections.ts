@@ -26,9 +26,9 @@ function startOf(type: string, catalogue: BlockType[]): string | undefined {
     return type === SECTION ? type : undefined;
 }
 
-/** Whether a block is a band across the page by itself: a section, or a composite that starts with one. */
+/** Whether a block is a band across the page by itself: a section, a composite that starts with one, or the place of the content in a template. */
 export const isSection = (type: string, catalogue: BlockType[]) =>
-    startOf(type, catalogue) === SECTION;
+    [SECTION, CONTENT].includes(startOf(type, catalogue) ?? '');
 
 /**
  * Give a section to the blocks of a page that stand outside one, as src/Pages/Sections.php does when it stores the page:
@@ -45,7 +45,7 @@ export function inSections(
     const section = typeOf(catalogue, SECTION);
     const isLoose = ({ type }: BlockInstance) =>
         // An unknown block may be a section.
-        ![undefined, SECTION, CONTENT].includes(startOf(type, catalogue));
+        startOf(type, catalogue) !== undefined && !isSection(type, catalogue);
 
     if (root !== 'page' || !section || !blocks.some(isLoose)) {
         return blocks;

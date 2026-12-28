@@ -23,7 +23,7 @@ import { AskAgent } from '@/components/builder/agent';
 import { IconButton } from '@/components/icon-button';
 import { Popover, PopoverTitle } from '@/components/builder/popover';
 import type { SitePart, StoredPage } from '@/components/builder/save';
-import { nameOfRoot, useRoot } from '@/components/builder/root';
+import { nameOfRoot } from '@/components/builder/root';
 import { languageInText } from '@/components/builder/in-words';
 import { DeviceSegments } from '@/components/builder/segments';
 import { Shortcuts } from '@/components/builder/shortcuts';
@@ -83,7 +83,7 @@ export function TopBar({
     onRevision,
 }: {
     page: StoredPage | null;
-    /** The header or the footer of the site, instead of a page. */
+    /** The header or the footer of the site, or a template of pages, instead of a page. */
     part: SitePart | undefined;
     title: string;
     path: string;
@@ -121,6 +121,7 @@ export function TopBar({
     onRevision: (revision: number) => void;
 }) {
     const [showsHistory, setShowsHistory] = useState(false);
+    const template = part?.template;
     const isDraft = !part && !page?.published;
     const undone = past.at(-1);
     const redone = future.at(-1);
@@ -142,10 +143,14 @@ export function TopBar({
         >
             <div className="flex min-w-0 flex-1 items-center gap-1 max-lg:basis-full">
                 <Button variant="ghost" size="sm" asChild>
-                    <Link href={part ? editSite() : index()}>
+                    <Link
+                        href={
+                            template?.back.href ?? (part ? editSite() : index())
+                        }
+                    >
                         <ArrowLeft aria-hidden="true" />
                         <span className="max-xl:sr-only">
-                            {t(part ? 'Site' : 'Pages')}
+                            {template?.back.title ?? t(part ? 'Site' : 'Pages')}
                         </span>
                     </Link>
                 </Button>
@@ -172,15 +177,19 @@ export function TopBar({
                 {part ? (
                     <div className={cn(name, 'px-1.5 py-0.5')}>
                         <h1 className="truncate text-sm/5 font-semibold">
-                            {nameOfRoot(part.name)}
+                            {part.name === 'template'
+                                ? template?.title
+                                : nameOfRoot(part.name)}
                         </h1>
                         <span className="block truncate text-xs/4 text-muted-foreground">
                             {unsaved}
-                            {part.language
-                                ? t('On every page in :language', {
-                                      language: languageInText(part.language),
-                                  })
-                                : t('On every page')}
+                            {template
+                                ? t('Around every page that uses it')
+                                : part.language
+                                  ? t('On every page in :language', {
+                                        language: languageInText(part.language),
+                                    })
+                                  : t('On every page')}
                         </span>
                     </div>
                 ) : (
@@ -203,7 +212,7 @@ export function TopBar({
                     </button>
                 )}
                 {part ? (
-                    <PartStatus />
+                    <PartStatus name={part.name} />
                 ) : (
                     <Status
                         page={page}
@@ -287,9 +296,11 @@ export function TopBar({
                     description={
                         part &&
                         t(
-                            part.name === 'header'
-                                ? 'Restore brings back all the settings of the site, not only the header.'
-                                : 'Restore brings back all the settings of the site, not only the footer.',
+                            template
+                                ? 'Restore brings back all the settings of the site, not only the template.'
+                                : part.name === 'header'
+                                  ? 'Restore brings back all the settings of the site, not only the header.'
+                                  : 'Restore brings back all the settings of the site, not only the footer.',
                         )
                     }
                     trigger={
@@ -319,7 +330,7 @@ export function TopBar({
                     />
                 </DetailSheet>
                 {checks}
-                <AskAgent page={page} />
+                <AskAgent page={page} template={template} />
                 <IconButton
                     ref={previewButton}
                     variant="ghost"
@@ -365,7 +376,9 @@ export function TopBar({
                                           count: violations,
                                       })
                                     : t(
-                                          'Visitors see it at once, on every page',
+                                          template
+                                              ? 'Visitors see it at once, on every page that uses it'
+                                              : 'Visitors see it at once, on every page',
                                       ),
                         })}
                         onClick={onSave}
@@ -415,7 +428,11 @@ export function TopBar({
                                   count: violations,
                               })
                             : part
-                              ? t('Visitors see it at once, on every page.')
+                              ? t(
+                                    template
+                                        ? 'Visitors see it at once, on every page that uses it.'
+                                        : 'Visitors see it at once, on every page.',
+                                )
                               : t(
                                     'Saves the page, and visitors see it at once.',
                                 )}
@@ -467,46 +484,42 @@ const Opens = () => (
     />
 );
 
-/** What saving the header or the footer does. */
-const PartStatus = () => {
-    const root = useRoot();
-
-    return (
-        <Popover
-            trigger={
-                <button
-                    type="button"
-                    title={t(
-                        root === 'header'
-                            ? 'Status of the header'
-                            : 'Status of the footer',
-                    )}
-                    className={statusButton}
-                >
-                    <StatusBadge state="done">
-                        {t('Live', {}, 'site')}
-                    </StatusBadge>
-                    <Opens />
-                </button>
-            }
-        >
-            <PopoverTitle>{t('Live', {}, 'site')}</PopoverTitle>
-            <p>
-                {t(
-                    'It has no draft: visitors see what you save at once. Pages with a blank layout do not show it.',
+/** What saving a part of the site does. */
+const PartStatus = ({ name }: Pick<SitePart, 'name'>) => (
+    <Popover
+        trigger={
+            <button
+                type="button"
+                title={t(
+                    name === 'header'
+                        ? 'Status of the header'
+                        : name === 'footer'
+                          ? 'Status of the footer'
+                          : 'Status of the template',
                 )}
-            </p>
-            <div className="pt-1">
-                <Button variant="outline" size="sm" asChild>
-                    <a href={home.url()} target="_blank" rel="noreferrer">
-                        <ExternalLink aria-hidden="true" />
-                        {t('View the site (new tab)')}
-                    </a>
-                </Button>
-            </div>
-        </Popover>
-    );
-};
+                className={statusButton}
+            >
+                <StatusBadge state="done">{t('Live', {}, 'site')}</StatusBadge>
+                <Opens />
+            </button>
+        }
+    >
+        <PopoverTitle>{t('Live', {}, 'site')}</PopoverTitle>
+        <p>
+            {t(
+                'It has no draft: visitors see what you save at once. Pages with a blank layout do not show it.',
+            )}
+        </p>
+        <div className="pt-1">
+            <Button variant="outline" size="sm" asChild>
+                <a href={home.url()} target="_blank" rel="noreferrer">
+                    <ExternalLink aria-hidden="true" />
+                    {t('View the site (new tab)')}
+                </a>
+            </Button>
+        </div>
+    </Popover>
+);
 
 /** Whether visitors see the page, and what follows from it. */
 function Status({

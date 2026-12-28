@@ -90,7 +90,7 @@ function placesOf(scene: Scene): Places {
     }
 
     for (const part of page.querySelectorAll<HTMLElement>(UNDER)) {
-        add(`part ${part.localName}`, [part]);
+        add(`part ${part.localName} ${part.dataset.around}`, [part]);
     }
 
     for (const row of tree?.querySelectorAll<HTMLElement>('[data-row]') ?? []) {
