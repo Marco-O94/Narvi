@@ -150,6 +150,17 @@ class TemplateTest extends TestCase
         $this->assertSame('Pubblicato il', $this->get($copy->path)->inertiaProps('blocks.0.children.2.data.facts.0.label'));
     }
 
+    public function test_a_saved_template_keeps_the_words_of_the_module_in_the_other_languages(): void
+    {
+        $this->article('/it/rose', ['published_on' => '2027-03-01', 'sources' => [['title' => 'Acqua', 'url' => 'https://example.org/water']]], ['language' => 'it']);
+        $shown = fn (): array => [$this->get('/it/rose')->inertiaProps('blocks.0.children.2.data.facts.0.label'), $this->get('/it/rose')->inertiaProps('blocks.2.children.0.props.title')];
+        $this->assertSame(['Pubblicato il', 'Fonti'], $shown());
+
+        Site::current()->save(['templates' => (object) [Template::NAME => Template::blocks('en')]]);
+
+        $this->assertSame(['Pubblicato il', 'Fonti'], $shown());
+    }
+
     public function test_a_proposed_version_is_shown_inside_the_template(): void
     {
         $page = $this->article('/roses');

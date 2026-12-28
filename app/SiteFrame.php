@@ -102,8 +102,16 @@ final readonly class SiteFrame
      */
     public function templateBlocks(string $name, Site $site): array
     {
-        return $site->templates->{$name} ?? rescue(
-            fn (): array => $this->modules->templates()[$name]['blocks']($site->language),
+        return $site->templates->{$name} ?? $this->ofModule($name, $site->language);
+    }
+
+    /**
+     * @return list<stdClass>
+     */
+    private function ofModule(string $name, string $language): array
+    {
+        return rescue(
+            fn (): array => $this->modules->templates()[$name]['blocks']($language),
             function (Throwable $exception) use ($name): array {
                 Theme::hourly("template-$name", fn () => report($exception));
 
@@ -111,6 +119,19 @@ final readonly class SiteFrame
             },
             report: false,
         );
+    }
+
+    /**
+     * The translations of the texts of a saved template: those of the site, and for the words that are still those of the module its own.
+     *
+     * @param  Site  $site  in one of its other languages: see Site::in()
+     */
+    private function translations(string $name, Site $site): stdClass
+    {
+        $words = $this->texts->pairs($this->ofModule($name, Site::current()->language), $this->ofModule($name, $site->language));
+
+        // Not "...", which would count a text such as "24" from 0.
+        return (object) array_replace($words, (array) ($site->texts->{$site->language} ?? []));
     }
 
     /**
@@ -126,7 +147,7 @@ final readonly class SiteFrame
 
         // Those of the module are written in the language already.
         if (isset($site->templates->{$name}, $site->languages->{$site->language})) {
-            $blocks = $this->texts->translate($blocks, $site->texts->{$site->language} ?? new stdClass, $site->language);
+            $blocks = $this->texts->translate($blocks, $this->translations($name, $site), $site->language);
         }
 
         $blocks = array_map(self::apart(...), $blocks);
@@ -178,7 +199,7 @@ final readonly class SiteFrame
 
     /**
      * The texts of the header, of the footer and of the saved templates that a language shows as the site has them, for who translates them: each once,
-     * in the order of the blocks.
+     * in the order of the blocks. A word of the module that a template still has is translated already.
      *
      * @param  Site  $site  in one of its other languages: see Site::in()
      * @return list<array{part: string, text: string, translation: string|null, schemas: list<stdClass>}> with the schemas of the props that hold it. The part is "header", "footer" or "template"
@@ -187,15 +208,16 @@ final readonly class SiteFrame
     {
         $texts = [];
 
-        $lists = array_combine($site->borrowed(), array_map(fn (string $part): array => $site->{$part}, $site->borrowed()));
+        $own = $site->texts->{$site->language} ?? new stdClass;
+        $lists = array_combine($site->borrowed(), array_map(fn (string $part): array => [$site->{$part}, $own], $site->borrowed()));
 
         foreach (array_intersect_key((array) $site->templates, $this->modules->templates()) as $name => $blocks) {
-            $lists["template $name"] = $blocks;
+            $lists["template $name"] = [$blocks, $this->translations($name, $site)];
         }
 
-        foreach ($lists as $list => $blocks) {
+        foreach ($lists as $list => [$blocks, $translations]) {
             foreach ($this->texts->in($this->validBlocks($list, $blocks)) as $text => $schemas) {
-                $texts[$text] ??= ['part' => explode(' ', $list)[0], 'text' => (string) $text, 'translation' => $site->texts->{$site->language}->{$text} ?? null, 'schemas' => []];
+                $texts[$text] ??= ['part' => explode(' ', $list)[0], 'text' => (string) $text, 'translation' => $translations->{$text} ?? null, 'schemas' => []];
                 array_push($texts[$text]['schemas'], ...$schemas);
             }
         }

@@ -445,7 +445,7 @@ What they do not answer stays empty: an empty field shows nothing. **Never fill 
 
 - Send it whole with `templates` of `save_site`, which needs the scope `admin`, with `dry_run: true` first: `{"templates": {"articles/article": [...]}}`. Start from the blocks that `get_site` gives. There is no draft: every article inside it changes at once, so show the user what you will change and ask first.
 - Keep `core/page-content` once, at the top level: the content of each article goes there. Keep one title of level 1, `articles/title`. What belongs to one article only stays in its page.
-- On a site with more than one language send the `texts` of the new template too, as in [Translate a page](#translate-a-page). Until then every language shows them as they are.
+- On a site with more than one language send the `texts` of the new template too, as in [Translate a page](#translate-a-page): those that `untranslated` of `get_site` then lists. Until then every language shows them as they are. The words that you did not change, such as "Published", are not listed and need nothing.
 
 Then, all as drafts:
 

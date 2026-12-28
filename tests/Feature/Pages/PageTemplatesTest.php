@@ -131,13 +131,15 @@ class PageTemplatesTest extends TestCase
         $this->page('/it/storia', ['language' => 'it']);
         $this->assertSame(['Built in it', 'Content'], $this->shown('/it/storia'));
 
-        $this->template([self::section('top', [self::heading('title', 'Above'), self::block('link', 'core/button', ['label' => 'Who we are', 'href' => '/about'])]), self::block('content', 'core/page-content')]);
+        $this->template([self::section('top', [self::heading('title', 'Above'), self::heading('module', 'Built in en', 2), self::block('link', 'core/button', ['label' => 'Who we are', 'href' => '/about'])]), self::block('content', 'core/page-content')]);
+        // What the module gave is still in the language of the page, and nobody has to translate it.
+        $this->assertSame(['Above', 'Built in it', 'Content'], $this->shown('/it/storia'));
         NarviServer::tool(GetSite::class)->assertStructuredContentPaths(['untranslated' => ['it' => ['Above', 'Who we are']]]);
-        NarviServer::tool(SaveSite::class, ['revision' => Site::current()->revision, 'texts' => (object) ['it' => (object) ['Above' => 'Sopra', 'Under' => 'Sotto']]])
+        NarviServer::tool(SaveSite::class, ['revision' => Site::current()->revision, 'texts' => (object) ['it' => (object) ['Above' => 'Sopra', 'Built in en' => 'Fatto in it', 'Under' => 'Sotto']]])
             ->assertOk()->assertStructuredContentPaths(['warnings.0.found' => 'Sotto']);
 
-        $this->assertSame(['Sopra', 'Content'], $this->shown('/it/storia'));
-        $this->assertSame('/it/chi-siamo', $this->get('/it/storia')->inertiaProps('blocks.0.children.1.props.href'));
+        $this->assertSame(['Sopra', 'Fatto in it', 'Content'], $this->shown('/it/storia'));
+        $this->assertSame('/it/chi-siamo', $this->get('/it/storia')->inertiaProps('blocks.0.children.2.props.href'));
     }
 
     public function test_an_agent_reads_saves_and_takes_back_a_template(): void

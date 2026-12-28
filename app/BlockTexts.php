@@ -46,6 +46,31 @@ final readonly class BlockTexts
     }
 
     /**
+     * The translations that the same blocks written in two languages give. None when they do not hold the same number of texts.
+     *
+     * @param  list<stdClass>  $blocks
+     * @param  list<stdClass>  $translated
+     * @return array<string|int, string> by text, without those that both say the same way
+     */
+    public function pairs(array $blocks, array $translated): array
+    {
+        $texts = function (array $blocks): array {
+            $found = [];
+
+            $this->rewrite(array_map($this->registry->expand(...), $blocks), function (string $value, stdClass $schema) use (&$found): string {
+                array_push($found, ...SchemaValidator::isText($schema) ? [$value] : []);
+
+                return $value;
+            });
+
+            return $found;
+        };
+        [$from, $to] = [$texts($blocks), $texts($translated)];
+
+        return count($from) !== count($to) ? [] : array_filter(array_combine($from, $to), fn (string $translation, string|int $text): bool => $translation !== (string) $text, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
      * The blocks with their texts translated, and with each link to a page led to its version in the language. A text without a translation and a
      * link to what is not public in that language stay as they are.
      *

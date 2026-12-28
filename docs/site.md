@@ -295,7 +295,7 @@ A template is a list of blocks that goes around the content of some pages, insid
 
 - **The place of the content** is the block `core/page-content`: once, at the top level, and not inside another block, also not inside a composite. What stands before it shows above the blocks of the page, and what stands after it below them. Without it the rule is `template`.
 - **Until somebody saves one**, the pages have the template that comes with the module, in their own language.
-- **A saved one is the same in every language**, with its texts [translated](#one-header-for-all-the-languages) by `texts`, also in a language with a header of its own. Until they are translated they show as the site has them, so write them after the first save.
+- **A saved one is the same in every language**, with its texts [translated](#one-header-for-all-the-languages) by `texts`, also in a language with a header of its own. The words that are still those of the module show as the module writes them in the language of the page. Any other text shows as the site has it until it is translated, so look at `untranslated` after a save.
 - **A page with the [layout](pages.md#layout) `blank` never shows it**, whatever the module says: the page holds everything.
 - It is not a [`layout`](pages.md#layout), one value of which is also called `template`: that is about the header and the footer.
 - Its blocks are checked like those of a page, with the same limits. The template and the page are two lists, each with its own ids: an [action](blocks.md#actions-between-blocks) never goes from one to the other.
