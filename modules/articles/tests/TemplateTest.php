@@ -202,7 +202,13 @@ class TemplateTest extends TestCase
     {
         Site::current()->save(['templates' => (object) [Template::NAME => Template::blocks('en')]]);
 
+        // Around no page it is no loss.
         $this->assertSame([], app(ModuleSwitch::class)->usages('articles'));
+        $this->article('/roses');
+        $this->article('/own', ['template' => 'custom']);
+        $this->assertSame(['page /roses'], app(ModuleSwitch::class)->usages('articles'));
+        Site::current()->save(['templates' => new stdClass]);
+        $this->assertSame(['page /roses'], app(ModuleSwitch::class)->usages('articles'));
         $this->assertCount(1, app(Modules::class)->turningOff['articles']['says']['notes'] ?? []);
     }
 
