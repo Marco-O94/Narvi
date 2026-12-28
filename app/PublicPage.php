@@ -67,9 +67,11 @@ final readonly class PublicPage
         $noindex = $page->noindex || $site->discourage_search;
         // A preview has the session of who looks, so no code that came in at runtime runs there.
         $runs = ! $request->is('admin/*');
+        // The example of a block and what the page of a module draws are no content of a page.
+        ['before' => $before, 'after' => $after] = $isExample || $component !== null ? ['before' => [], 'after' => []] : $this->frame->around($page);
         $blocks = [
             ...$page->layout === 'blank' ? ['header' => [], 'footer' => []] : $this->frame->of($site, $page, $runs),
-            'blocks' => $this->liveData->expand($this->frame->validBlocks($isExample ? "example \"$page->title\"" : "page $page->path", $page->blocks, $isExample), $site->language, $page, $runs),
+            'blocks' => $this->liveData->expand([...$before, ...$this->frame->validBlocks($isExample ? "example \"$page->title\"" : "page $page->path", $page->blocks, $isExample), ...$after], $site->language, $page, $runs),
         ];
         // A list in pages has an address for each: the first one is not that of the others.
         $number = self::pageShown($blocks['blocks']);
@@ -142,7 +144,7 @@ final readonly class PublicPage
     }
 
     /**
-     * The content of a page as Markdown, without the header and the footer, for a reader that is not a browser. Whoever calls it
+     * The content of a page as Markdown, inside its template and without the header and the footer, for a reader that is not a browser. Whoever calls it
      * looks at Site::offersMarkdown() and at the "noindex" of the page first.
      *
      * @param  Page  $page  as for show(). A module calls it for a page that it shows with blocks
@@ -150,7 +152,8 @@ final readonly class PublicPage
     public function markdown(Page $page): Response
     {
         $language = $this->siteOf($page, Site::current())->language;
-        $markdown = (new Markdown($this->registry))->of($page->title, $this->liveData->expand($this->frame->validBlocks("page $page->path", $page->blocks), $language, $page));
+        ['before' => $before, 'after' => $after] = $this->frame->around($page);
+        $markdown = (new Markdown($this->registry))->of($page->title, $this->liveData->expand([...$before, ...$this->frame->validBlocks("page $page->path", $page->blocks), ...$after], $language, $page));
 
         return response($markdown)
             ->header('Content-Type', 'text/markdown; charset=UTF-8')

@@ -14,6 +14,9 @@ final class Sections
 {
     private const string TYPE = 'core/section';
 
+    /** The place of the content of a page in a template: see Modules::pageTemplate(). What goes there brings its own sections. */
+    public const string CONTENT = 'core/page-content';
+
     /**
      * Blocks that follow each other share one section. Doing it twice changes nothing.
      *
@@ -63,7 +66,7 @@ final class Sections
     }
 
     /**
-     * The block that this one starts with, through composites. Null for a section, which stands by itself, and for an unknown block, which may be one.
+     * The block that this one starts with, through composites. Null for a section and for CONTENT, which stand by themselves, and for an unknown block, which may be one.
      */
     private static function startOf(stdClass $block, BlockRegistry $registry): ?BlockDefinition
     {
@@ -73,7 +76,7 @@ final class Sections
         for ($depth = 0; $depth <= BlockRegistry::MAX_DEPTH; $depth++) {
             $definition = $registry->blocks[$type] ?? null;
 
-            if ($definition === null || $type === self::TYPE) {
+            if ($definition === null || in_array($type, [self::TYPE, self::CONTENT], true)) {
                 return null;
             }
 

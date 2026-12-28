@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Validator;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\SchemaValidator;
 use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
 use stdClass;
 
@@ -56,7 +57,9 @@ final readonly class Site
      * @param  list<stdClass>  $header
      * @param  list<stdClass>  $footer
      * @param  stdClass  $languages  the other languages of the site, each with its "header" and "footer" when it does not show those above
-     * @param  stdClass  $texts  for the others: by language, the translation of each text of the header and the footer above, by that text
+     * @param  stdClass  $texts  for the others: by language, the translation of each text of the header and the footer above and of the templates below, by that text
+     * @param  stdClass  $templates  what goes around the content of some pages: the blocks of each template that somebody saved, by the name that the module gave it with
+     *                               Modules::pageTemplate(). App\SiteFrame has the others too
      * @param  string|null  $share_image  the address of an image of the media library, for the pages that have none
      * @param  bool  $discourage_search  asks search engines to leave out every page
      * @param  string|null  $icon  the address of a square image of the media library, for the browser tab
@@ -92,6 +95,7 @@ final readonly class Site
         public array $footer,
         public stdClass $languages,
         public stdClass $texts,
+        public stdClass $templates,
         public stdClass $theme,
         public ?array $dashboard,
         public int $revision,
@@ -126,6 +130,7 @@ final readonly class Site
             languages: (object) ($stored['site.languages'] ?? []),
             // Without those of a language that the site no longer has.
             texts: (object) array_intersect_key((array) ($stored['site.texts'] ?? []), (array) ($stored['site.languages'] ?? [])),
+            templates: (object) ($stored['site.templates'] ?? []),
             theme: Theme::fromStored($stored['site.theme'] ?? null),
             dashboard: ($stored['site.dashboard'] ?? '') ?: null,
             revision: $stored['site.revision'] ?? 0,
@@ -219,6 +224,10 @@ final readonly class Site
     {
         $lists = ['header' => $this->header, 'footer' => $this->footer];
 
+        foreach ((array) $this->templates as $name => $blocks) {
+            $lists["template $name"] = $blocks;
+        }
+
         foreach ((array) $this->languages as $language => $own) {
             foreach (array_intersect(self::BLOCKS, array_keys((array) $own)) as $list) {
                 $lists["$list in $language"] = $own->{$list};
@@ -235,6 +244,17 @@ final readonly class Site
      */
     public static function place(string $list): array
     {
+        if (str_starts_with($list, 'template ')) {
+            $name = substr($list, strlen('template '));
+            // None while its module is off.
+            $template = app(Modules::class)->templates()[$name] ?? null;
+
+            return [
+                'name' => __('template ":title"', ['title' => $template === null ? $name : __($template['title'])]),
+                'href' => $template !== null && Gate::allows('administer') ? route('admin.site.template.edit', explode('/', $name), absolute: false) : null,
+            ];
+        }
+
         [$part, $language] = [...explode(' in ', $list), null];
 
         return [
@@ -271,6 +291,18 @@ final readonly class Site
     }
 
     /**
+     * The templates after a change that names only what changes: one with null is again the one that its module gives.
+     *
+     * @param  mixed  $change  decoded JSON, such as {"module/name": [...]}. violations() refuses what is not
+     */
+    public function withTemplates(mixed $change): mixed
+    {
+        return $change instanceof stdClass
+            ? (object) array_filter(array_replace((array) $this->templates, (array) $change), fn (mixed $blocks): bool => $blocks !== null)
+            : $change;
+    }
+
+    /**
      * The translated texts after a change that names only what changes: a text with null or with nothing in it is no longer translated.
      *
      * @param  mixed  $change  decoded JSON, such as {"en": {"Chi siamo": "About us", "Contatti": null}}. violations() refuses what is not
@@ -297,11 +329,11 @@ final readonly class Site
     /**
      * The site with other lists of blocks and languages, for a look at them before they are stored. Never save that object.
      *
-     * @param  array<string, mixed>  $values  by the names of the properties above. It takes only "header", "footer" and "languages"
+     * @param  array<string, mixed>  $values  by the names of the properties above. It takes only "header", "footer", "languages" and "templates"
      */
     public function with(array $values): self
     {
-        return clone ($this, array_intersect_key($values, ['header' => null, 'footer' => null, 'languages' => null]));
+        return clone ($this, array_intersect_key($values, ['header' => null, 'footer' => null, 'languages' => null, 'templates' => null]));
     }
 
     /**
@@ -377,12 +409,53 @@ final readonly class Site
             array_push($violations, ...self::languageViolations($values, $validator, $restored));
         }
 
+        if (array_key_exists('templates', $values)) {
+            array_push($violations, ...self::templateViolations($values['templates'], $validator, $restored));
+        }
+
         if (array_key_exists('theme', $values)) {
             array_push($violations, ...Theme::violations($values['theme']));
         }
 
         // They are about the blocks and the languages above. Those of the history were checked when they were written.
         return $violations !== [] || $restored || ! array_key_exists('texts', $values) ? $violations : self::textViolations($values);
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private static function templateViolations(mixed $templates, PageValidator $validator, bool $restored): array
+    {
+        if (! $templates instanceof stdClass) {
+            return [new Violation('templates', '', 'template', __('The templates must be an object by name, each with its list of blocks.'))];
+        }
+
+        $now = self::current()->templates;
+        $known = app(Modules::class)->templates();
+        $violations = [];
+
+        foreach ((array) $templates as $name => $blocks) {
+            $isKnown = isset($known[$name]);
+
+            // One that stays as it is must not stop the change of another: its module may be off, and then its blocks are not there.
+            if (! $restored && ! $isKnown && self::same($blocks, $now->{$name} ?? null)) {
+                continue;
+            }
+
+            $found = match (true) {
+                $isKnown => $validator->checkTemplate($blocks),
+                $restored => $validator->storable($blocks),
+                default => [new Violation('templates', '', 'template', $known === []
+                    ? __('No module that is on has templates of pages.')
+                    : __('There is no template with this name. There are: :names.', ['names' => implode(', ', array_keys($known))]), $name)],
+            };
+
+            foreach ($found as $violation) {
+                $violations[] = new Violation('templates', SchemaValidator::pointer((string) $name).$violation->path, $violation->rule, $violation->message, $violation->found);
+            }
+        }
+
+        return $violations;
     }
 
     /**
@@ -514,6 +587,7 @@ final readonly class Site
 
         // A state from before a setting existed had its default: without it, restoring that state would keep the value of today.
         return $values === null ? null : array_diff_key($values, array_flip([...self::FOR_A_PERSON, 'modules'])) + [
+            'templates' => new stdClass,
             'theme' => Theme::defaults(),
             'dashboard' => null,
             'icon' => null,

@@ -21,6 +21,7 @@ const type = (
 const catalogue = [
     ...[
         'core/section',
+        'core/page-content',
         'core/text',
         'core/heading',
         'core/box',

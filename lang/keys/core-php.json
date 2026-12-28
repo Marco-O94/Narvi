@@ -34,7 +34,8 @@
         "whether agents may send markup blocks",
         "whether agents may send blocks with code",
         "whether blocks with code run",
-        "header and footer in other languages",
+        "templates of pages",
+        "shared texts in other languages",
         "Type of the block"
     ],
     "same": ["layout"]

@@ -59,7 +59,8 @@ class Revision extends Model
         'agents send markup' => 'whether agents may send markup blocks',
         'agents send code' => 'whether agents may send blocks with code',
         'runs code blocks' => 'whether blocks with code run',
-        'texts' => 'header and footer in other languages',
+        'templates' => 'templates of pages',
+        'texts' => 'shared texts in other languages',
     ];
 
     public const UPDATED_AT = null;

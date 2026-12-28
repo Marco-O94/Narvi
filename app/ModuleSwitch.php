@@ -83,6 +83,8 @@ final readonly class ModuleSwitch
             }
         }
 
+        // Its own template is around no page while it is off.
+        $owners = array_values(array_filter($owners, fn (string $owner): bool => ! str_starts_with($owner, "template $module/")));
         sort($owners);
 
         return $owners;

@@ -78,6 +78,9 @@ final class Modules
     /** @var array<string, array{component: string, props: Closure(Page): array<string, mixed>, last: bool}> by module */
     public private(set) array $pageTabs = [];
 
+    /** @var array<string, array<string, array{title: string, route: string, blocks: Closure(string): list<stdClass>, wears: Closure(array<int, Page>): array<int, Page>, example: Closure(): (Page|null)}>> by module and name */
+    public private(set) array $pageTemplates = [];
+
     /** @var array<string, Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null, title?: string}>> by module */
     public private(set) array $sitemap = [];
 
@@ -366,6 +369,46 @@ final class Modules
     }
 
     /**
+     * Put the same blocks around the content of some pages, such as a title above and a signature below. The site has one of each name, which an administrator
+     * or an agent changes as they change the header: App\Site keeps it, and App\SiteFrame puts it around the page. Never around a page with the layout "blank".
+     *
+     * @param  string  $name  "<module>/<name>" is what the settings of the site call it from then on, so never change it
+     * @param  string  $title  what the panel calls it, in English
+     * @param  string  $route  the name of the route of the screen from which people open it, without parameters
+     * @param  Closure(string): list<stdClass>  $blocks  gets a language, such as "en", and gives the template of a site that saved none, with one Sections::CONTENT at the top level
+     * @param  Closure(array<int, Page>): array<int, Page>  $wears  those of these pages that are inside it, by the same keys. Many at once, for a check of the whole site, and also one that is not stored yet
+     * @param  Closure(): (Page|null)  $example  a page to show inside it while a person changes it
+     */
+    public function pageTemplate(string $module, string $name, string $title, string $route, Closure $blocks, Closure $wears, Closure $example): void
+    {
+        // It is a part of an address.
+        if (preg_match('~^[a-z][a-z0-9-]*$~D', $name) !== 1) {
+            throw new InvalidArgumentException("The template \"$name\" must be named with lowercase letters, digits and hyphens.");
+        }
+
+        $this->refuseUnless(! isset($this->pageTemplates[$this->name($module)][$name]), $module, "the template \"$name\"");
+        $this->pageTemplates[$module][$name] = ['title' => $title, 'route' => $route, 'blocks' => $blocks, 'wears' => $wears, 'example' => $example];
+    }
+
+    /**
+     * Every template of pages, by "<module>/<name>".
+     *
+     * @return array<string, array{title: string, route: string, blocks: Closure(string): list<stdClass>, wears: Closure(array<int, Page>): array<int, Page>, example: Closure(): (Page|null)}>
+     */
+    public function templates(): array
+    {
+        $templates = [];
+
+        foreach ($this->pageTemplates as $module => $named) {
+            foreach ($named as $name => $template) {
+                $templates["$module/$name"] = $template;
+            }
+        }
+
+        return $templates;
+    }
+
+    /**
      * Add the public addresses of the module to /sitemap.xml.
      *
      * @param  Closure(): iterable<array{path: string, changed_at?: DateTimeInterface|null, title?: string}>  $addresses  without those that search engines should leave out. One with a "title" is
@@ -521,7 +564,7 @@ final class Modules
      */
     public function names(): array
     {
-        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->dashboardLists, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->translations, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
+        $names = array_keys([...$this->blocks, ...$this->pages, ...$this->tools, ...$this->navigation, ...$this->summaries, ...$this->setupSteps, ...$this->dashboardLists, ...$this->accountPolicy, ...$this->consentPolicy, ...$this->structuredData, ...$this->head, ...$this->starterPages, ...$this->sources, ...$this->pageTabs, ...$this->pageTemplates, ...$this->sitemap, ...$this->sharedRoutes, ...$this->publicAddresses, ...$this->translations, ...$this->measurement, ...$this->integrations, ...$this->images, ...$this->turningOff, ...$this->staysOn]);
         sort($names);
 
         return $names;

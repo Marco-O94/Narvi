@@ -13,6 +13,7 @@ use App\Theme;
 use Illuminate\Support\Str;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Modules\Modules;
 use stdClass;
 use Throwable;
 
@@ -26,7 +27,7 @@ final class Audit
     /** @var list<array{link: string, at: string, file: string, page: Page|null}> */
     private array $links = [];
 
-    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame, private readonly LanguageLinks $languages) {}
+    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame, private readonly LanguageLinks $languages, private readonly Modules $modules) {}
 
     /**
      * @return list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null}>
@@ -39,15 +40,29 @@ final class Audit
         $business = Business::current();
         $pages = [];
 
+        // A template that is around no page, because its module is off, leads nowhere.
         foreach ($site->lists() as $part => $blocks) {
-            $this->read($part, $blocks);
+            if (! str_starts_with($part, 'template ') || isset($this->modules->templates()[substr($part, strlen('template '))])) {
+                $this->read($part, $blocks);
+            }
         }
 
         // Only there it is around every page, and not in the blocks of one.
         $changesLanguage = isset($this->found->types['core/language-switch']);
 
+        // Asked and read once for all the pages.
+        $inside = $this->frame->templatesOf(Page::query()->whereNotNull('published_at')->get(['id', 'layout'])->keyBy('id')->all());
+        $around = [];
+
         foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'language', 'translation_group', 'blocks'])->cursor() as $page) {
-            $this->headings($page, $this->read("page $page->path", $page->blocks, $page));
+            $headings = $this->read("page $page->path", $page->blocks, $page);
+
+            if (isset($inside[$page->id])) {
+                ['before' => $before, 'after' => $after] = $around["{$inside[$page->id]} $page->language"] ??= array_map($this->headingsOf(...), $this->frame->template($inside[$page->id], $site->in($page->language)));
+                $headings = [...$before, ...$headings, ...$after];
+            }
+
+            $this->headings($page, $headings);
             // A site of a thousand pages: only the texts stay.
             $pages[$page->path] = $page->setRawAttributes(array_diff_key($page->getAttributes(), ['blocks' => null]));
         }
@@ -107,6 +122,17 @@ final class Audit
         }
 
         return $content['headings'];
+    }
+
+    /**
+     * Those of a template, which are at no place in the blocks of the page.
+     *
+     * @param  list<stdClass>  $blocks
+     * @return list<array{int, string}>
+     */
+    private function headingsOf(array $blocks): array
+    {
+        return array_map(fn (array $heading): array => [$heading[0], ''], PageWarnings::read($blocks, $this->registry)['headings']);
     }
 
     /**
@@ -213,9 +239,11 @@ final class Audit
             }
         }
 
-        // Around the pages in a language without a header of its own, the links of the one of the site lead to their versions in it.
-        foreach ($site->allLanguages() as $language) {
-            foreach ($site->in($language)->borrowed() as $part) {
+        $templates = array_values(array_filter(array_keys($around), fn (string $file): bool => str_starts_with($file, 'template ')));
+
+        // Around the pages in a language without a header of its own, the links of the one of the site lead to their versions in it. Those of a template always do.
+        foreach (array_slice($site->allLanguages(), 1) as $language) {
+            foreach ([...$site->in($language)->borrowed(), ...$templates] as $part) {
                 array_map($this->found->linked(...), $this->languages->paths(array_values(array_unique($around[$part] ?? [])), $language));
             }
         }

@@ -9,6 +9,7 @@ use App\RevisionConflict;
 use App\Rules\LibraryImage;
 use App\Rules\PagePath;
 use App\Site;
+use App\SiteFrame;
 use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
@@ -27,6 +28,7 @@ use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Installer;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
+use stdClass;
 
 #[Name('save_page')]
 #[Description('Create a page, or change one. With an id it updates that page. A new page is a draft: call publish_page to make it public. Saved does not mean ready to publish: a draft is saved also when its blocks are unfinished, and then "publishable" is false and "violations" says what to fix before publish_page accepts it. A page that is already public is refused with any violation, and an update of it is public at once, unless you send "propose": then it waits for a person. An update replaces the path, the title and the whole list of blocks, and needs the revision you read: when the page has changed since, it is refused with the rule "conflict". The state it replaces goes to the history, see list_page_revisions. Blocks at the top of the page that are not sections get a core/section around them, and "wrapped" lists the ids of the added ones: read the page again before you change it. A block sent without an id, a version or children gets them, and "filled" lists each by its "path" in the arguments, with what was "added". A new design needs no separate install: send its new composite blocks in "composites", and the page and the blocks are saved together. When the call is refused, "ok" is false and nothing is saved. Fixing one violation can reveal another. "warnings", once there are no violations, lists what is allowed and likely a mistake, such as a link to an anchor that no block has.')]
@@ -56,7 +58,7 @@ class SavePage extends NarviTool
             'noindex' => $schema->boolean()
                 ->description('true asks search engines to leave the page out, and takes it out of /sitemap.xml: for a page that only people with the link should find, such as a thank-you page. false for a new page. In an update, leave it out to keep the current value.'),
             'layout' => $schema->string()->enum(Page::LAYOUTS)
-                ->description('"template" shows the header and the footer of the site around the blocks. "blank" shows neither: the page holds everything, such as a landing page with one goal. A new page has "template". In an update, leave it out to keep the current one.'),
+                ->description('"template" shows the header and the footer of the site around the blocks. "blank" shows neither: the page holds everything, such as a landing page with one goal. It has nothing to do with the "templates" of get_site, which go around the content of some pages and never around a "blank" one. A new page has "template". In an update, leave it out to keep the current one.'),
             'appearance' => $schema->string()->enum(Page::APPEARANCES)
                 ->description('"auto" shows the page in light or dark colours, as the device of the visitor asks. "light" or "dark" always shows those colours: only for a page with the layout "blank" and a design of its own, because a page that differs from the rest of the site confuses. A new page has "auto". In an update, leave it out to keep the current one.'),
             'theme' => $schema->object()->nullable()
@@ -82,6 +84,16 @@ class SavePage extends NarviTool
 
         return (! $proposes && $page?->published_at !== null)
             || $this->replacesShown($request, app(Installer::class), $proposes && $page !== null ? Proposal::owner($page->path) : null);
+    }
+
+    /**
+     * The template that the page is inside once saved.
+     *
+     * @return array{before: list<stdClass>, after: list<stdClass>}
+     */
+    protected function around(Page $page): array
+    {
+        return app(SiteFrame::class)->around($page);
     }
 
     public function run(Request $request, PageValidator $validator, BlockRegistry $registry, Installer $installer): ResponseFactory
@@ -186,7 +198,7 @@ class SavePage extends NarviTool
                 $page->fill(['blocks' => $stored]);
                 // The blocks as they were sent, because the caller has to find the paths in them.
                 $unfinished = $validator->check($blocks);
-                $warnings = [...$unfinished === [] ? PageWarnings::for($blocks, $future, $page->path) : [], ...self::lost(array_keys($install), $future, $registry)];
+                $warnings = [...$unfinished === [] ? PageWarnings::for($blocks, $future, $page->path, $this->around($page)) : [], ...self::lost(array_keys($install), $future, $registry)];
             }
 
             return $refused;

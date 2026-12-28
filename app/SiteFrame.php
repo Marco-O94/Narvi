@@ -4,14 +4,18 @@ namespace App;
 
 use App\Models\Page;
 use Illuminate\Support\Facades\Log;
+use Narvi\Core\Blocks\Actions;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
+use Narvi\Core\Pages\Sections;
 use stdClass;
+use Throwable;
 
 /**
- * The header and the footer of the site as they are shown around a page, on the public site and in the builder.
+ * The header and the footer of the site as they are shown around a page, on the public site and in the builder, and the template of a module that
+ * goes around the content of some pages: see Modules::pageTemplate(). Whoever reads what a page shows, and not what it stores, asks here.
  */
 final readonly class SiteFrame
 {
@@ -59,19 +63,139 @@ final readonly class SiteFrame
     }
 
     /**
-     * The texts of the header and of the footer that a language shows as the site has them, for who translates them: each once, in the order of the
-     * blocks.
+     * The template that a page is inside, as "<module>/<name>". Never for the layout "blank", where the page holds everything.
+     */
+    public function templateOf(Page $page): ?string
+    {
+        return $this->templatesOf([$page])[0] ?? null;
+    }
+
+    /**
+     * The same for many pages, with one question to each module.
+     *
+     * @param  array<int, Page>  $pages
+     * @return array<int, string> by the keys of the pages, without those that have none
+     */
+    public function templatesOf(array $pages): array
+    {
+        $pages = array_filter($pages, fn (Page $page): bool => $page->layout !== 'blank');
+        $found = [];
+
+        foreach ($this->modules->templates() as $name => $template) {
+            try {
+                $found += array_fill_keys(array_keys($template['wears']($pages)), $name);
+            } catch (Throwable $exception) {
+                // Losing the template is better for a visitor than losing the page.
+                Theme::hourly("template-$name", fn () => report($exception));
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The blocks of a template as they are stored: those that the site saved, or else those that the module gives, in the language of the site.
+     *
+     * @param  string  $name  one of Modules::templates()
+     * @param  Site  $site  in the language of the page: see Site::in()
+     * @return list<stdClass>
+     */
+    public function templateBlocks(string $name, Site $site): array
+    {
+        return $site->templates->{$name} ?? rescue(
+            fn (): array => $this->modules->templates()[$name]['blocks']($site->language),
+            function (Throwable $exception) use ($name): array {
+                Theme::hourly("template-$name", fn () => report($exception));
+
+                return [];
+            },
+            report: false,
+        );
+    }
+
+    /**
+     * What a template puts above and below the content of a page in this language, with composites expanded.
+     *
+     * @param  string  $name  one of Modules::templates()
+     * @param  Site  $site  in the language of the page: see Site::in()
+     * @return array{before: list<stdClass>, after: list<stdClass>}
+     */
+    public function template(string $name, Site $site): array
+    {
+        $blocks = array_map($this->registry->expand(...), $this->validBlocks("template $name", $this->templateBlocks($name, $site)));
+
+        // Those of the module are written in the language already.
+        if (isset($site->templates->{$name}, $site->languages->{$site->language})) {
+            $blocks = $this->texts->translate($blocks, $site->texts->{$site->language} ?? new stdClass, $site->language);
+        }
+
+        $blocks = array_map(self::apart(...), $blocks);
+        $place = array_search(Sections::CONTENT, array_column($blocks, 'type'), true);
+
+        return $place === false ? ['before' => $blocks, 'after' => []] : ['before' => array_slice($blocks, 0, $place), 'after' => array_slice($blocks, $place + 1)];
+    }
+
+    /**
+     * What is around the content of a page, inside the header and the footer: nothing for one without a template.
+     *
+     * @return array{before: list<stdClass>, after: list<stdClass>}
+     */
+    public function around(Page $page): array
+    {
+        $name = $this->templateOf($page);
+
+        return $name === null ? ['before' => [], 'after' => []] : $this->template($name, Site::current()->in($page->language));
+    }
+
+    /**
+     * All the blocks that a page shows between the header and the footer, for who reads them. Those of the template are expanded.
+     *
+     * @return list<stdClass>
+     */
+    public function dress(Page $page): array
+    {
+        ['before' => $before, 'after' => $after] = $this->around($page);
+
+        return [...$before, ...$page->blocks, ...$after];
+    }
+
+    /**
+     * The block of a template with ids that no block of a page can have, also when the page is a copy of the template. Its actions follow them.
+     */
+    private static function apart(stdClass $node): stdClass
+    {
+        // A "~" is in no id that a page can store.
+        $apart = fn (string $id): string => "~template/$id";
+
+        return (object) [
+            ...(array) $node,
+            ...isset($node->id) ? ['id' => $apart($node->id)] : [],
+            'props' => Actions::retarget($node->props, $apart),
+            'children' => array_map(self::apart(...), $node->children),
+            ...isset($node->fallback) ? ['fallback' => self::apart($node->fallback)] : [],
+        ];
+    }
+
+    /**
+     * The texts of the header, of the footer and of the saved templates that a language shows as the site has them, for who translates them: each once,
+     * in the order of the blocks.
      *
      * @param  Site  $site  in one of its other languages: see Site::in()
-     * @return list<array{part: string, text: string, translation: string|null, schemas: list<stdClass>}> with the schemas of the props that hold it
+     * @return list<array{part: string, text: string, translation: string|null, schemas: list<stdClass>}> with the schemas of the props that hold it. The part is "header", "footer" or "template"
      */
     public function texts(Site $site): array
     {
         $texts = [];
 
-        foreach ($site->borrowed() as $part) {
-            foreach ($this->texts->in($this->validBlocks($part, $site->{$part})) as $text => $schemas) {
-                $texts[$text] ??= ['part' => $part, 'text' => (string) $text, 'translation' => $site->texts->{$site->language}->{$text} ?? null, 'schemas' => []];
+        $lists = array_combine($site->borrowed(), array_map(fn (string $part): array => $site->{$part}, $site->borrowed()));
+
+        foreach (array_intersect_key((array) $site->templates, $this->modules->templates()) as $name => $blocks) {
+            $lists["template $name"] = $blocks;
+        }
+
+        foreach ($lists as $list => $blocks) {
+            foreach ($this->texts->in($this->validBlocks($list, $blocks)) as $text => $schemas) {
+                $texts[$text] ??= ['part' => explode(' ', $list)[0], 'text' => (string) $text, 'translation' => $site->texts->{$site->language}->{$text} ?? null, 'schemas' => []];
                 array_push($texts[$text]['schemas'], ...$schemas);
             }
         }

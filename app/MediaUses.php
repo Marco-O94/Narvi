@@ -10,7 +10,7 @@ use Narvi\Core\Modules\Modules;
 
 /**
  * Where the images of the library are used: in the pages, also those in the trash, which can come back, in the versions that wait for a person, in the header,
- * the footer and the settings of the site, in the trees and the examples of the blocks, and in what the modules say with images().
+ * the footer, the templates and the settings of the site, in the trees and the examples of the blocks, and in what the modules say with images().
  *
  * shortcut: each question reads all of it, some milliseconds for each hundred pages. Store the images of each page when a site makes that slow
  *

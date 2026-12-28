@@ -371,7 +371,7 @@ final class Installer
     }
 
     /**
-     * Where a block is used: in the tree of another block, in a stored page, or in the header or footer.
+     * Where a block is used: in the tree of another block, in a stored page, or in the header, the footer or a template of the site.
      *
      * @param  string  $type  or "<namespace>/*" for every block of that namespace
      * @return list<Violation>

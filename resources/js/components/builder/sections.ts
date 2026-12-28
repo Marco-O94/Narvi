@@ -4,6 +4,9 @@ import type { Root } from '@/components/builder/root';
 
 const SECTION = 'core/section';
 
+/** The place of the content of a page in a template, which never goes in a section. */
+export const CONTENT = 'core/page-content';
+
 /** The primitive that a block starts with, through composites. Undefined when one of them is not installed. */
 function startOf(type: string, catalogue: BlockType[]): string | undefined {
     const seen = new Set<string>();
@@ -42,7 +45,7 @@ export function inSections(
     const section = typeOf(catalogue, SECTION);
     const isLoose = ({ type }: BlockInstance) =>
         // An unknown block may be a section.
-        ![undefined, SECTION].includes(startOf(type, catalogue));
+        ![undefined, SECTION, CONTENT].includes(startOf(type, catalogue));
 
     if (root !== 'page' || !section || !blocks.some(isLoose)) {
         return blocks;

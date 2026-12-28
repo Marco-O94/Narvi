@@ -105,7 +105,7 @@ class PagesTest extends TestCase
             ->has('catalogue', count($this->app->make(BlockRegistry::class)->catalogue()))
             ->has('catalogue.0', fn (Assert $block) => $block
                 ->hasAll(['type', 'version', 'kind', 'title', 'description', 'props', 'children', 'tree']))
-            ->has('frame', fn (Assert $frame) => $frame->hasAll(['header', 'footer']))
+            ->has('frame', fn (Assert $frame) => $frame->hasAll(['header', 'footer', 'template']))
             ->where('canEditSite', false));
 
         // The browser must receive an object, not a list.

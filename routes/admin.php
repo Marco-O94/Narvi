@@ -92,6 +92,8 @@ Route::middleware(['auth', 'verified', 'approved'])->prefix('admin')->name('admi
             Route::get('site/{part}', [SiteController::class, 'editPart'])->name('site.part.edit');
             Route::put('site/{part}', [SiteController::class, 'updatePart'])->name('site.part.update');
         });
+        Route::get('site/templates/{module}/{name}', [SiteController::class, 'editTemplate'])->name('site.template.edit');
+        Route::put('site/templates/{module}/{name}', [SiteController::class, 'updateTemplate'])->name('site.template.update');
         Route::post('site/theme', [SiteController::class, 'previewTheme'])->middleware(LeaveSessionUnchanged::class)->name('site.theme');
         Route::post('site/revisions/{restore}', [SiteController::class, 'restore'])->where('restore', '[0-9]{1,18}')->name('site.restore');
         Route::post('site/redirects', [SiteController::class, 'storeRedirect'])->name('site.redirects.store');

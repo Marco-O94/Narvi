@@ -29,7 +29,7 @@ final class Auditing
     public private(set) bool $canWrite = false;
 
     /**
-     * @param  Violation  $finding  with "page <path>", "header", "footer" or "site" as the file
+     * @param  Violation  $finding  with "page <path>", "header", "footer", "template <name>" or "site" as the file
      * @param  int|null  $pageId  the page to change, when it is one
      * @param  bool  $isQuestion  it may be right as it is, and only a person knows
      * @param  string|null  $name  a few words for the list of the panel. Without them it shows the message, and of a question its first sentence

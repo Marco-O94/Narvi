@@ -7,6 +7,7 @@ use App\Models\Page;
 use App\PageWarnings;
 use App\Rules\PagePath;
 use App\Site;
+use App\SiteFrame;
 use Closure;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -57,7 +58,7 @@ class TranslatePage extends NarviTool
         return false;
     }
 
-    public function run(Request $request, PageValidator $validator, BlockRegistry $registry, BlockTexts $blockTexts): ResponseFactory
+    public function run(Request $request, PageValidator $validator, BlockRegistry $registry, BlockTexts $blockTexts, SiteFrame $frame): ResponseFactory
     {
         $this->trim($request, ['title', 'seo_title', 'description']);
 
@@ -108,7 +109,7 @@ class TranslatePage extends NarviTool
         $unfinished = $validator->check($copy->blocks);
         $texts = $blockTexts->in($page->blocks);
         // Before the save, after which nothing is a change.
-        $warnings = [...PageWarnings::ofPath($copy), ...$unfinished === [] ? PageWarnings::for($copy->blocks, $registry, $copy->path) : []];
+        $warnings = [...PageWarnings::ofPath($copy), ...$unfinished === [] ? PageWarnings::for($copy->blocks, $registry, $copy->path, $frame->around($copy)) : []];
 
         foreach (array_diff_key($sent, $texts) as $text => $translation) {
             $warnings[] = new Violation('arguments', '/texts'.SchemaValidator::pointer($text), 'texts', 'The blocks of the page do not hold this text, so its translation is not used. Send each text exactly as "untranslated" gives it.', $translation);

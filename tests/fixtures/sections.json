@@ -664,5 +664,49 @@
             }
         ],
         "wrapped": ["section-hero"]
+    },
+    {
+        "name": "the place of the content in a template has none",
+        "blocks": [
+            {
+                "id": "title",
+                "type": "core/text",
+                "version": 1,
+                "props": {},
+                "children": []
+            },
+            {
+                "id": "content",
+                "type": "core/page-content",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "stored": [
+            {
+                "id": "section-title",
+                "type": "core/section",
+                "version": 1,
+                "props": {},
+                "children": [
+                    {
+                        "id": "title",
+                        "type": "core/text",
+                        "version": 1,
+                        "props": {},
+                        "children": []
+                    }
+                ]
+            },
+            {
+                "id": "content",
+                "type": "core/page-content",
+                "version": 1,
+                "props": {},
+                "children": []
+            }
+        ],
+        "wrapped": ["section-title"]
     }
 ]

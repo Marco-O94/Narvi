@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RevisionRequest;
 use App\Http\Requests\Admin\SitePartRequest;
 use App\Http\Requests\Admin\SiteRequest;
+use App\Http\Requests\Admin\SiteTemplateRequest;
 use App\Http\Requests\Admin\SiteTextsRequest;
 use App\Installation\Checks;
 use App\Listing;
+use App\Models\Page;
 use App\Models\Redirect;
 use App\Models\Revision;
 use App\RevisionConflict;
@@ -25,6 +27,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
+use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
 use stdClass;
 
@@ -42,11 +45,11 @@ class SiteController extends Controller
 
         return Inertia::render('admin/site', [
             'site' => [
-                ...array_diff_key(get_object_vars($site), array_flip([...Site::BLOCKS, 'texts', 'modules', 'dashboard'])),
+                ...array_diff_key(get_object_vars($site), array_flip([...Site::BLOCKS, 'templates', 'texts', 'modules', 'dashboard'])),
                 // Whether each has a header and a footer of its own.
                 'languages' => (object) array_map(fn (stdClass $own): array => ['header' => isset($own->header), 'footer' => isset($own->footer)], (array) $site->languages),
             ],
-            // How many texts of the header and of the footer of the site each of them shows, and how many are translated.
+            // How many texts of the header, of the footer and of the templates of the site each of them shows, and how many are translated.
             'texts' => (object) $texts,
             'redirects' => Listing::page($request, Redirect::shown()->with('page:id,path,title,published_at')->orderBy('path'), ['path'], fn (Redirect $redirect): array => [
                 'id' => $redirect->id,
@@ -125,7 +128,50 @@ class SiteController extends Controller
     }
 
     /**
-     * The texts of the header and of the footer of the site in another language.
+     * The builder of a template of pages: see Modules::pageTemplate().
+     */
+    public function editTemplate(Request $request, string $module, string $name, BlockRegistry $registry, SiteFrame $frame, Modules $modules): Response
+    {
+        $template = $modules->templates()["$module/$name"] ?? abort(404);
+        $site = Site::current();
+
+        return Inertia::render('admin/site-part', [
+            'part' => [
+                'name' => 'template',
+                'template' => [
+                    'module' => $module,
+                    'name' => $name,
+                    'title' => __($template['title']),
+                    'back' => ['href' => route($template['route'], absolute: false), 'title' => __($modules->navigation[$module][$template['route']]['title'] ?? $modules->included[$module]['title'] ?? $module)],
+                    // The page that the blocks with a source are asked about.
+                    'example' => rescue(fn (): ?Page => $template['example']())?->id,
+                ],
+                'language' => null,
+                'blocks' => $frame->templateBlocks("$module/$name", $site),
+                'revision' => $site->revision,
+            ],
+            'history' => Revision::listing($request, null),
+            'catalogue' => $registry->catalogue(),
+            'frame' => $frame->of($site, runs: true),
+        ]);
+    }
+
+    public function updateTemplate(SiteTemplateRequest $request, string $module, string $name, Modules $modules): RedirectResponse
+    {
+        abort_unless(isset($modules->templates()["$module/$name"]), 404);
+
+        $site = Site::current();
+        RevisionConflict::check('site', $request->integer('revision'), $site->revision);
+
+        // The builder stays open, as that of the header does.
+        Inertia::flash('revision', $site->save(['templates' => $site->withTemplates((object) ["$module/$name" => $request->stored])]));
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Template saved. Visitors see it now, on every page that uses it.')]);
+
+        return redirect()->route('admin.site.template.edit', [$module, $name]);
+    }
+
+    /**
+     * The texts of the header, of the footer and of the templates of the site in another language.
      */
     public function editTexts(Request $request, SiteFrame $frame): Response
     {
@@ -189,7 +235,7 @@ class SiteController extends Controller
             default => ['type' => 'warning', 'message' => __('Revision :revision restored. These pages have colours of their own that no longer go with the site, and are hard to read: :pages.', ['revision' => $restore, 'pages' => implode(', ', $pages)])],
         });
 
-        // Where the change was made that is undone now: the builder of a header or of a footer, their texts in another language, the dashboard, or
+        // Where the change was made that is undone now: the builder of a header, of a footer or of a template, their texts in another language, the dashboard, or
         // a section of the settings.
         if (in_array(end($changed), Site::BLOCKS, true)) {
             return redirect()->route('admin.site.part.edit', ['part' => end($changed), ...isset($changed[1]) ? ['language' => $changed[1]] : []]);
@@ -201,6 +247,12 @@ class SiteController extends Controller
 
         if ($changed[0] === 'dashboard') {
             return redirect()->route('dashboard');
+        }
+
+        $templates = array_keys(app(Modules::class)->templates());
+
+        if ($changed[0] === 'templates' && count($templates) === 1) {
+            return redirect()->route('admin.site.template.edit', explode('/', $templates[0]));
         }
 
         // Not in the address: the visit that follows an address with a "#" would ask again about what is not saved.

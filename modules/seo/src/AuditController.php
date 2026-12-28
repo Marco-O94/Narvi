@@ -5,6 +5,7 @@ namespace Narvi\Seo;
 use App\Http\Controllers\Controller;
 use App\Listing;
 use App\Models\Page;
+use App\Site;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
@@ -61,7 +62,7 @@ class AuditController extends Controller
     }
 
     /**
-     * What a place is called that is not a page: the whole site, or a header or a footer, also that of a language.
+     * What a place is called that is not a page: the whole site, a header or a footer, also that of a language, or a template.
      */
     private static function nameOf(string $file): string
     {
@@ -73,6 +74,7 @@ class AuditController extends Controller
             $file === 'footer' => __('Footer'),
             $part === 'header' => __('Header in :language', ['language' => $language]),
             $part === 'footer' => __('Footer in :language', ['language' => $language]),
+            str_starts_with($file, 'template ') => Str::ucfirst(Site::place($file)['name']),
             default => Str::ucfirst(Str::chopStart($file, 'page ')),
         };
     }
@@ -87,6 +89,7 @@ class AuditController extends Controller
             $finding['page_id'] !== null => ['label' => null, 'href' => route('admin.pages.edit', $finding['page_id'], absolute: false)],
             ! $isAdministrator => null,
             $finding['file'] === 'site' => ['label' => 'Business facts', 'href' => route('seo.business.edit', absolute: false)],
+            str_starts_with($finding['file'], 'template ') => ['label' => null, 'href' => (string) Site::place($finding['file'])['href']],
             preg_match('/^(header|footer)(?: in (.+))?$/', $finding['file'], $part) === 1 => ['label' => null, 'href' => route('admin.site.part.edit', array_filter(['part' => $part[1], 'language' => $part[2] ?? null]), absolute: false)],
             default => null,
         };

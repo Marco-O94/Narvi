@@ -67,16 +67,28 @@ final class PageWarnings
     /** @var array<string, true> the ids of the navigations that have no menu to open */
     private array $unfolded = [];
 
+    /** @var array<string, true> the types that the template around the page holds */
+    private array $framed = [];
+
+    /** Whether that template has a title of level 1. */
+    private bool $isTitled = false;
+
     private function __construct(private readonly BlockRegistry $registry) {}
 
     /**
      * @param  list<stdClass>  $blocks  that passed PageValidator, with the same registry
      * @param  string|null  $page  the path of the page, when it is known
+     * @param  array{before: list<stdClass>, after: list<stdClass>}  $around  the template that the page is inside, from SiteFrame::around(). What is wrong in it is not of the page
      * @return list<Violation> with "page" as the file. For something inside a composite the path is that of the composite
      */
-    public static function for(array $blocks, BlockRegistry $registry, ?string $page = null): array
+    public static function for(array $blocks, BlockRegistry $registry, ?string $page = null, array $around = ['before' => [], 'after' => []]): array
     {
         $found = new self($registry);
+        $template = new self($registry);
+        array_map(fn (stdClass $block) => $template->visit($block, ''), [...$around['before'], ...$around['after']]);
+        $found->framed = $template->types;
+        $found->isTitled = in_array(1, array_column($template->headings, 0), true);
+        $found->anchors = $template->anchors;
 
         foreach ($blocks as $index => $block) {
             $found->visit($block, "/$index");
@@ -280,6 +292,13 @@ final class PageWarnings
 
         $props = $node->props;
 
+        // Without a source two of a type say two things.
+        $isTwice = $block->data !== null && isset($this->framed[$node->type]);
+
+        if ($isTwice) {
+            $this->warn($path, 'template', __('The template around this page has the block ":type" too, so visitors may read the same twice. Remove it here, unless it shows something else.', ['type' => $node->type]), $node->type);
+        }
+
         [$level, $place] = match ($node->type) {
             'core/heading', 'core/styled-text' => [$props->level ?? null, '/props/level'],
             'core/dialog' => [2, '/props/title'],
@@ -289,7 +308,9 @@ final class PageWarnings
         };
 
         if (is_int($level) || is_float($level)) {
-            if ($level == 1 && in_array(1, array_column($this->headings, 0), true)) {
+            if ($level == 1 && $this->isTitled && ! $isTwice) {
+                $this->warn($at($place), 'heading', __('The template around this page shows a title of level 1 already. Remove this one, or give it level 2 when it says something else.'), 1);
+            } elseif ($level == 1 && in_array(1, array_column($this->headings, 0), true)) {
                 $this->warn($at($place), 'heading', __('The page has another title of level 1 above this one. Keep one, and give the others level 2 or 3.'), 1);
             }
 
@@ -460,15 +481,15 @@ final class PageWarnings
         }
 
         if ($target !== $page) {
-            $blocks = Page::query()->firstWhere('path', $target)?->blocks;
+            $linked = Page::query()->firstWhere('path', $target);
 
             // A page that is not there yet, a route of the application, or blocks that cannot be expanded: nothing to say.
-            if ($blocks === null || (new PageValidator($this->registry))->check($blocks) !== []) {
+            if ($linked === null || (new PageValidator($this->registry))->check($linked->blocks) !== []) {
                 return;
             }
 
             $other = new self($this->registry->revealed());
-            array_map(fn (stdClass $block) => $other->visit($block, ''), $blocks);
+            array_map(fn (stdClass $block) => $other->visit($block, ''), app(SiteFrame::class)->dress($linked));
 
             if ($other->anchors[$anchor] ?? false) {
                 return;
