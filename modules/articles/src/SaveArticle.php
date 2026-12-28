@@ -4,6 +4,7 @@ namespace Narvi\Articles;
 
 use App\Mcp\Tools\NarviTool;
 use App\Models\Page;
+use App\PageWarnings;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Arr;
@@ -16,9 +17,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_article')]
-#[Description('Make a page an article, or change what it says about itself: its author, its days, who reviewed it, its sources and its categories. The title, the path and the text stay with save_page, and publish_page makes it public. Only the arguments you send change, and a list is replaced as a whole. Visitors and search engines read all of this, so it must be true: never make up an author, a review, a day or a source. When you do not know who wrote it, save the article without an author and ask the user.')]
+#[Description('Make a page an article, or change what it says about itself: its author, its days, who reviewed it, its sources, its categories and whether it is inside the template of the site for articles. The title, the path and the text stay with save_page, and publish_page makes it public. Only the arguments you send change, and a list is replaced as a whole. Visitors and search engines read all of this, so it must be true: never make up an author, a review, a day or a source. When you do not know who wrote it, save the article without an author and ask the user. "warnings" lists what is likely a mistake in the page as it is after the change, such as a title that the template shows too.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -58,6 +61,8 @@ class SaveArticle extends NarviTool
                     'url' => $schema->string()->required()->max(2048)->description('Its address, starting with "https://" or "http://".'),
                 ])->withoutAdditionalProperties()),
             'categories' => $schema->array()->max(20)->items($schema->integer())->description('The ids of its categories, from list_article_categories.'),
+            'template' => $schema->string()->enum(['default', 'custom'])
+                ->description('"default" shows the article inside the template of the site for articles, "articles/article" of the "templates" of get_site: the blocks of the page then hold only the content, without the title, the byline, the sources and the author box that the template has. "custom" shows only the blocks of the page, which hold all of that. A new article of create_article is "default", and a page that save_article makes an article is "custom" until you say otherwise, because it has its own title. No effect with the layout "blank", where the page holds everything.'),
         ];
     }
 
@@ -66,7 +71,7 @@ class SaveArticle extends NarviTool
         return self::isPublic(Page::query(), $request->get('page_id'));
     }
 
-    public function run(Request $request): ResponseFactory
+    public function run(Request $request, PageValidator $validator, BlockRegistry $registry): ResponseFactory
     {
         $rules = Article::rules();
         $violations = $this->check($request, [
@@ -87,7 +92,8 @@ class SaveArticle extends NarviTool
         }
 
         $dryRun = $request->get('dry_run', false);
-        $article = ListArticles::row(Article::write($page, Arr::only($request->all(), array_keys($rules)), $request->get('revision'), $dryRun));
+        $written = Article::write($page, Arr::only($request->all(), array_keys($rules)), $request->get('revision'), $dryRun);
+        $article = ListArticles::row($written);
 
         return Response::structured([
             'ok' => true,
@@ -95,6 +101,7 @@ class SaveArticle extends NarviTool
             'action' => $request->get('revision') === 0 ? 'create' : 'update',
             'revision' => $article['revision'],
             'article' => $article,
+            'warnings' => $validator->check($page->blocks) === [] ? PageWarnings::for($page->blocks, $registry, $page->path, Template::around($page, $written->template)) : [],
         ]);
     }
 }

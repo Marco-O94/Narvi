@@ -1,0 +1,56 @@
+{
+    "contract": 1,
+    "type": "articles/title",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Article title",
+    "description": "The title of this page, as its fields say it. Put it at the top of the template of the articles, where each one then shows its own. On a page with blocks of its own a core/heading does the same.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "level": {
+                "type": "integer",
+                "enum": [
+                    1,
+                    2
+                ],
+                "default": 1,
+                "description": "The heading level. Use 1 where no other block is the title of the page."
+            },
+            "align": {
+                "type": "string",
+                "enum": [
+                    "start",
+                    "center"
+                ],
+                "default": "start",
+                "description": "Horizontal alignment."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "articles/title",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "level",
+                "text"
+            ],
+            "properties": {
+                "level": {
+                    "type": "integer",
+                    "role": "level",
+                    "description": "The prop \"level\", for the Markdown of the page."
+                },
+                "text": {
+                    "type": "string",
+                    "role": "heading"
+                }
+            }
+        }
+    }
+}

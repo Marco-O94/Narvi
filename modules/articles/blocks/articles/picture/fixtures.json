@@ -1,0 +1,21 @@
+[
+    {
+        "name": "default",
+        "props": {},
+        "data": {
+            "src": "/images/example.svg",
+            "alt": "An oak chair in a workshop"
+        }
+    },
+    {
+        "name": "original-rounded",
+        "props": {
+            "aspect": "original",
+            "rounded": "md"
+        },
+        "data": {
+            "src": "/images/example.svg",
+            "alt": ""
+        }
+    }
+]

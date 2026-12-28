@@ -26,7 +26,7 @@ use Narvi\Core\Pages\PageValidator;
  * The page is written by save_page and the article by Article::write(), so the rules are those of the two.
  */
 #[Name('create_article')]
-#[Description('Write a new article in one call: its page, as save_page makes it, and what it says about itself, as save_article does. Both are saved, or neither. It is a draft: publish_page makes it public. Without a "path" it goes where the articles of its language are, under a name made from the title. Visitors and search engines read all of this, so it must be true: never make up an author, a review, a day or a source. When you do not know who wrote it, leave the author out and ask the user. To change it later use save_page for the title, the path and the text, and save_article for the rest. To make an article of a page that is already there use save_article, and for its version in another language translate_page.')]
+#[Description('Write a new article in one call: its page, as save_page makes it, and what it says about itself, as save_article does. Both are saved, or neither. It is a draft: publish_page makes it public. It is inside the template of the site for articles, unless you send "template": "custom": read "templates" of get_site first, and send in "blocks" only the content, without the title, the byline, the sources and the author box that the template shows. Without a "path" it goes where the articles of its language are, under a name made from the title. Visitors and search engines read all of this, so it must be true: never make up an author, a review, a day or a source. When you do not know who wrote it, leave the author out and ask the user. To change it later use save_page for the title, the path and the text, and save_article for the rest. To make an article of a page that is already there use save_article, and for its version in another language translate_page.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent(false)]
@@ -35,6 +35,9 @@ class CreateArticle extends SavePage
 {
     /** The arguments of save_page that make a page. */
     private const array OF_PAGE = ['title', 'path', 'blocks', 'language', 'description', 'seo_title', 'share_image', 'noindex', 'layout', 'composites', 'dry_run'];
+
+    /** @var 'default'|'custom' of the article that run() writes now */
+    private string $template = 'default';
 
     public function schema(JsonSchema $schema): array
     {
@@ -46,6 +49,12 @@ class CreateArticle extends SavePage
                 ->description('The language the article is written in: that of the site, or one of the "languages" of get_site. Left out, it is that of the site, whatever the text is, so send the language of the text.'),
             ...SaveArticle::fields($schema),
         ];
+    }
+
+    /** The article is written after the page, and save_page would find none. */
+    protected function around(Page $page): array
+    {
+        return Template::around($page, $this->template);
     }
 
     public function run(Request $request, PageValidator $validator, BlockRegistry $registry, Installer $installer): ResponseFactory
@@ -61,6 +70,8 @@ class CreateArticle extends SavePage
         }
 
         $values = $request->all();
+        // A page with the layout "blank" holds everything, also when it gets the header and the footer later.
+        $this->template = $values['template'] ??= ($values['layout'] ?? null) === 'blank' ? 'custom' : 'default';
         [$title, $language] = [$values['title'] ?? null, $values['language'] ?? Site::current()->language];
 
         $noPath = null;

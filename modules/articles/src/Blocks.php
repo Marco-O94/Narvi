@@ -2,6 +2,7 @@
 
 namespace Narvi\Articles;
 
+use App\Models\Media;
 use App\Models\Page;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Date;
@@ -76,6 +77,29 @@ final class Blocks
     }
 
     /**
+     * The title of the page, so that a template shows that of each article.
+     *
+     * @return array{level: int, text: string}
+     */
+    public static function title(stdClass $props, string $language, ?Page $page): array
+    {
+        // Only the builder has no page.
+        return ['level' => $props->level ?? 1, 'text' => $page->title ?? __('The title of the article')];
+    }
+
+    /**
+     * The image that the page shows with a link to it, which the lists of articles show too.
+     *
+     * @return array{src: string, alt: string}|null
+     */
+    public static function picture(stdClass $props, string $language, ?Page $page): ?array
+    {
+        $image = Media::findBySrc($page?->share_image);
+
+        return $image === null ? null : ['src' => $image->src(), 'alt' => $image->alt ?? ''];
+    }
+
+    /**
      * Who the page is about, or else who wrote the article.
      *
      * @return array<string, mixed>|null
@@ -117,16 +141,6 @@ final class Blocks
                 ? self::filled(['url' => $source['url'], 'host' => Str::chopStart((string) parse_url($source['url'], PHP_URL_HOST), 'www.')])
                 : ['address' => $source['url']],
         ], $sources)];
-    }
-
-    /**
-     * The types of the blocks of the module that a page holds, composites expanded.
-     *
-     * @return list<string>
-     */
-    public static function on(Page $page): array
-    {
-        return array_values(array_unique(array_column(self::in($page->blocks), 'type')));
     }
 
     /**
@@ -188,7 +202,7 @@ final class Blocks
     }
 
     /**
-     * @param  list<stdClass>  $blocks  as a page stores them
+     * @param  list<stdClass>  $blocks  as a page stores them, or as App\SiteFrame::dress() gives them
      * @return list<stdClass> those of the module, at any depth
      */
     public static function in(array $blocks): array

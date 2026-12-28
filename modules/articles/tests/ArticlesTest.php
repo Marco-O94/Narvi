@@ -52,7 +52,7 @@ class ArticlesTest extends TestCase
         $revision = Article::query()->sole()->revision;
         $this->get("/admin/pages/$page->id/edit")->assertInertia(fn (Assert $inertia) => $inertia
             ->where('moduleParts.0.name', 'articles/article')
-            ->where('moduleParts.0.props.article', ['page_id' => $page->id, ...$sent, 'published_on' => '2027-03-01', 'revision' => $revision])
+            ->where('moduleParts.0.props.article', ['page_id' => $page->id, ...$sent, 'published_on' => '2027-03-01', 'template' => 'custom', 'revision' => $revision])
             ->where('moduleParts.0.props.authors', [['id' => $anna->id, 'name' => 'Anna', 'picture' => null], ['id' => $berta->id, 'name' => 'Berta', 'picture' => null]]));
         // The page is as it was: its history, its revision and what the machine says of it.
         $this->assertSame($row, $page->fresh()->getAttributes());
@@ -305,7 +305,7 @@ class ArticlesTest extends TestCase
         $this->tool(SaveArticle::class, ['page_id' => 999, 'revision' => 0])->assertHasErrors()->assertSee('exists');
 
         $this->tool(ListArticles::class, ['page_id' => $page->id])->assertStructuredContent(['articles' => [[
-            'page_id' => $page->id, 'published_on' => '2027-03-01', 'updated_on' => null, 'reviewed_on' => null, 'sources' => [], 'categories' => [['id' => $category->id, 'name' => 'Gardens']], 'revision' => $first + 1,
+            'page_id' => $page->id, 'published_on' => '2027-03-01', 'updated_on' => null, 'reviewed_on' => null, 'sources' => [], 'template' => 'custom', 'categories' => [['id' => $category->id, 'name' => 'Gardens']], 'revision' => $first + 1,
             'title' => 'Roses', 'path' => '/roses', 'status' => 'published', 'author' => ['id' => $anna->id, 'name' => 'Anna'], 'reviewer' => null,
         ]], 'total' => 1, 'page' => 1, 'next_page' => null]);
     }

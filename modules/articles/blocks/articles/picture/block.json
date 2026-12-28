@@ -1,0 +1,58 @@
+{
+    "contract": 1,
+    "type": "articles/picture",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Article picture",
+    "description": "The share image of this page, with its alternative text from the media library. Put it in the template of the articles, where each one then shows its own. It shows nothing for a page without a share image.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+            "aspect": {
+                "type": "string",
+                "enum": [
+                    "wide",
+                    "landscape",
+                    "square",
+                    "original"
+                ],
+                "default": "wide",
+                "description": "Shape of the frame: wide 16:9, landscape 4:3, square 1:1. These crop the edges. \"original\" shows the whole image."
+            },
+            "rounded": {
+                "type": "string",
+                "enum": [
+                    "none",
+                    "md"
+                ],
+                "default": "none",
+                "description": "Corner shape. \"md\" follows the corners of the theme."
+            }
+        }
+    },
+    "children": [],
+    "data": {
+        "source": "articles/picture",
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+                "src",
+                "alt"
+            ],
+            "properties": {
+                "src": {
+                    "type": "string",
+                    "role": "image",
+                    "format": "image"
+                },
+                "alt": {
+                    "type": "string",
+                    "role": "alt"
+                }
+            }
+        }
+    }
+}

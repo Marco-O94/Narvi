@@ -4,6 +4,7 @@ namespace Narvi\Articles;
 
 use App\Models\Page;
 use App\Site;
+use App\SiteFrame;
 use Narvi\Core\Blocks\Violation;
 use stdClass;
 
@@ -54,6 +55,7 @@ final class SeoCheck
     {
         $site = Site::current();
         $frames = [];
+        $templates = [];
         $answers = [];
         $paths = [];
         $links = [];
@@ -88,7 +90,7 @@ final class SeoCheck
             $questions = [...$lists[$page->id] ?? [], ...$hasFrame ? $lists[0] ?? [] : []];
             $reached = [];
 
-            foreach ([...Blocks::in($page->blocks), ...$hasFrame ? $frames[$language] ?? [] : []] as $block) {
+            foreach ([...Blocks::in($page->blocks), ...$hasFrame && $article?->template === 'default' ? $templates[$language] ??= Blocks::in(array_merge(...array_values(app(SiteFrame::class)->template(Template::NAME, $site->in($language))))) : [], ...$hasFrame ? $frames[$language] ?? [] : []] as $block) {
                 if ($block->type === 'articles/list') {
                     $questions[] = (object) [...(array) $block->props, 'language' => $block->props->language ?? $language];
                 } elseif ($block->type === 'articles/author' || Blocks::shows($block, 'people')) {
