@@ -32,6 +32,8 @@ Search engines cut a title by its width, at about 60 characters, and may choose 
 - `template`: visitors see the header and the footer of the site around the blocks. Every page has it unless you choose the other one, those saved before the choice existed included.
 - `blank`: visitors see only the blocks, so the page holds everything it needs, also the name of the site and a way back. For a landing page with one goal.
 
+Inside the header and the footer, some pages also have a [template of the site](site.md#templates-of-pages) around their blocks, such as [the articles](modules.md#the-template) that choose it. It is not stored in the page, and a `blank` page never shows it. The value `template` above has nothing to do with it.
+
 The titles, the search tags and the sitemap are the same for both, and so is the theme, unless a blank page has [its own](#a-look-of-its-own). The page that says "not found" always has the header and the footer.
 
 In the panel it is a field of the page, and over MCP the argument `layout` of `save_page`.
@@ -136,7 +138,7 @@ In code: `[$blocks, $wrapped, $violations] = $validator->inSections($blocks, $is
 
 ## Validation
 
-`Narvi\Core\Pages\PageValidator` is the single gate, with two answers:
+`Narvi\Core\Pages\PageValidator` is the single gate, with two answers for a page:
 
 | Method       | Says                                                                                                                                         | Needed by                                                                               |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -145,6 +147,8 @@ In code: `[$blocks, $wrapped, $violations] = $validator->inSections($blocks, $is
 
 Whoever writes the blocks of a page calls `$page->blockViolations($blocks, $validator)`, which picks one of the two by whether the page is public, and stores nothing unless the answer is `[]`. To save a public page is to publish it, so it is refused with
 any violation, and with one more with the rule `published`, which says the way out: fix them, or make the page a draft first.
+
+A [template](site.md#templates-of-pages) has `checkTemplate()`, which is `check()` and one rule more, `template`: it needs `core/page-content` once, at the top level.
 
 ```php
 $violations = app(PageValidator::class)->check($blocks); // list<Violation>
@@ -340,7 +344,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **The navigator** is the page as a list, with what has something to fix. Its rows are dragged like the blocks.
 - **Ready-made blocks** (composites) are one block: their texts are written in place, and nothing goes inside them.
   **Turn into separate blocks** in the menu replaces one with the blocks it is made of, on this page only.
-- **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none.
+- **Header and footer** are shown and locked. A click leads an administrator to the [builder of that one](site.md#in-the-builder), and asks first about what is not saved. A [blank page](#layout) has none. The [template](site.md#templates-of-pages) of a page is shown and locked in the same way, above and below its blocks.
 - **Page** in the panel holds the title, the path, the layout, the colours, the share image and what search engines get, in groups: the first, **General**, is open. A [module](modules.md#pagetabmodule-component-props-last) can add a part of its own, which it saves apart from the page.
 - **Checks** lists what stops the page from being saved, such as a path that is taken, what stops it from being published, and what is likely a mistake, such as a section or a column with nothing in it. It follows what is on screen, saved or not. A click goes to the field.
   It says what to do, such as "Write the text of the button", where the tools of the MCP server name the rule. The error of a field that changes goes away at once, and comes back if the new value is wrong too.
@@ -351,7 +355,7 @@ theme of the site, and a panel beside it. The builder writes the same JSON as an
 - **Ask an agent** takes what you want in your own words, and gives the sentence to copy for an agent that is connected [over MCP](mcp.md). It runs no model.
 
 **When somebody else changes the page** while it is open, or an agent does, a notice says who and when, with a button to reload. The builder asks every 15 seconds and when you come back to its window, and never reloads by itself:
-what you have not saved stays on screen to be copied, but it can no longer be saved. The builder of the header and of the footer, and the settings of the site, do the same.
+what you have not saved stays on screen to be copied, but it can no longer be saved. The builder of the header, of the footer and of a template, and the settings of the site, do the same.
 
 **Save draft** keeps a page that is not finished. **Publish** saves and then publishes. While something is left to fix it opens Checks and publishes nothing. Unpublish a page from its status in the top bar, or from the list.
 Saving a published page changes the public site at once.
@@ -379,7 +383,7 @@ are shown in words, such as "Small" for `sm` and "Left" for `start`, and a value
 a value equal to its default, is not stored. A list with a `default` starts from it, and is stored also when emptied.
 
 The builder draws the page in the browser: `resources/js/components/builder/expand.ts` expands composites as `BlockRegistry::expand()` does, and `tests/fixtures/expand.json` holds the two together.
-The [header and the footer](site.md#in-the-builder) of the site are edited with the same builder: `resources/js/components/builder/root.ts` says whose blocks are open.
+The [header, the footer and the templates](site.md#in-the-builder) of the site are edited with the same builder: `resources/js/components/builder/root.ts` says whose blocks are open.
 
 `POST /admin/pages/check` takes the `path` and the `blocks` as they are on screen and answers `{"violations": [], "warnings": []}`, as `validate_page` does over MCP. It stores nothing. The builder asks it shortly after each change.
 With `fields`, any of `title`, `seo_title`, `path`, `description` and `share_image`, and the `id` of the page when it has one, the answer also has `fields`: why a save would refuse each of these, by name.

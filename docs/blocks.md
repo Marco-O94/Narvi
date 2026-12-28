@@ -566,6 +566,10 @@ What they cannot do yet:
 - **A drawing, or parts that overlap.** That is a [markup block](#markup-blocks).
 - **Behaviour** that [no block has](#blocks-with-behaviour), such as a cart. That is a primitive, which is code: it enters through the repository, or [at runtime, held until an administrator approves it](#code-that-came-in-at-runtime).
 
+### The place of the content in a template
+
+`core/page-content` says where the content of a page goes in a [template of the site](site.md#templates-of-pages). It has no props and no children. Only a template has it, once and at the top level, where it gets no section around it. In a page it is allowed and shows nothing to visitors.
+
 ### A photo behind the content
 
 `core/section` and `core/box` take a `backgroundImage`. Text over it can be read because of the `overlay`, a veil between the two:
@@ -1163,22 +1167,22 @@ both be able to write there. Pages, the editor and the validator see it at the n
 The candidate is checked together with the blocks already there, with the rules of `narvi:verify --no-execute`. These
 rules are added:
 
-| Rule        | Meaning                                                                                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`      | The block is a primitive, and its `index.tsx` is missing: it came with a way in that is only for JSON.                                                        |
-| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory. Or it has code, and is not in `site`. |
-| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                               |
-| `pattern`   | The type is not `namespace/name`.                                                                                                                             |
-| `installed` | In `composites` only: a different block of this type is installed, and the call does not ask to replace it.                                                   |
-| `in_use`    | On removal only: a stored page, drafts included but not the trash, the header or footer of the site, or another block uses it. `path` is where.               |
-| `exists`    | On removal only: no block of that type was installed at runtime.                                                                                              |
+| Rule        | Meaning                                                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`      | The block is a primitive, and its `index.tsx` is missing: it came with a way in that is only for JSON.                                                          |
+| `namespace` | The block is in the `core` namespace, in that of an installed [module](modules.md), or not in the one of its directory. Or it has code, and is not in `site`.   |
+| `shipped`   | A block of that type ships in `blocks/`. It cannot be replaced.                                                                                                 |
+| `pattern`   | The type is not `namespace/name`.                                                                                                                               |
+| `installed` | In `composites` only: a different block of this type is installed, and the call does not ask to replace it.                                                     |
+| `in_use`    | On removal only: a stored page, drafts included but not the trash, the header, the footer or a template of the site, or another block uses it. `path` is where. |
+| `exists`    | On removal only: no block of that type was installed at runtime.                                                                                                |
 
 `file` is `<namespace>/<name>/block.json`, `fixtures.json` or, of a block with code, `index.tsx`, where `path` is `line:column`, or only `block.json` when the type is not `namespace/name`. It is `page <path>` for a stored page, or
-`header` or `footer` for those of the site.
+`header`, `footer` or `template <name>` for those of the site.
 
 - A package is installed whole or not at all.
 - Installing a type that is already installed replaces it, and the pages that use it change at once: with a markup block they show nothing in its place until it is approved again, and with a block with code its fallback. It is refused when
-  another block, a stored page, or the header or footer of the site, that was valid would no longer be: the version is still `1`, so what is stored must
+  another block, a stored page, or the header, the footer or a template of the site, that was valid would no longer be: the version is still `1`, so what is stored must
   keep working.
 - Accessibility and rendering are not checked, because nothing is run. Look at the examples in the catalogue: it shows
   their previews up to 5000 blocks and 1 MB of props for the whole page, and the rest without one.

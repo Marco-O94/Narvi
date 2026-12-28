@@ -87,7 +87,7 @@ The Media page also sorts them, by age, name or size, and shows only those that 
 ## Where an image is used
 
 The details of an image say it under **Used in**, with a link to what a person can open: each page, also a draft or one in the [trash](pages.md#the-trash), a [proposed version](pages.md#a-proposed-version), the header and the footer of each
-language, the share image and the icon of the site, the tree or an example of a block, and what a module [says](modules.md#imagesmodule-uses), such as a product. `App\MediaUses` looks for the name of the file, so an absolute address and a smaller copy count too.
+language, the [templates of pages](site.md#templates-of-pages), the share image and the icon of the site, the tree or an example of a block, and what a module [says](modules.md#imagesmodule-uses), such as a product. `App\MediaUses` looks for the name of the file, so an absolute address and a smaller copy count too.
 
 - A module that is off says nothing. The details and the view "Not used anywhere" name the modules that are off: look before you delete an image that one of them may need.
 - An old state in the history of a page does not count. When it is restored, an image that was deleted is missing, and the checks of the page say so.
