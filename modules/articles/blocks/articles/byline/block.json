@@ -69,6 +69,7 @@
                 "picture": {
                     "type": "string",
                     "format": "image",
+                    "role": "none",
                     "description": "The picture of the author."
                 },
                 "facts": {

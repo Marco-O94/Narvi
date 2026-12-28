@@ -326,7 +326,7 @@ final readonly class PublicPage
             $definition = $this->registry->blocks[$block->type] ?? null;
             $image = isset($block->drawing)
                 ? self::largestDrawn($block, $images)
-                : self::imageIn($block->props, $definition->props ?? null) ?? self::imageIn($block->data ?? null, $definition->data->schema ?? null);
+                : self::imageIn($block->props, $definition->props ?? null) ?? self::imageIn($block->data ?? null, $definition->data->schema ?? null, isData: true);
             $before += mb_strlen((string) json_encode([$block->props, $block->data ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
             if ($image !== null || $before > self::LEAD_WITHIN) {
@@ -402,14 +402,21 @@ final readonly class PublicPage
         return $src;
     }
 
-    private static function imageIn(mixed $value, ?stdClass $schema): ?string
+    /**
+     * @param  bool  $isData  what the source of a block answered: an image with the role "none" there is small beside a text, such as a face
+     */
+    private static function imageIn(mixed $value, ?stdClass $schema, bool $isData = false): ?string
     {
+        if ($isData && ($schema->role ?? null) === 'none') {
+            return null;
+        }
+
         if (is_string($value)) {
             return ($schema->format ?? null) === 'image' ? $value : null;
         }
 
         foreach (is_array($value) || $value instanceof stdClass ? (array) $value : [] as $name => $item) {
-            $image = self::imageIn($item, is_array($value) ? $schema->items ?? null : $schema->properties->{$name} ?? null);
+            $image = self::imageIn($item, is_array($value) ? $schema->items ?? null : $schema->properties->{$name} ?? null, $isData);
 
             if ($image !== null) {
                 return $image;

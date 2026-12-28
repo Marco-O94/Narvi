@@ -63,11 +63,13 @@ class TemplateTest extends TestCase
     public function test_the_template_shows_what_the_article_says_to_people_and_to_machines(): void
     {
         $image = Media::query()->create(['path' => 'media/rose.jpg', 'name' => 'rose.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'width' => 1200, 'height' => 630, 'alt' => 'A red rose']);
-        $page = $this->article('/roses', ['author_id' => Author::query()->create(['name' => 'Anna'])->id, 'published_on' => '2027-03-01', 'sources' => [['title' => 'Water', 'url' => 'https://example.org/water']]], ['share_image' => $image->src()]);
+        $page = $this->article('/roses', ['author_id' => Author::query()->create(['name' => 'Anna', 'picture' => '/storage/media/face.jpg'])->id, 'published_on' => '2027-03-01', 'sources' => [['title' => 'Water', 'url' => 'https://example.org/water']]], ['share_image' => $image->src()]);
 
         // Without categories there is no line for them, and no band without anything in it.
         $response = $this->get('/roses')->assertOk()->assertSee('article:published_time');
         $response->assertInertia(fn (Assert $inertia) => $inertia
+            // Not the small picture of the author, which comes first.
+            ->where('blocks.0.children.2.data.picture', '/storage/media/face.jpg')
             ->where('lead', $image->src())
             ->where('blocks.0.children.1.data', ['level' => 1, 'text' => 'Roses'])
             ->where('blocks.0.children.3.data', ['src' => $image->src(), 'alt' => 'A red rose'])
