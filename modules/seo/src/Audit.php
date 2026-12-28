@@ -13,7 +13,7 @@ use App\Theme;
 use Illuminate\Support\Str;
 use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
-use Narvi\Core\Modules\Modules;
+use Narvi\Core\Pages\Sections;
 use stdClass;
 use Throwable;
 
@@ -27,7 +27,10 @@ final class Audit
     /** @var list<array{link: string, at: string, file: string, page: Page|null}> */
     private array $links = [];
 
-    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame, private readonly LanguageLinks $languages, private readonly Modules $modules) {}
+    /** @var array<string, true> the places in the templates where a heading skips a level */
+    private array $skipped = [];
+
+    public function __construct(private readonly BlockRegistry $registry, private readonly SiteFrame $frame, private readonly LanguageLinks $languages) {}
 
     /**
      * @return list<array{file: string, path: string, rule: string, message: string, found: mixed, page_id: int|null, question: bool, name: string|null, text: string|null}>
@@ -36,33 +39,33 @@ final class Audit
     {
         $this->found = new Auditing;
         $this->links = [];
+        $this->skipped = [];
         $site = Site::current();
         $business = Business::current();
         $pages = [];
 
-        // A template that is around no page, because its module is off, leads nowhere.
         foreach ($site->lists() as $part => $blocks) {
-            if (! str_starts_with($part, 'template ') || isset($this->modules->templates()[substr($part, strlen('template '))])) {
+            if (! str_starts_with($part, 'template ')) {
                 $this->read($part, $blocks);
             }
         }
 
-        // Only there it is around every page, and not in the blocks of one.
+        // Only there it is around every page, and not in the blocks of one or in a template.
         $changesLanguage = isset($this->found->types['core/language-switch']);
 
         // Asked and read once for all the pages.
         $inside = $this->frame->templatesOf(Page::query()->whereNotNull('published_at')->get(['id', 'layout'])->keyBy('id')->all());
         $around = [];
 
+        // One that is around no public page leads nowhere.
+        foreach (array_unique($inside) as $name) {
+            $around[$name] = $this->readTemplate($name, $site);
+        }
+
         foreach (Page::query()->whereNotNull('published_at')->orderBy('path')->select(['id', 'path', 'title', 'seo_title', 'description', 'noindex', 'language', 'translation_group', 'blocks'])->cursor() as $page) {
-            $headings = $this->read("page $page->path", $page->blocks, $page);
-
-            if (isset($inside[$page->id])) {
-                ['before' => $before, 'after' => $after] = $around["{$inside[$page->id]} $page->language"] ??= array_map($this->headingsOf(...), $this->frame->template($inside[$page->id], $site->in($page->language)));
-                $headings = [...$before, ...$headings, ...$after];
-            }
-
-            $this->headings($page, $headings);
+            $headings = array_map(fn (array $heading): array => [...$heading, null], $this->read("page $page->path", $page->blocks, $page));
+            [$before, $after] = $around[$inside[$page->id] ?? ''] ?? [[], []];
+            $this->headings($page, [...$before, ...$headings, ...$after]);
             // A site of a thousand pages: only the texts stay.
             $pages[$page->path] = $page->setRawAttributes(array_diff_key($page->getAttributes(), ['blocks' => null]));
         }
@@ -125,18 +128,25 @@ final class Audit
     }
 
     /**
-     * Those of a template, which are at no place in the blocks of the page.
-     *
-     * @param  list<stdClass>  $blocks
-     * @return list<array{int, string}>
+     * @param  string  $name  one of Modules::templates()
+     * @return array{list<array{int, string, string}>, list<array{int, string, string}>} the headings above the content of the page and those below it, each with the template as its place
      */
-    private function headingsOf(array $blocks): array
+    private function readTemplate(string $name, Site $site): array
     {
-        return array_map(fn (array $heading): array => [$heading[0], ''], PageWarnings::read($blocks, $this->registry)['headings']);
+        $file = "template $name";
+        $blocks = $this->frame->validBlocks($file, $this->frame->templateBlocks($name, $site));
+        $content = array_search(Sections::CONTENT, array_column($blocks, 'type'), true);
+        $parts = [[], []];
+
+        foreach ($this->read($file, $blocks) as [$level, $at]) {
+            $parts[$content !== false && (int) explode('/', $at)[1] > $content ? 1 : 0][] = [$level, $at, $file];
+        }
+
+        return $parts;
     }
 
     /**
-     * @param  list<array{int, string}>  $headings
+     * @param  list<array{int, string, string|null}>  $headings  with the template that holds each, null for one of the page
      */
     private function headings(Page $page, array $headings): void
     {
@@ -146,9 +156,11 @@ final class Audit
 
         $previous = null;
 
-        foreach ($headings as [$level, $at]) {
-            if ($previous !== null && $level > $previous + 1) {
-                $this->say($page, 'heading', "This heading has level $level and the one before it level $previous. Do not skip a level: use level ".($previous + 1).', or add the heading that is missing between the two.',
+        foreach ($headings as [$level, $at, $template]) {
+            // One of a template is the same on every page inside it.
+            if ($previous !== null && $level > $previous + 1 && ($template === null || ! isset($this->skipped[$template.$at]))) {
+                $this->skipped += $template === null ? [] : [$template.$at => true];
+                $this->say($template ?? $page, 'heading', "This heading has level $level and the one before it level $previous. Do not skip a level: use level ".($previous + 1).', or add the heading that is missing between the two.',
                     __('A heading skips a level'), __('Level :level comes after level :previous. Use level :next, or add the heading that is missing between the two.', ['level' => $level, 'previous' => $previous, 'next' => $previous + 1]), $at, $level);
             }
 
@@ -283,10 +295,11 @@ final class Audit
     }
 
     /**
+     * @param  Page|string  $place  a page, or the template that has to change
      * @param  string  $name  and $text: the same in the list of the panel
      */
-    private function say(Page $page, string $rule, string $message, string $name, string $text, string $at = '', mixed $found = null): void
+    private function say(Page|string $place, string $rule, string $message, string $name, string $text, string $at = '', mixed $found = null): void
     {
-        $this->found->add(new Violation("page $page->path", $at, $rule, $message, $found), $page->id, name: $name, text: $text);
+        $this->found->add(new Violation($place instanceof Page ? "page $place->path" : $place, $at, $rule, $message, $found), $place instanceof Page ? $place->id : null, name: $name, text: $text);
     }
 }

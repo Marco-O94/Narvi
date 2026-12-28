@@ -132,6 +132,12 @@ class TemplateTest extends TestCase
         $save(['template' => 'default'])->assertStructuredContentPaths(['warnings.0.rule' => 'heading']);
         $this->assertCount(2, $this->types('/roses'));
 
+        $save(['template' => 'custom', 'dry_run' => true])->assertStructuredContentPaths(['warnings' => []]);
+
+        // Without the template nothing of this one says its title.
+        $page->update(['blocks' => [self::text()]]);
+        $save(['template' => 'custom', 'dry_run' => true])->assertStructuredContentPaths(['warnings.0.rule' => 'heading', 'warnings.0.path' => '']);
+
         // What visitors see is for a person where a person publishes.
         Site::current()->save(['person_publishes' => true]);
         NarviServer::tool(SaveArticle::class, ['page_id' => $page->id, 'revision' => Article::query()->sole()->revision, 'template' => 'custom'])->assertHasErrors()->assertSee('person');
@@ -153,12 +159,14 @@ class TemplateTest extends TestCase
     public function test_a_saved_template_keeps_the_words_of_the_module_in_the_other_languages(): void
     {
         $this->article('/it/rose', ['published_on' => '2027-03-01', 'sources' => [['title' => 'Acqua', 'url' => 'https://example.org/water']]], ['language' => 'it']);
-        $shown = fn (): array => [$this->get('/it/rose')->inertiaProps('blocks.0.children.2.data.facts.0.label'), $this->get('/it/rose')->inertiaProps('blocks.2.children.0.props.title')];
-        $this->assertSame(['Pubblicato il', 'Fonti'], $shown());
 
-        Site::current()->save(['templates' => (object) [Template::NAME => Template::blocks('en')]]);
+        foreach ([[], [Template::NAME => Template::blocks('en')]] as $templates) {
+            Site::current()->save(['templates' => (object) $templates]);
 
-        $this->assertSame(['Pubblicato il', 'Fonti'], $shown());
+            $this->get('/it/rose')->assertInertia(fn (Assert $inertia) => $inertia
+                ->where('blocks.0.children.2.data.facts.0.label', 'Pubblicato il')
+                ->where('blocks.2.children.0.props.title', 'Fonti'));
+        }
     }
 
     public function test_a_proposed_version_is_shown_inside_the_template(): void
@@ -198,6 +206,33 @@ class TemplateTest extends TestCase
         $this->assertSame(['page /own'], $headings());
     }
 
+    public function test_the_seo_check_reads_a_template_only_around_the_pages_inside_it(): void
+    {
+        $this->loadModule('seo');
+        $block = fn (string $type, array $props = []): stdClass => (object) ['id' => uniqid('b'), 'type' => $type, 'version' => 1, 'props' => (object) $props, 'children' => []];
+        $about = $this->page('/about', ['blocks' => [self::heading()]]);
+        $this->page('/it/chi', ['language' => 'it', 'translation_group' => (string) $about->id, 'blocks' => [self::heading()]]);
+        Site::current()->save([
+            'footer' => [$block('core/button', ['label' => 'About', 'href' => '/about'])],
+            // With a footer of its own, nothing leads to the version in Italian.
+            'languages' => (object) ['it' => (object) ['footer' => []]],
+            'templates' => (object) [Template::NAME => [$block('articles/title'), $block('core/language-switch'), $block('core/button', ['label' => 'Gone', 'href' => '/gone']), $block('core/page-content'), $block('core/heading', ['text' => 'Read on', 'level' => 4])]],
+        ]);
+        $found = fn (string $rule): array => array_values(array_map(fn (array $finding): array => [$finding['file'], $finding['path'], $finding['page_id']], array_filter(app(Audit::class)->run(), fn (array $finding): bool => $finding['rule'] === $rule)));
+        $orphan = ['page /it/chi', '', Page::query()->where('path', '/it/chi')->sole()->id];
+
+        $this->assertSame([[], [$orphan]], [$found('link'), $found('orphan')]);
+
+        $this->article('/roses');
+        $this->article('/tulips');
+
+        $this->assertSame([['template articles/article', '/2/props/href', null]], $found('link'));
+        // Once, where it can be corrected.
+        $this->assertSame([['template articles/article', '/4/props/level', null]], $found('heading'));
+        // The change of language in the template is not around every page.
+        $this->assertContains($orphan, $found('orphan'));
+    }
+
     public function test_the_module_says_what_is_missing_while_it_is_off(): void
     {
         Site::current()->save(['templates' => (object) [Template::NAME => Template::blocks('en')]]);
@@ -206,9 +241,13 @@ class TemplateTest extends TestCase
         $this->assertSame([], app(ModuleSwitch::class)->usages('articles'));
         $this->article('/roses');
         $this->article('/own', ['template' => 'custom']);
-        $this->assertSame(['page /roses'], app(ModuleSwitch::class)->usages('articles'));
-        Site::current()->save(['templates' => new stdClass]);
-        $this->assertSame(['page /roses'], app(ModuleSwitch::class)->usages('articles'));
+
+        // Also inside the one that no site saved.
+        foreach ([Site::current()->templates, new stdClass] as $templates) {
+            Site::current()->save(['templates' => $templates]);
+            $this->assertSame(['page /roses'], app(ModuleSwitch::class)->usages('articles'));
+        }
+
         $this->assertCount(1, app(Modules::class)->turningOff['articles']['says']['notes'] ?? []);
     }
 

@@ -720,14 +720,14 @@ every approved user.
 
 ### SEO check
 
-**SEO check** and the tool `seo_audit` give the same list. It reads the published pages, the header, the footer and the templates each time, with the titles of a template counted on each page inside it, composites included, and stores nothing. There is no score. On 1000 pages of about 50 blocks it took
+**SEO check** and the tool `seo_audit` give the same list. It reads the published pages, the header, the footer and the templates that are around one of them each time, with the titles of a template counted on each page inside it, composites included, and stores nothing. There is no score. On 1000 pages of about 50 blocks it took
 1.6 seconds and 44 MB on a laptop.
 
 | Rule          | Says that                                                                                                                 |          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------- | -------- |
 | `description` | A page has no description of its own, or that of another page                                                             |          |
 | `title`       | Two pages have the same title for search engines                                                                          |          |
-| `heading`     | A page has no heading of level 1, or skips a level                                                                        |          |
+| `heading`     | A page has no heading of level 1, or skips a level. One that a template skips is named once, with the template            |          |
 | `link`        | A link leads to no published page, redirect or other address of the site. Other sites are not asked                       |          |
 | `orphan`      | No page, header or footer leads to the page, nor the change of language in one of the last two. The home page is left out |          |
 | `alt`         | An image has an empty alternative text                                                                                    | question |
@@ -861,9 +861,9 @@ Who gets what, when nobody chooses:
 | There before the template existed                                     | `custom`, so nothing about it changed          |
 
 - Administrators change the template under **Template** in the menu, in the builder, and an agent with `templates` of `save_site`. Until somebody saves one, the site has one with the categories, the title, the author and the days, the picture, the content, the sources and the author. Its words are in English and in Italian, and in English for the other languages.
-- A change of the choice is public at once, as the other fields, and copies nothing. An article that goes to `custom` needs a title and a byline of its own, and one that goes to `default` has to lose them, or visitors read them twice: Checks and the `warnings` of the tools say so.
+- A change of the choice is public at once, as the other fields, and copies nothing. An article that goes to `custom` needs a title and a byline of its own: the `warnings` of `save_article` say when it has no title, and nothing says that it has no byline. One that goes to `default` has to lose them, or visitors read them twice: Checks and the `warnings` of the tools say so.
 - On a page with the layout `blank` the choice has no effect.
-- While the module is off, the articles with `default` show only their content, without a title. The panel says it before the module is turned off. The choices and the template stay for when it is on again.
+- While the module is off, the articles with `default` show only their content, without a title. The panel says it, with those articles, before the module is turned off. The choices and the template stay for when it is on again.
 
 ### What visitors see
 
