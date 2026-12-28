@@ -11,6 +11,7 @@ use App\Mcp\Tools\SaveSite;
 use App\MediaUses;
 use App\Models\Media;
 use App\Models\Page;
+use App\Models\Revision;
 use App\Models\User;
 use App\PublicPage;
 use App\RevisionConflict;
@@ -184,6 +185,19 @@ class PageTemplatesTest extends TestCase
         // The first state had none.
         NarviServer::tool(RestoreSiteRevision::class, ['restore' => 0, 'revision' => 3])->assertOk();
         $this->assertSame(['Built in en', 'Content'], $this->shown('/story'));
+    }
+
+    public function test_the_history_can_be_restored_by_another_release(): void
+    {
+        Site::current()->save(['name' => 'Oak']);
+        // The releases before the templates know no such name.
+        $first = Revision::query()->whereNull('page_id')->where('revision', 0)->sole();
+        $this->assertObjectNotHasProperty('templates', $first->content);
+
+        // As a later one writes it.
+        $first->update(['content' => (object) [...(array) $first->content, 'mirrors' => new stdClass]]);
+        NarviServer::tool(RestoreSiteRevision::class, ['restore' => 0, 'revision' => 1])->assertOk();
+        $this->assertNotSame('Oak', Site::current()->name);
     }
 
     public function test_a_template_of_a_module_that_is_off_stays_as_it_is(): void

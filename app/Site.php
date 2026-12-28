@@ -571,6 +571,8 @@ final readonly class Site
 
         if ($values !== null) {
             $now = self::current();
+            // A site that went back to this release has states with the settings of a later one.
+            $values = array_intersect_key($values, get_object_vars($now));
             $then = (array) ($values['languages'] ?? []);
             // A language that the site got since stays: there may be pages in it. Not the one that was that of the site then.
             $values['texts'] = (object) [...array_diff_key((array) $now->texts, $then), ...(array) ($values['texts'] ?? [])];
@@ -684,6 +686,11 @@ final readonly class Site
             if (in_array('runs_code_blocks', $changed, true)) {
                 app()->forgetInstance(BlockRegistry::class);
                 BlockReview::withdraw();
+            }
+
+            // A release from before the templates cannot bring back a state that names them: at() completes it.
+            if ((array) $this->templates === []) {
+                unset($state['templates']);
             }
 
             Revision::record(null, $this->revision, $state, $summary ?? str_replace('_', ' ', implode(', ', $changed)).' changed');
