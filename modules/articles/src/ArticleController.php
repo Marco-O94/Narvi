@@ -10,6 +10,7 @@ use App\Site;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -63,13 +64,21 @@ class ArticleController extends Controller
     {
         $page = DB::transaction(function () use ($request): Page {
             $page = Page::query()->create($request->page());
-            Article::write($page, $request->article(), 0);
+            Article::write($page, [...$request->article(), 'template' => 'default'], 0);
 
             return $page;
         });
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Article saved as a draft.')]);
 
         return redirect()->route('admin.pages.edit', $page);
+    }
+
+    /**
+     * Lead to the builder of the template: an entry of the menu names a route without parameters.
+     */
+    public function template(): RedirectResponse
+    {
+        return redirect()->route('admin.site.template.edit', explode('/', Template::NAME));
     }
 
     /**
@@ -94,6 +103,7 @@ class ArticleController extends Controller
             'article' => Article::query()->with('categories')->find($page->id)?->shown(),
             ...self::choices(),
             'address' => route('articles.update', $page, absolute: false),
+            'templateUrl' => Gate::allows('administer') ? route('articles.template', absolute: false) : null,
             'authorsUrl' => route('articles.authors.index', absolute: false),
             'categoriesUrl' => route('articles.categories.index', absolute: false),
         ];

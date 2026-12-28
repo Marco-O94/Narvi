@@ -25,8 +25,9 @@ Route::middleware(['web', 'auth', 'verified', 'approved'])->prefix('admin/articl
     Route::put('pages/{page}', [ArticleController::class, 'update'])->whereNumber('page')->name('update');
     Route::delete('pages/{page}', [ArticleController::class, 'destroy'])->whereNumber('page')->name('destroy');
 
-    // As for the settings of the site: the public addresses change.
+    // As for the settings of the site: the public addresses change, and the template of every article.
     Route::middleware('can:administer')->group(function () {
+        Route::get('template', [ArticleController::class, 'template'])->name('template');
         Route::get('addresses', [AddressController::class, 'edit'])->name('addresses.edit');
         Route::put('addresses', [AddressController::class, 'update'])->name('addresses.update');
     });

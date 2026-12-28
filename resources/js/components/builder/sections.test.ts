@@ -21,6 +21,7 @@ const type = (
 const catalogue = [
     ...[
         'core/section',
+        'core/page-content',
         'core/text',
         'core/heading',
         'core/box',
@@ -47,8 +48,9 @@ test('the builder wraps the blocks of a page as the server does', () => {
     }
 });
 
-test('a composite is a section when it starts with one', () => {
+test('a composite is a section when it starts with one, and the place of the content stands between them', () => {
     expect(isSection('test/nested-section', catalogue)).toBe(true);
+    expect(isSection('core/page-content', catalogue)).toBe(true);
     expect(isSection('test/nested-text', catalogue)).toBe(false);
     expect(isSection('test/unknown', catalogue)).toBe(false);
 });

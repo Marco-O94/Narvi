@@ -394,7 +394,7 @@ They belong to the site, not to a page: set them **once** with `save_site`, and 
 3. Call `save_site` with only what changes, the `revision` from `get_site` and `dry_run: true`, and fix every violation. There is no draft: without
    `dry_run` visitors see the change at once, on every page. `header` and `footer` are each replaced as a whole.
 
-A text that you change in the header or the footer loses its translations: `untranslated` of `get_site` then has it, for each other language.
+A text that you change in the header, the footer or a template loses its translations: `untranslated` of `get_site` then has it, for each other language.
 
 When you publish a page that visitors should find, ask whether to add it to the navigation of the header.
 
@@ -441,6 +441,12 @@ With the tool `save_article` and the blocks `articles/*`, a site can have a blog
 
 What they do not answer stays empty: an empty field shows nothing. **Never fill it in yourself**, also not as an example.
 
+**Agree on the look of the articles once**, before you write the first. All of them are inside one template of the site: the title, the author, the days, the picture and the sources around the content of each. Read `articles/article` in `templates` of `get_site`. While `saved` is false the site has the one that comes with Narvi, which is ready to use: change it only when the user wants another look.
+
+- Send it whole with `templates` of `save_site`, which needs the scope `admin`, with `dry_run: true` first: `{"templates": {"articles/article": [...]}}`. Start from the blocks that `get_site` gives. There is no draft: every article inside it changes at once, so show the user what you will change and ask first.
+- Keep `core/page-content` once, at the top level: the content of each article goes there. Keep one title of level 1, `articles/title`. What belongs to one article only stays in its page.
+- On a site with more than one language send the `texts` of the new template too, as in [Translate a page](#translate-a-page): those that `untranslated` of `get_site` then lists. Until then every language shows them as they are. The words that you did not change, such as "Published", are not listed and need nothing.
+
 Then, all as drafts:
 
 1. **A page about each author**, such as `/team/anna-rossi`: a `core/section` with `articles/author`, `level` 1. Add the author with `save_article_author`, with the path of that page as `page`. Write nothing in the page that the list of authors already says.
@@ -457,15 +463,18 @@ On a site in another language write the props that hold words, such as `publishe
 With the tool `save_article`, a page can say who wrote it, when, and where its facts come from. The text stays a page like any other. Use it for a guide, a story or a piece of news, not for a contact page.
 
 1. Ask the user who signs the text. Call `list_article_authors` and use the one they mean. When they are not there, add them with `save_article_author`, with only what the user told you: a role, a qualification or a profile that you do not know stays out. When nobody signs, use an author of the kind `organization`.
-2. Call `create_article` with the `title`, the `blocks` and the `description` of the page, as for `save_page`, and with the fields below: the page and the article are saved together, as a draft. Leave `path` out to put it where the articles are. For a page that is already there call `save_article` instead, with its id as `page_id` and `revision` 0. Without an author it is saved too: say so to the user, and never invent one.
+2. Call `create_article` with the `title`, the `blocks` and the `description` of the page, as for `save_page`, and with the fields below: the page and the article are saved together, as a draft. It is inside the template of the site, so send only the content: see step 6. Leave `path` out to put it where the articles are. For a page that is already there call `save_article` instead, with its id as `page_id` and `revision` 0. Without an author it is saved too: say so to the user, and never invent one.
 3. In `sources` name only what you or the author used, and that you opened.
 4. Leave `published_on` out for a new text: it is the day the page becomes public. Send `updated_on` only when what the text says has changed, never for its layout or to make it look new.
 5. Send `reviewer_id` and `reviewed_on` only when the user says that this person checked the text on that day. You are not a reviewer.
 
-6. Put `articles/byline` with `part` `categories` above the title when the article has a category, and one with `people` below it, `articles/sources` at the end when there are sources, and `articles/author` after it if the user wants the author introduced there. They show what the fields say: do not write the author, a day or the sources in other blocks too. Without the byline, visitors and search engines are told neither the author nor the days.
+6. **`template` says who shows the title, the author and the sources.** They show what the fields say: never write the author, a day or the sources in other blocks too. Without the byline, visitors and search engines are told neither the author nor the days.
+    - `default`, which a new article has: the template of the site does. In `blocks` send only the text and its pictures, with headings from level 2: no title, `articles/byline`, `articles/sources` or `articles/author` that the template has.
+    - `custom`: the page holds everything. Only when the user wants this article to look different. Put a level 1 heading, `articles/byline` with `part` `categories` above it when the article has a category, and one with `people` below it, `articles/sources` at the end when there are sources, and `articles/author` after it if the user wants the author introduced there. A page that `save_article` makes an article is `custom` until you say otherwise. To move it into the template send `template: "default"`, and take out of the page what the template shows: on a public page do the two one right after the other.
+    - `warnings` with the rule `template` or `heading` name what visitors would read twice, or that an article you moved to `custom` has no title. A page with the layout `blank` never shows the template.
 7. Give the page a `description` and, when there is a picture that shows its subject, a `share_image`: the lists show both.
 
-Translate an article with `translate_page`, as any page: the new one is an article with the same author, sources and categories. Its days are its own, and nobody has reviewed it.
+Translate an article with `translate_page`, as any page: the new one is an article with the same author, sources, categories and `template`. Its days are its own, and nobody has reviewed it.
 
 ## Show products
 
@@ -576,7 +585,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 }
 ```
 
-- `file` is `page` for the blocks of a page, `<type>/block.json` or `<type>/fixtures.json` for a composite you sent, `page /about` for another page that a replaced block would break, `header` or `footer` for those of the site, `theme` for its look, `arguments` for the other arguments of the call, such as `/title`, or `server`
+- `file` is `page` for the blocks of a page, `<type>/block.json` or `<type>/fixtures.json` for a composite you sent, `page /about` for another page that a replaced block would break, `header` or `footer` for those of the site, `templates` for what goes around the content of some pages, `theme` for its look, `arguments` for the other arguments of the call, such as `/title`, or `server`
   when the server itself failed or the access token does not allow the tool.
   A `conflict` has the file `page` or `site` and an empty `path`.
 - `path` is where the problem is. Count from 0: `/1/children/1/props` is the props of the second child of the second
@@ -597,6 +606,7 @@ A refused call changes nothing and returns `"ok": false` with a list:
 | `exists`                            | No page has that `id` or `path`: call `list_pages`, or `list_deleted_pages` for one in the trash. For `/restore`, call the tool that lists the revisions                                  |
 | `conflict`                          | Changed by someone since you read it. [Read again, apply your change again, retry](#when-it-is-refused-with-conflict)                                                                     |
 | `action`                            | What a press does is wrong: follow the message. The `target` is the `id` of a block that you wrote yourself, in the same list, and `actions` of `list_blocks` says what that block can do |
+| `template`                          | In `save_site`: `core/page-content` is not there once at the top level, or no template has that name. `get_site` lists them                                                               |
 | `contrast`                          | Text would be hard to read on that colour of the theme. Use the shade in the message, or a darker or lighter one                                                                          |
 | `installed`                         | Another block has the type of your composite. Look at it with `get_block`: use it as it is, choose another type, or send `replace: true` to change it on every page                       |
 | `argument`                          | Follow the message. For a path already used, ask the user: do not overwrite another page                                                                                                  |

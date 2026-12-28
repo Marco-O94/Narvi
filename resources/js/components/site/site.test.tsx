@@ -355,7 +355,7 @@ test('a language that comes back before it is saved, or that the site must keep,
     ).toEqual([
         [
             '/admin/site/texts?language=it',
-            '2 of 5 texts translated, header and footer in Italian',
+            '2 of 5 texts translated, shared texts in Italian',
         ],
     ]);
 

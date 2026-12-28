@@ -20,7 +20,7 @@ use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('restore_site_revision')]
-#[Description('Go back to an earlier version of the settings, the header, the footer and the theme of the site, and of the dashboard of the admin panel. It brings back a state from list_site_revisions: the name, description, language, share image, whether search engines are discouraged, header, footer, their texts in other languages, theme and dashboard together. It is a new change, so the state it replaces goes to the history and can be restored too. Visitors see it at once, on every page. It is refused when a block of the old header or footer, or the old theme, is no longer valid. The "warnings" have the rule "page" for each page with a theme of its own that is hard to read with the old theme. A language that was added since stays. Call it with dry_run first.')]
+#[Description('Go back to an earlier version of the settings, the header, the footer, the templates and the theme of the site, and of the dashboard of the admin panel. It brings back a state from list_site_revisions: the name, description, language, share image, whether search engines are discouraged, header, footer, their texts in other languages, theme and dashboard together. It is a new change, so the state it replaces goes to the history and can be restored too. Visitors see it at once, on every page. It is refused when a block of the old header or footer, or the old theme, is no longer valid. The "warnings" have the rule "page" for each page with a theme of its own that is hard to read with the old theme. A language that was added since stays. Call it with dry_run first.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]

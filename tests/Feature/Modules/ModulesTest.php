@@ -238,6 +238,7 @@ class ModulesTest extends TestCase
         $this->modules->summary('demo', 'Orders', 'home', fn (): array => ['total' => 1, 'detail' => 'new']);
         $this->modules->setupStep('demo', 'Add a product', 'home', fn (): bool => false);
         $this->modules->dashboardList('demo', 'latest', 'Latest orders', 'The last five.', 'home', fn (): array => []);
+        $this->modules->pageTemplate('demo', 'story', 'Stories', 'home', fn (): array => [], fn (): array => [], fn (): null => null);
         $this->modules->accountPolicy('demo', DemoAccounts::class);
         $this->modules->source('demo', 'products', fn (): array => []);
         File::put("$this->package/counter.ts", 'script');
@@ -259,6 +260,7 @@ class ModulesTest extends TestCase
             'switchable' => false,
             'blocks' => ['demo/title'],
             'pages' => false,
+            'page_templates' => ['story'],
             'tools' => ['demo_report'],
             'navigation' => [['title' => 'Orders', 'route' => 'home', 'gate' => 'administer']],
             'summaries' => ['Orders'],

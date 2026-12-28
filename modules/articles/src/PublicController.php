@@ -45,13 +45,21 @@ class PublicController
         return $address['slug'] === null ? self::feed($request, $address['language']) : self::category($request, $address['slug'], $address['language'], $address['isMarkdown']);
     }
 
+    /**
+     * A word of lang/<language>/site.php, in English when there is none in the language.
+     */
+    public static function word(string $name, string $language): string
+    {
+        $short = strtolower(explode('-', $language)[0]);
+
+        return Lang::get("articles::site.$name", [], Lang::hasForLocale("articles::site.$name", $short) ? $short : 'en');
+    }
+
     private static function category(Request $request, string $slug, string $language, bool $isMarkdown): Response
     {
         $public = app(PublicPage::class);
         $category = Category::query()->where('slug', $slug)->sole();
-        $words = 'articles::site.';
-        $short = strtolower(explode('-', $language)[0]);
-        $word = fn (string $name): string => Lang::get($words.$name, [], Lang::hasForLocale($words.$name, $short) ? $short : 'en');
+        $word = fn (string $name): string => self::word($name, $language);
 
         $page = new Page([
             'path' => Addresses::current()->category($slug, $language),

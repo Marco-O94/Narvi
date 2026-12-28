@@ -46,6 +46,23 @@ final readonly class PageValidator
     }
 
     /**
+     * The same for a template of pages, which has one place for the content of the page, among the blocks at the top level.
+     *
+     * @param  mixed  $blocks  as in check()
+     * @return list<Violation> as in check()
+     */
+    public function checkTemplate(mixed $blocks): array
+    {
+        if (($violations = $this->check($blocks)) !== []) {
+            return $violations;
+        }
+
+        return in_array(Sections::CONTENT, array_column($blocks, 'type'), true) && $this->places($blocks) === 1
+            ? []
+            : [new Violation('page', '', 'template', __('A template needs the block "core/page-content" once, at the top level and not inside another block: the content of each page goes there.'))];
+    }
+
+    /**
      * Check what the database and the editor need to open the blocks of a draft again: their shape, their ids and the limits
      * on size. What is missing or wrong in their props is for check(), before visitors see them.
      *
@@ -69,6 +86,15 @@ final readonly class PageValidator
         [$wrapped, $added] = Sections::wrap($blocks, $this->registry, $isBlank);
 
         return [$wrapped, $added, $added === [] ? [] : $this->storable($wrapped)];
+    }
+
+    /**
+     * @param  list<stdClass>  $blocks  valid
+     * @return int how many places for the content they hold, at any depth and also in the composites
+     */
+    private function places(array $blocks): int
+    {
+        return array_sum(array_map(fn (stdClass $block): int => ($block->type === Sections::CONTENT ? 1 : 0) + $this->places($block->children), array_map($this->registry->expand(...), $blocks)));
     }
 
     /**

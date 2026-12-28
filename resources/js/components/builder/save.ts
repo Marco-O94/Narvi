@@ -24,9 +24,19 @@ export type StoredPage = {
     revision: number;
 };
 
-/** The header or the footer of the site. It is public as soon as it is saved, and it shares its revision with the other settings. */
+/** The header or the footer of the site, or a template of pages. It is public as soon as it is saved, and it shares its revision with the other settings. */
 export type SitePart = {
-    name: 'header' | 'footer';
+    name: 'header' | 'footer' | 'template';
+    /** Which template it is. */
+    template?: {
+        module: string;
+        name: string;
+        title: string;
+        /** The screen of its module. */
+        back: { href: string; title: string };
+        /** The page whose data its blocks show here. Null when no page has it yet. */
+        example: number | null;
+    };
     /** Null for the one of the site, which the languages without their own show too. */
     language?: string | null;
     blocks: BlockInstance[];
@@ -117,13 +127,15 @@ export function useSave({
                   },
         );
         saving.submit(
-            part
-                ? SiteController.updatePart(part.name, {
-                      query: { language: part.language ?? undefined },
-                  })
-                : page
-                  ? PageController.update(page.id)
-                  : PageController.store(),
+            part?.name === 'template'
+                ? SiteController.updateTemplate(part.template!)
+                : part
+                  ? SiteController.updatePart(part.name, {
+                        query: { language: part.language ?? undefined },
+                    })
+                  : page
+                    ? PageController.update(page.id)
+                    : PageController.store(),
             {
                 preserveScroll: true,
                 onSuccess: ({ flash, props }: Answer) => {

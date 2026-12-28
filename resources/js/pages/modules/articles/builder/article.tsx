@@ -14,12 +14,21 @@ import { SaveErrors } from '@/components/save-errors';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useFreshErrors } from '@/hooks/use-form';
 import { t, tx } from '@/lib/t';
 import { CategoriesField, PersonField, written } from '../article-fields';
 import type { Named } from '../article-fields';
 
 type Fields = {
+    /** "default": the template of the site goes around the content of the page. */
+    template: 'default' | 'custom';
     author_id: number | null;
     /** These three as YYYY-MM-DD. */
     published_on: string | null;
@@ -38,11 +47,15 @@ export type ArticleProps = {
     authors: (Named & { picture: string | null })[];
     categories: Named[];
     address: string;
+    /** Null for who cannot change the template. */
+    templateUrl: string | null;
     authorsUrl: string;
     categoriesUrl: string;
 };
 
 const none: Fields = {
+    // The page has a title of its own already.
+    template: 'custom',
     author_id: null,
     published_on: null,
     updated_on: null,
@@ -59,6 +72,7 @@ export default function Article({
     authors,
     categories,
     address,
+    templateUrl,
     authorsUrl,
     categoriesUrl,
     onDirty,
@@ -190,6 +204,14 @@ export default function Article({
         >
             {isArticle ? (
                 <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 wrap-anywhere [&>dt]:text-muted-foreground">
+                    <dt>{t('Layout')}</dt>
+                    <dd>
+                        {t(
+                            stored.template === 'default'
+                                ? 'Template of the site'
+                                : 'Custom',
+                        )}
+                    </dd>
                     <dt>{t('Author')}</dt>
                     <dd className="flex items-center gap-2">
                         {author?.picture && (
@@ -316,6 +338,52 @@ export default function Article({
                 >
                     <SaveErrors errors={errors} />
 
+                    <FieldRow
+                        id="article-template"
+                        label={t('Layout')}
+                        hint={
+                            <>
+                                {t(
+                                    data.template === 'default'
+                                        ? 'The title, the author, the days and the sources come from the template: the page holds only the text. A page without the header and the footer of the site never shows it.'
+                                        : 'The page holds everything, also its title and its author. Nothing is copied from the template.',
+                                )}
+                                {templateUrl && (
+                                    <>
+                                        {' '}
+                                        <TextLink href={templateUrl}>
+                                            {t('Edit the template')}
+                                        </TextLink>
+                                    </>
+                                )}
+                            </>
+                        }
+                        error={errors.template}
+                    >
+                        {(control) => (
+                            <Select
+                                value={data.template}
+                                onValueChange={(template) =>
+                                    change({
+                                        template:
+                                            template as Fields['template'],
+                                    })
+                                }
+                            >
+                                <SelectTrigger {...control} className="w-full">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="default">
+                                        {t('Template of the site')}
+                                    </SelectItem>
+                                    <SelectItem value="custom">
+                                        {t('Custom')}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )}
+                    </FieldRow>
                     {person(
                         'author_id',
                         t('Author'),
@@ -463,7 +531,9 @@ export default function Article({
                 onOpenChange={setDeleting}
                 title={t('Turn it back into a page?')}
                 description={t(
-                    'The page and its text stay. Its author, its dates, its sources and its categories are deleted for good.',
+                    stored.template === 'default'
+                        ? 'The page and its text stay. Its author, its dates, its sources and its categories are deleted for good. The template around it goes too, so the page then needs a title of its own.'
+                        : 'The page and its text stay. Its author, its dates, its sources and its categories are deleted for good.',
                 )}
                 confirmLabel={t('Delete article details')}
                 data={{ revision: stored.revision }}

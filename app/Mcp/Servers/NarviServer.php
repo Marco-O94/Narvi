@@ -99,7 +99,9 @@ use Throwable;
 
     Every page shows the header and the footer of the site around its blocks. get_site reads them, with the name, the description, the language and the share image of the site, and save_site changes only what you send. Set them once, and never repeat them in the blocks of a page. Only a page saved with "layout": "blank" shows neither, such as a landing page with one goal. In a header with more than two links set "fold" of core/nav to "phone".
 
-    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, usually under the tag of its language, such as "/en/about", and tied to the others. To translate a page call translate_page with dry_run: true, which lists its texts, write each in the other language yourself, and call it again with them: it copies the blocks and saves a draft. Narvi translates nothing. When the new page needs other blocks, save it with save_page and "translation_of" instead. The header and the footer of the site are around the pages of every language: write their texts in each with "texts" of save_site, and their links lead to the pages in that language by themselves. A language can also have its own. The block core/language-switch in a header leads visitors to the same page in the other languages: never write those links by hand.
+    Some pages, such as the articles of a blog, can also be inside a template: the same title, signature and sources around the content of each. "templates" of get_site has them, and "template" of get_page says which one a page is inside. Send only the content of such a page, without what the template shows. Change the template once, with "templates" of save_site, and every page inside it changes.
+
+    A site can have pages in more languages: get_site gives the "language" of the site and the others in "languages". Each version is a page of its own, at its own path, usually under the tag of its language, such as "/en/about", and tied to the others. To translate a page call translate_page with dry_run: true, which lists its texts, write each in the other language yourself, and call it again with them: it copies the blocks and saves a draft. Narvi translates nothing. When the new page needs other blocks, save it with save_page and "translation_of" instead. The header and the footer of the site are around the pages of every language: write their texts, and those of a saved template, in each with "texts" of save_site, and their links lead to the pages in that language by themselves. A language can also have its own. The block core/language-switch in a header leads visitors to the same page in the other languages: never write those links by hand.
 
     A block at the top of a page belongs in a section. save_page puts a core/section around one that is not, and gives its id in "wrapped": read the page again before you change it.
 
@@ -284,7 +286,7 @@ class NarviServer extends Server
     {
         $arguments = json_decode($this->rawMessage)->params->arguments ?? null;
 
-        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer', 'languages', 'texts', 'settings'] as $name) {
+        foreach (['blocks', 'block', 'fixtures', 'composites', 'header', 'footer', 'languages', 'templates', 'texts', 'settings'] as $name) {
             if (isset($arguments->{$name})) {
                 $request->params['arguments'][$name] = $arguments->{$name};
             }
@@ -485,7 +487,7 @@ class NarviServer extends Server
             'integration' => $arguments['integration'] ?? null,
             // Only the names that exist: a refused call can hold any other.
             'settings' => match (true) {
-                $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS, 'languages', 'texts'], array_keys((array) $arguments))),
+                $tool instanceof SaveSite => implode(',', array_intersect([...array_keys(Site::rules()), ...Site::BLOCKS, 'languages', 'templates', 'texts'], array_keys((array) $arguments))),
                 $tool instanceof SaveTheme => 'theme',
                 $tool instanceof SaveDashboard => 'dashboard',
                 default => null,

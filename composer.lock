@@ -2247,16 +2247,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.11.1",
+            "version": "2.12.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d"
+                "reference": "10aa7e58cf977bd51c3207d9b2535681b1d3d0c6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/8e4f42619bc20a38add5d6b901420d5fea19b98d",
-                "reference": "8e4f42619bc20a38add5d6b901420d5fea19b98d",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/10aa7e58cf977bd51c3207d9b2535681b1d3d0c6",
+                "reference": "10aa7e58cf977bd51c3207d9b2535681b1d3d0c6",
                 "shasum": ""
             },
             "require": {
@@ -2293,7 +2293,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "2.12-dev"
+                    "dev-main": "2.13-dev"
                 }
             },
             "autoload": {
@@ -2346,7 +2346,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-22T01:44:06+00:00"
+            "time": "2026-12-28T10:47:56+00:00"
         },
         {
             "name": "league/config",
@@ -2984,7 +2984,7 @@
         },
         {
             "name": "narvi/articles",
-            "version": "0.1.5",
+            "version": "0.1.6",
             "dist": {
                 "type": "path",
                 "url": "modules/articles"
@@ -3006,6 +3006,7 @@
                                 "The list of the articles, where you start a new one",
                                 "The authors, with what they know, their qualifications and the page of the site about them",
                                 "For each page that is an article: its author, its dates, who reviewed it, its sources and its categories",
+                                "One template that goes around every article, with its title, picture, author, dates and sources: change it once and all of them change",
                                 "Blocks that show who wrote an article and when, its sources, its author, and a list of articles that is always up to date",
                                 "A page for each category and an RSS feed, in each language of the site, with the words that you choose for their addresses",
                                 "Tools with which an AI agent reads and fills in all of this",

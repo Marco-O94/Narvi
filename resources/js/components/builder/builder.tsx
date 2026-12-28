@@ -12,7 +12,6 @@ import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 import PageController from '@/actions/App/Http/Controllers/Admin/PageController';
 import SiteController from '@/actions/App/Http/Controllers/Admin/SiteController';
-import type { BlockNode } from '@/blocks/render';
 import { ImageDialog } from '@/components/blocks/image-input';
 import { ActionTargetsContext } from '@/components/blocks/action-input';
 import { AnchorsContext } from '@/components/blocks/link-input';
@@ -36,6 +35,7 @@ import { Announcer } from '@/components/builder/announcer';
 import { BlockMenu } from '@/components/builder/block-menu';
 import type { BlockActions } from '@/components/builder/block-menu';
 import { Canvas } from '@/components/builder/canvas';
+import type { CanvasFrame } from '@/components/builder/canvas';
 import { Checks } from '@/components/builder/checks';
 import { Crumbs } from '@/components/builder/crumbs';
 import {
@@ -85,12 +85,13 @@ import { PreviewBar } from '@/components/builder/preview-bar';
 import { useSave } from '@/components/builder/save';
 import type { SitePart, StoredPage } from '@/components/builder/save';
 import {
+    nameOfRoot,
     onRoot,
     RootContext,
     LanguageContext,
     PageContext,
 } from '@/components/builder/root';
-import { inSections, isSection } from '@/components/builder/sections';
+import { CONTENT, inSections, isSection } from '@/components/builder/sections';
 import { SegmentButton, Segments } from '@/components/builder/segments';
 import { Shortcuts } from '@/components/builder/shortcuts';
 import { TopBar } from '@/components/builder/top-bar';
@@ -137,9 +138,9 @@ export type BuilderProps = {
     /** Null for a new page. */
     history: HistoryList | null;
     catalogue: BlockType[];
-    /** The header and the footer of the site, as visitors see them. */
-    frame: { header: BlockNode[]; footer: BlockNode[] };
-    /** What a page takes from the site for search engines and shared links. The header and the footer need none. */
+    /** What is around the blocks, as visitors see it. */
+    frame: CanvasFrame;
+    /** What a page takes from the site for search engines and shared links. A part of the site needs none. */
     site?: SiteDefaults;
     canEditSite: boolean;
 };
@@ -174,7 +175,7 @@ const isField = (target: EventTarget | null) =>
     target instanceof HTMLElement &&
     (target.isContentEditable || target.matches('input, textarea, select'));
 
-/** The screen that builds a page, or the header or the footer of the site: the page itself in the middle, and what changes it at the left. */
+/** The screen that builds a page, the header or the footer of the site, or a template of pages: the page itself in the middle, and what changes it at the left. */
 export function Builder({
     page,
     part: sitePart,
@@ -186,7 +187,11 @@ export function Builder({
     canEditSite,
 }: BuilderProps) {
     const catalogue = useMemo(() => inPanelWords(installed), [installed]);
-    const root = sitePart?.name ?? 'page';
+    const template =
+        sitePart?.name === 'template' ? sitePart.template : undefined;
+    const root =
+        !sitePart || sitePart.name === 'template' ? 'page' : sitePart.name;
+    const name = nameOfRoot(sitePart?.name ?? 'page');
     const stored: PageDocument = {
         title: page?.title ?? '',
         seo_title: page?.seo_title ?? '',
@@ -287,14 +292,13 @@ export function Builder({
     });
 
     const parts = JSON.stringify(moduleParts);
-    const pageContext = useMemo(
-        () => ({ id: page?.id, parts }),
-        [page?.id, parts],
-    );
+    const pageId = page?.id ?? template?.example ?? undefined;
+    const pageContext = useMemo(() => ({ id: pageId, parts }), [pageId, parts]);
 
-    const checks = useChecks(doc, root, catalogue, {
+    const checks = useChecks(doc, sitePart?.name, catalogue, {
         id: page?.id,
         saved: builder.saved,
+        parts,
     });
     const saving = useSave({
         page,
@@ -312,7 +316,7 @@ export function Builder({
             }
         },
     });
-    /** There is no draft of the header or the footer: like the server, it saves nothing while something is left to fix. */
+    /** There is no draft of a part of the site: like the server, it saves nothing while something is left to fix. */
     const save = () => {
         if (
             sitePart &&
@@ -1122,6 +1126,8 @@ export function Builder({
                                         <Checks
                                             checks={checks}
                                             refused={Object.values(pageErrors)}
+                                            name={name}
+                                            isPage={!sitePart}
                                             isPublic={page?.published === true}
                                             catalogue={catalogue}
                                             open={showsChecks}
@@ -1232,7 +1238,15 @@ export function Builder({
                                     <div className="min-h-0 flex-1 overflow-y-auto">
                                         {tab === 'add' && (
                                             <AddTab
-                                                catalogue={catalogue}
+                                                catalogue={
+                                                    template
+                                                        ? catalogue
+                                                        : catalogue.filter(
+                                                              ({ type }) =>
+                                                                  type !==
+                                                                  CONTENT,
+                                                          )
+                                                }
                                                 hint={
                                                     chosen
                                                         ? t(
@@ -1488,6 +1502,7 @@ export function Builder({
                                         refs={refs}
                                         scene={scene}
                                         tools={tools}
+                                        name={name}
                                         blocks={blocks}
                                         catalogue={catalogue}
                                         selected={block}
@@ -1584,37 +1599,45 @@ export function Builder({
                                         }}
                                         onLocked={(part) => {
                                             select(null);
+                                            const isOfTemplate =
+                                                part === 'before' ||
+                                                part === 'after';
+                                            const href = isOfTemplate
+                                                ? frame.template?.href
+                                                : canEditSite &&
+                                                  editPart(part, {
+                                                      query: {
+                                                          language:
+                                                              partLanguage,
+                                                      },
+                                                  });
                                             toast(
                                                 t(
-                                                    part === 'header'
-                                                        ? 'The header is shared by every page'
-                                                        : 'The footer is shared by every page',
+                                                    isOfTemplate
+                                                        ? 'The template is shared by every page that uses it'
+                                                        : part === 'header'
+                                                          ? 'The header is shared by every page'
+                                                          : 'The footer is shared by every page',
                                                 ),
                                                 {
-                                                    description: canEditSite
+                                                    description: href
                                                         ? undefined
                                                         : t(
                                                               'An administrator can change it.',
                                                           ),
-                                                    action: canEditSite
+                                                    action: href
                                                         ? {
                                                               label: t(
-                                                                  part ===
-                                                                      'header'
-                                                                      ? 'Edit the header'
-                                                                      : 'Edit the footer',
+                                                                  isOfTemplate
+                                                                      ? 'Edit the template'
+                                                                      : part ===
+                                                                          'header'
+                                                                        ? 'Edit the header'
+                                                                        : 'Edit the footer',
                                                               ),
                                                               onClick: () =>
                                                                   router.visit(
-                                                                      editPart(
-                                                                          part,
-                                                                          {
-                                                                              query: {
-                                                                                  language:
-                                                                                      partLanguage,
-                                                                              },
-                                                                          },
-                                                                      ),
+                                                                      href,
                                                                   ),
                                                           }
                                                         : undefined,
@@ -1632,7 +1655,7 @@ export function Builder({
                                         end={
                                             // A header or a footer is mostly one section, and what is under it is not its own: there
                                             // the plus at its end adds another one.
-                                            (!sitePart ||
+                                            (root === 'page' ||
                                                 blocks.length === 0) && (
                                                 <PageEnd
                                                     isEmpty={
@@ -1658,6 +1681,7 @@ export function Builder({
                                         footer={(scale) =>
                                             !isPreview && (
                                                 <Crumbs
+                                                    name={name}
                                                     blocks={blocks}
                                                     selected={selected}
                                                     catalogue={catalogue}

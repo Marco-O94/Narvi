@@ -3,6 +3,18 @@
 What changes for a site, by release. The form is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with each entry
 on one line and without markup, because a site shows them as plain text. The top entry carries the version of `App\Narvi`.
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- With the module Articles, one template of the site goes around every article that uses it: title, author, days, picture and sources. Change it once, under Articles, Template, or with an AI agent, and all of them change. A site that never changes it has a ready one, in English or Italian.
+- Each article chooses under Layout, in its fields, between the template of the site and a layout of its own. A new article uses the template, and the page holds only the text. The articles that were there before stay as they are.
+- Two new blocks of that module show the title and the picture of the page: Article title and Article picture.
+
+### Security
+
+- A library of Narvi, CommonMark, is updated because of a security advisory. Narvi does not use the part it is about.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

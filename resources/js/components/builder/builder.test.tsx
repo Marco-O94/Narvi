@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
 import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import { Builder } from '@/components/builder/builder';
 import type { BuilderProps } from '@/components/builder/builder';
+import type { SitePart } from '@/components/builder/save';
 import { placeAt } from '@/components/builder/point-menu';
 import { settle as settleMotion } from '@/components/builder/motion';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -29,6 +30,8 @@ Element.prototype.scrollIntoView = () => {};
 const drawn = vi.hoisted(() => ({
     texts: [] as string[],
     sent: [] as object[],
+    /** The addresses that they went to. */
+    saved: [] as string[],
     visited: [] as string[],
     /** What the server finds in the blocks, and why it does not save them. */
     found: null as {
@@ -141,7 +144,8 @@ vi.mock('@inertiajs/react', () => ({
     Link: () => null,
     router: {
         on: () => () => {},
-        visit: ({ url }: { url: string }) => drawn.visited.push(url),
+        visit: (to: string | { url: string }) =>
+            drawn.visited.push(typeof to === 'string' ? to : to.url),
     },
     usePage: () => ({ url: '/admin/pages/1/edit', props: {}, flash: {} }),
     useHttp: () => ({
@@ -176,10 +180,11 @@ vi.mock('@inertiajs/react', () => ({
                 send = callback;
             },
             submit: (
-                _: unknown,
+                { url }: { url: string },
                 on: { onError: (errors: Record<string, string>) => void },
             ) => {
                 drawn.sent.push(send());
+                drawn.saved.push(url);
 
                 if (drawn.refused) {
                     setErrors(drawn.refused);
@@ -240,6 +245,7 @@ const catalogue = [
         },
     }),
     type('stack', { children: ['*'] }),
+    type('page-content', {}),
     type('tabs', {
         children: ['*'],
         props: {
@@ -395,14 +401,30 @@ const block = (
 let root: Root;
 let container: HTMLElement;
 
-/** The header or the footer of the site, with the other one around it. */
-const openPart = (name: 'header' | 'footer', blocks: BlockInstance[]) =>
+/** A part of the site, with the others around it. */
+const openPart = (name: SitePart['name'], blocks: BlockInstance[]) =>
     act(() =>
         root.render(
             <TooltipProvider>
                 <Builder
                     page={null}
-                    part={{ name, blocks, revision: 7 }}
+                    part={{
+                        name,
+                        blocks,
+                        revision: 7,
+                        ...(name === 'template' && {
+                            template: {
+                                module: 'articles',
+                                name: 'article',
+                                title: 'Template of the articles',
+                                back: {
+                                    href: '/admin/articles',
+                                    title: 'Articles',
+                                },
+                                example: null,
+                            },
+                        }),
+                    }}
                     history={null}
                     catalogue={catalogue}
                     frame={frame}
@@ -417,6 +439,21 @@ const frame = {
     footer: [{ type: 'core/text', props: { text: 'Bottom' }, children: [] }],
 };
 
+const pageOf = (blocks: BlockInstance[]): BuilderProps['page'] & object => ({
+    id: 1,
+    title: 'A page',
+    path: '/a',
+    description: null,
+    seo_title: null,
+    share_image: null,
+    noindex: false,
+    layout: 'template',
+    appearance: 'auto',
+    published: false,
+    revision: 1,
+    blocks,
+});
+
 const open = (
     blocks: BlockInstance[],
     canEditSite = false,
@@ -426,20 +463,7 @@ const open = (
         root.render(
             <TooltipProvider>
                 <Builder
-                    page={{
-                        id: 1,
-                        title: 'A page',
-                        path: '/a',
-                        description: null,
-                        seo_title: null,
-                        share_image: null,
-                        noindex: false,
-                        layout: 'template',
-                        appearance: 'auto',
-                        published: false,
-                        revision: 1,
-                        blocks,
-                    }}
+                    page={pageOf(blocks)}
                     history={null}
                     catalogue={catalogue}
                     frame={canEditSite ? frame : { header: [], footer: [] }}
@@ -453,6 +477,7 @@ const open = (
 beforeEach(() => {
     drawn.texts = [];
     drawn.sent = [];
+    drawn.saved = [];
     drawn.visited = [];
     drawn.found = null;
     drawn.refused = null;
@@ -1956,6 +1981,112 @@ test('the locked parts lead to their own builder', () => {
     click(container.querySelector('header:has(+ main) p')!);
     act(() => lead().onClick());
     expect(drawn.visited).toEqual(['/admin/site/footer', '/admin/site/header']);
+});
+
+const line = (text: string) => ({
+    type: 'core/text',
+    props: { text },
+    children: [],
+});
+const dressed = (href: string | null) => ({
+    frame: {
+        ...frame,
+        template: {
+            before: [line('Above')],
+            after: [line('Below')],
+            title: 'Template of the articles',
+            href,
+        },
+    },
+});
+
+test('the template of a page stands around its blocks, locked, and leads to its own builder', () => {
+    const main = () => container.querySelector('main')!;
+    open(two(), false, dressed('/admin/site/templates/articles/article'));
+    expect(main().firstElementChild?.textContent).toBe('Above');
+    expect(main().lastElementChild?.textContent).toBe('Below');
+
+    click(main().querySelector('[data-around=before] p')!);
+    const said = toast.getToasts().at(-1) as unknown as {
+        title: string;
+        action: { label: string; onClick: () => void };
+    };
+    expect(said.title).toBe(
+        'The template is shared by every page that uses it',
+    );
+    expect(said.action.label).toBe('Edit the template');
+    act(() => said.action.onClick());
+    expect(drawn.visited).toEqual(['/admin/site/templates/articles/article']);
+    // It is no part of what is saved.
+    expect(stored().map(({ id }) => id)).toEqual(two().map(({ id }) => id));
+});
+
+test('who is no administrator reads who can change the template, and a blank page shows none', () => {
+    open(two(), false, dressed(null));
+    click(container.querySelector('[data-around=after] p')!);
+    expect(toast.getToasts().at(-1)).toMatchObject({
+        description: 'An administrator can change it.',
+        action: undefined,
+    });
+
+    click(button('Page'));
+    expect(container.querySelector('[data-around]')).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(container);
+    open(two(), false, {
+        ...dressed(null),
+        page: { ...pageOf(two()), layout: 'blank' },
+    });
+    expect(container.querySelector('[data-around]')).toBeNull();
+});
+
+test('a template is built around the place of the content, which stays at the top level, and is saved at its own address', async () => {
+    const content = 'The content of each page goes here.';
+    drawn.found = { violations: [], warnings: [] };
+    openPart('template', [
+        block('s', 'section', {}, [block('a', 'text', { text: 'one' })]),
+        block('c', 'page-content'),
+    ]);
+    expect(container.textContent).toContain('Template of the articles');
+    expect(container.querySelector('main')!.textContent).toContain(content);
+    expect(container.querySelector('[data-page-end]')).not.toBeNull();
+    expect(button('Page')).toBeUndefined();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    expect(drawn.asked).toMatchObject({ part: 'template' });
+    expect(drawn.asked).not.toHaveProperty('fields');
+
+    // Between the sections, and never in one.
+    click(on('c'));
+    key('ArrowRight', alt);
+    expect(container.textContent).toContain('It cannot go there');
+    key('ArrowUp', alt);
+
+    // After it a block gets a section, as on a page.
+    click(button('Add'));
+    click(button('Add list'));
+    click(button('Save and publish'));
+    expect(drawn.saved.at(-1)).toBe('/admin/site/templates/articles/article');
+    const { template, revision } = drawn.sent.at(-1) as {
+        template: BlockInstance[];
+        revision: number;
+    };
+    expect(revision).toBe(7);
+    expect(template.map(({ type }) => type)).toEqual([
+        'core/page-content',
+        'core/section',
+        'core/section',
+    ]);
+});
+
+test('only a template offers the place of the content', () => {
+    open(two());
+    expect(button('Add page-content')).toBeUndefined();
+    openPart('footer', two());
+    expect(button('Add page-content')).toBeUndefined();
+    act(() => root.unmount());
+    root = createRoot(container);
+    openPart('template', []);
+    expect(button('Add page-content')).toBeDefined();
 });
 
 test('axe finds nothing to mend', async () => {

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PageRequest;
 use App\Http\Requests\Admin\RevisionRequest;
 use App\Listing;
+use App\LiveData;
 use App\Models\Page;
 use App\Models\Revision;
 use App\PageWarnings;
@@ -26,6 +27,7 @@ use Narvi\Core\Blocks\BlockRegistry;
 use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Modules\Modules;
 use Narvi\Core\Pages\PageValidator;
+use stdClass;
 
 class PageController extends Controller
 {
@@ -314,6 +316,22 @@ class PageController extends Controller
             : ['type' => 'warning', 'message' => $message.' '.__('Visitors do not see :held until an administrator approves it.', ['held' => implode(', ', $held)])]);
     }
 
+    /**
+     * What is shown around the blocks in the builder, as visitors get it. Also for the layout "blank", which a person can change there before a save.
+     *
+     * @return array{before: list<stdClass>, after: list<stdClass>, title: string, href: string|null}|null null for a page without a template
+     */
+    private static function templateAround(Page $page, Site $site, SiteFrame $frame): ?array
+    {
+        $name = $frame->templateOf((clone $page)->fill(['layout' => 'template']));
+
+        return $name === null ? null : [
+            ...array_map(fn (array $blocks): array => app(LiveData::class)->expand($blocks, $site->language, $page, runs: true), $frame->template($name, $site)),
+            'title' => __(app(Modules::class)->templates()[$name]['title']),
+            'href' => Gate::allows('administer') ? route('admin.site.template.edit', explode('/', $name), absolute: false) : null,
+        ];
+    }
+
     private function editor(Request $request, ?Page $page, BlockRegistry $registry, SiteFrame $frame): Response
     {
         $modules = app(Modules::class);
@@ -347,7 +365,7 @@ class PageController extends Controller
             ),
             'history' => $page === null ? null : Revision::listing($request, $page->id),
             'catalogue' => $registry->catalogue(),
-            'frame' => $frame->of($site, $page, runs: true),
+            'frame' => [...$frame->of($site, $page, runs: true), 'template' => $page === null ? null : self::templateAround($page, $site, $frame)],
             // For the preview of what search engines and shared links show.
             'site' => ['url' => Site::url(''), 'name' => $site->name, 'description' => $site->description, 'share_image' => $site->share_image, 'discourage_search' => $site->discourage_search, 'languages' => $main->allLanguages()],
             'canEditSite' => Gate::allows('administer'),

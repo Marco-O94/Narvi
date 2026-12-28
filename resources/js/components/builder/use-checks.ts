@@ -6,7 +6,7 @@ import type { BlockInstance, BlockType } from '@/components/blocks/tree';
 import type { PageDocument } from '@/components/builder/document';
 import { forPerson, unique } from '@/components/builder/findings';
 import type { Found } from '@/components/builder/findings';
-import type { Root } from '@/components/builder/root';
+import type { SitePart } from '@/components/builder/save';
 import { useFreshErrors } from '@/hooks/use-form';
 
 type Checked = {
@@ -32,10 +32,15 @@ const written = [
 /** What is wrong with the blocks before it is saved. The server says it, with the rules of the MCP tools. */
 export function useChecks(
     doc: PageDocument,
-    root: Root,
+    /** Undefined for a page. */
+    part: SitePart['name'] | undefined,
     catalogue: BlockType[],
-    /** The page as the server has it. A new one has no id. */
-    { id, saved }: { id: number | undefined; saved: PageDocument },
+    /** The page as the server has it. A new one has no id. What the modules keep about it can change the template around it. */
+    {
+        id,
+        saved,
+        parts,
+    }: { id: number | undefined; saved: PageDocument; parts: string },
 ) {
     const { blocks, path, layout } = doc;
     const { submit, transform, cancel } = useHttp<
@@ -51,7 +56,7 @@ export function useChecks(
     const [failed, setFailed] = useState(false);
     // A new page is not blamed for what nobody has filled in yet, until a save was refused.
     const [wasRefused, setWasRefused] = useState(false);
-    const isPage = root === 'page';
+    const isPage = part === undefined;
     const theme = JSON.stringify(doc.layout === 'blank' ? doc.theme : null);
     const fields = JSON.stringify(
         Object.fromEntries(
@@ -78,7 +83,7 @@ export function useChecks(
                           theme: JSON.parse(theme),
                           layout,
                       }
-                    : { blocks, part: root },
+                    : { blocks, part },
             );
             submit(PageCheckController(), {
                 onSuccess: (found) => {
@@ -104,7 +109,7 @@ export function useChecks(
         };
         // The functions of useHttp change on every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [blocks, path, layout, root, id, fields, theme]);
+    }, [blocks, path, layout, part, id, fields, theme, parts]);
 
     return {
         /** What was checked: the pointers are positions in it. */

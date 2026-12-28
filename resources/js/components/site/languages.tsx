@@ -27,7 +27,7 @@ export type SiteLanguages = Record<
     { header: boolean; footer: boolean }
 >;
 
-/** By language, how many texts of the header and of the footer of the site it shows, and how many of them are translated. */
+/** By language, how many texts of the header, of the footer and of the templates of the site it shows, and how many of them are translated. */
 export type SiteTexts = Record<string, { all: number; translated: number }>;
 
 /** What a save sends, as save_site of the MCP server takes it: null removes. */
@@ -180,7 +180,7 @@ export function LanguagesCard({
                                                                 )}
                                                                 <span className="sr-only">
                                                                     {t(
-                                                                        ', header and footer in :language',
+                                                                        ', shared texts in :language',
                                                                         {
                                                                             language:
                                                                                 inSentence(

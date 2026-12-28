@@ -6,7 +6,7 @@ use App\Site;
 use Narvi\Core\Pages\PageValidator;
 
 /**
- * The translated texts of the header and of the footer, as "texts" of save_site of the MCP server takes them.
+ * The translated texts of the header, of the footer and of the templates, as "texts" of save_site of the MCP server takes them.
  */
 class SiteTextsRequest extends PageBlocksRequest
 {

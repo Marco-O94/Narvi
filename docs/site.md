@@ -1,4 +1,4 @@
-# Site settings, theme, header and footer
+# Site settings, theme, header, footer and templates
 
 What every page of the public site shares. It is stored in the `settings` table, one row per key, and read and written
 through `App\Site`.
@@ -9,7 +9,7 @@ through `App\Site`.
 | `description`         | `site.description`         | The meta description of pages that have none, 500 characters at most, or null                                                                                               | null            |
 | `language`            | `site.language`            | The language of the content, by a tag of the [closed list](#languages): `en`, `it`, `pt-BR`                                                                                 | `APP_LOCALE`    |
 | `languages`           | `site.languages`           | The other [languages](#languages) that pages can have, by tag, each with its own `header` and `footer` when it has them                                                     | none            |
-| `texts`               | `site.texts`               | The [translations](#one-header-for-all-the-languages) of the texts of `header` and `footer`, by language and by text                                                        | none            |
+| `texts`               | `site.texts`               | The [translations](#one-header-for-all-the-languages) of the texts of `header`, `footer` and `templates`, by language and by text                                           | none            |
 | `share_image`         | `site.share_image`         | The image shown with a link to a page that has none of its own: an address of the [media library](media.md), or null                                                        | null            |
 | `discourage_search`   | `site.discourage_search`   | Asks search engines to leave every page out: for a site that is not ready                                                                                                   | `false`         |
 | `icon`                | `site.icon`                | The [icon](#site-icon) of the site: a square image of the media library, 180 pixels or more on a side, or null                                                              | null            |
@@ -23,6 +23,7 @@ through `App\Site`.
 | `runs_code_blocks`    | `site.runs_code_blocks`    | Gives visitors the [blocks with code](blocks.md#code-that-came-in-at-runtime) that came in at runtime and that an administrator approved. Without it they get the fallbacks | `true`          |
 | `header`              | `site.header`              | A list of blocks, shown above the content of every page, unless its language has its own                                                                                    | an empty list   |
 | `footer`              | `site.footer`              | A list of blocks, shown below the content of every page, unless its language has its own                                                                                    | an empty list   |
+| `templates`           | `site.templates`           | What goes [around the content of some pages](#templates-of-pages), such as every article: the blocks of each template that was saved, by its name                           | none            |
 | `theme`               | `site.theme`               | The [look](#theme) of every public page: colours, fonts, corners, spacing and texture                                                                                       | [below](#theme) |
 
 `site.revision` in the same table counts the changes, from 0: see [Revisions and history](#revisions-and-history).
@@ -31,7 +32,7 @@ There is no draft: a change is public at once, on every page.
 
 ## What a visitor gets
 
-- The page is the header blocks in `<header>`, the blocks of the page in `<main>`, and the footer blocks in `<footer>`.
+- The page is the header blocks in `<header>`, the blocks of the page in `<main>`, with those of its [template](#templates-of-pages) around them when it has one, and the footer blocks in `<footer>`.
   An empty header or footer adds nothing, and a page with the [layout](pages.md#layout) `blank` has only `<main>`.
 - When there is a header, the first link of the page leads to `<main>`. It shows when the keyboard reaches it. Its words are in the language of the page, as those of a [page that does not exist](#addresses-without-a-page).
 - The title is the page's [title for search engines](pages.md#title-for-search-engines), or `<page title> · <site name>`, or only the name on a home page whose title is the name of the site.
@@ -76,7 +77,7 @@ The header and the footer are built once, in the language of the site, and `text
 { "en": { "Chi siamo": "About us", "Contatti": "Contact" } }
 ```
 
-- **A text by itself.** The key is the text exactly as the block has it, so the translation follows it when the block moves, and is used wherever that text is in the two lists. When somebody changes the text, it shows as it is until it is translated again.
+- **A text by itself.** The key is the text exactly as the block has it, so the translation follows it when the block moves, and is used wherever that text is in the header, the footer or a [template](#templates-of-pages). When somebody changes the text, it shows as it is until it is translated again.
 - **What counts as a text** is what visitors can read or hear: also the label of a navigation, an alternative text, what a composite holds itself, and the words that a block writes when a prop is left out, such as "Show the map". Not an address, a choice from a list, an anchor or a code. A block with [live data](blocks.md#blocks-with-live-data) answers in the language of the page already.
 - **A text without a translation** shows as the site has it: right for a name or a telephone number. The panel counts them, and `untranslated` of `get_site` lists them.
 - **A key that is no text there**, such as `chi siamo` for `Chi siamo`, is stored for when that text comes, and shows nowhere. `save_site` names it in its [`warnings`](mcp.md#warnings).
@@ -141,7 +142,7 @@ keeps them out of the panel. What opens a page because a person asked for it, su
 `/about.md` answers with the public page `/about` as Markdown, and `/index.md` with the home page. `/llms.txt` lists them, with the title and the description of each, in the form of [llmstxt.org](https://llmstxt.org).
 They are for the AI services and the agents that read a site without a browser. Google [does not use them](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), and no measured benefit elsewhere is known.
 
-- The answer holds the content without the header and the footer. When no block is a title of level 1, the title of the page comes first.
+- The answer holds the content, with its [template](#templates-of-pages), and not the header and the footer. When no block is a title of level 1, the title of the page comes first.
 - It has `X-Robots-Tag: noindex` and names the page as the canonical address in the header `Link`, so it does not compete with the page. `/llms.txt` has the `noindex` too.
 - Each block says [what its props are](blocks.md#the-role-of-a-prop). One that does not gives its texts one after the other. A form, the frame of a map or of a video and the credit of an image are left out.
 - A block with [live data](blocks.md#blocks-with-live-data) gives what it shows at that moment.
@@ -288,16 +289,32 @@ A header:
 ]
 ```
 
+## Templates of pages
+
+A template is a list of blocks that goes around the content of some pages, inside the header and the footer. It is built once, and a change shows at once on every page that is inside it. A module says [which templates there are and which pages are inside](modules.md#pagetemplatemodule-name-title-route-blocks-wears-example). Today there is one, `articles/article`, for [the articles](modules.md#the-template).
+
+- **The place of the content** is the block `core/page-content`: once, at the top level, and not inside another block, also not inside a composite. What stands before it shows above the blocks of the page, and what stands after it below them. Without it the rule is `template`.
+- **Until somebody saves one**, the pages have the template that comes with the module, in their own language.
+- **A saved one is the same in every language**, with its texts [translated](#one-header-for-all-the-languages) by `texts`, also in a language with a header of its own. The words that are still those of the module show as the module writes them in the language of the page. Any other text shows as the site has it until it is translated, so look at `untranslated` after a save.
+- **A page with the [layout](pages.md#layout) `blank` never shows it**, whatever the module says: the page holds everything.
+- It is not a [`layout`](pages.md#layout), one value of which is also called `template`: that is about the header and the footer.
+- Its blocks are checked like those of a page, with the same limits. The template and the page are two lists, each with its own ids: an [action](blocks.md#actions-between-blocks) never goes from one to the other.
+- Visitors, `/about.md`, the [structured data](#structured-data) and the SEO check get the page with its template. The content is stored without it, so its history, its date and its [proposed version](pages.md#a-proposed-version) do not change with the template.
+- While its module is off the template is around no page. It stays stored, and comes back with the module.
+
+In code, `App\SiteFrame` puts it around a page: `around($page)` gives what stands before and after, `dress($page)` all the blocks, and `templateOf($page)` the name.
+
 ## Changing them
 
 - **An agent** uses `get_site` and `save_site` of the [MCP server](mcp.md), and `get_theme` and `save_theme` for the theme. Only the keys sent change, and `header` and
-  `footer` are each replaced as a whole.
+  `footer` are each replaced as a whole, and so is each template that `templates` names. `null` there goes back to the one of the module.
 - **`php artisan narvi:starter`** creates a first header and footer, with the pages they link to: see [install.md](install.md#narvistarter).
 - **An administrator** uses `/admin/site`. It has seven sections: Identity, Theme, Header, Footer, Search and sharing, Redirects and
   History. They stay in sight, in a column or on a small window in a row, and each has an address: `/admin/site#identity`, `#theme`, `#search`, `#redirects` and `#history`, while `#header` and `#footer` lead to their builder. The icon and **Only a person changes what visitors see** are under Identity, and the AI crawlers and the verification codes under Search and sharing. Identity, Theme and Search and sharing are one form with one **Save**, whichever of them is open. The errors of a refused save are keyed by
   the setting and the path, such as `theme/band/light`, and the screen opens the first section that has one.
 - **Header** and **Footer** open the [builder of a page](pages.md#editing-pages-in-the-admin-panel) on that list, at `/admin/site/header` and `/admin/site/footer`:
   see [In the builder](#in-the-builder).
+- **A template** opens in the same builder, for administrators, at `/admin/site/templates/<module>/<name>`: from the menu of its module, or with a click on it around a page.
 - **Code** checks the text with `Site::rules()` and the lists and the theme with `Site::violations()`, compares the revision, then calls
   `Site::current()->save()` with only the keys to change.
 
@@ -317,15 +334,17 @@ The header and the footer are built like a page: the same library, drag, writing
 - **History** is that of the site. Restoring a state brings back all the settings, not only this list.
 - `POST /admin/pages/check` with `"part": "header"` or `"footer"` checks the blocks without the section that a page would add.
 
+A [template](#templates-of-pages) has no draft and no Page tab either, and is built like the content of a page: a block outside a section gets one. The header and the footer are shown around it, locked. The place of the content is a block that can be moved at the top level, and only this builder has it in the library. While it is missing, Checks says so and nothing is saved. The blocks that show something of a page show it of an example that the module chooses.
+
 ## Revisions and history
 
 They work as [those of a page](pages.md#revisions-and-history): each write carries the revision it is based on, is refused as a conflict when the
 site has changed since, and stores the state before it. The last 50 are kept. All the settings share one revision, so a change
 of the footer conflicts with one of the name.
 
-An administrator restores a state under **History** in `/admin/site` or in the builder of the header or the footer, an agent with `restore_site_revision`. It brings back all the settings together, with the [dashboard](#the-dashboard-of-the-panel),
-and is refused when a block of the old header or footer, or the old theme, is no longer valid. A state from before the theme, the dashboard, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes`, `agents_send_markup`, `agents_send_code`, `runs_code_blocks` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only their checkboxes and the Marketplace change them. A language added since stays, because pages can be in it. A share image or an icon that was deleted since is left out of the pages.
-After it the panel opens where the change was that it undid, as `Site::changedAfter()` says: Theme for the theme, the builder of a header or a footer for theirs, the translations for those, the dashboard for its layout, Identity for the name. Of a change that did more than one thing, it is the first of them. A change that only added a language or only set `person_publishes`, `agents_send_markup`, `agents_send_code` or `runs_code_blocks` leaves nothing to bring back: the panel says so, and opens Identity.
+An administrator restores a state under **History** in `/admin/site` or in the builder of the header, the footer or a template, an agent with `restore_site_revision`. It brings back all the settings together, with the [dashboard](#the-dashboard-of-the-panel),
+and is refused when a block of the old header, footer or template, or the old theme, is no longer valid. A template whose module is off comes back as it was stored. A state from before the templates, the theme, the dashboard, the icon, the codes or the choices for AI crawlers existed brings back their defaults. `person_publishes`, `agents_send_markup`, `agents_send_code`, `runs_code_blocks` and which [modules](modules.md#on-and-off) are on are never brought back, in either direction: only their checkboxes and the Marketplace change them. A language added since stays, because pages can be in it. A share image or an icon that was deleted since is left out of the pages.
+After it the panel opens where the change was that it undid, as `Site::changedAfter()` says: Theme for the theme, the builder of a header, a footer or the template for theirs, the translations for those, the dashboard for its layout, Identity for the name. Of a change that did more than one thing, it is the first of them. A change that only added a language or only set `person_publishes`, `agents_send_markup`, `agents_send_code` or `runs_code_blocks` leaves nothing to bring back: the panel says so, and opens Identity.
 Redirects are not settings, and have no history.
 
 `Site::save()` locks and compares the revision that `Site::current()` read. Never write the `site.*` keys another way.
@@ -356,6 +375,7 @@ What `/admin` shows, and where, is a setting too, `site.dashboard`: **one layout
 
 - A dashboard for each person, settings of its components, and a component written by a module: a module gives the rows of a list.
 - More than one theme, a theme for one page beyond its [appearance](pages.md#appearance), or fonts and neutral colours that are not in the lists.
+- A template for each language or with a draft, a place for the content inside a column, and a choice between several templates for the same pages.
 - A header or footer that differs between pages of the same language, and a name, a share image or a description of the site for each language.
 - `hreflang` towards another site, for the second and later parts of a list, and in `/sitemap.xml` for the pages of a module: their head has it.
 - Sending visitors to a language by that of their browser: they get the page at the address they open, and at most [a hint](#languages).

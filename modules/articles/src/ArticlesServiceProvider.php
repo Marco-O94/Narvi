@@ -28,6 +28,10 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->source('articles', 'list', Blocks::list(...));
         $modules->source('articles', 'authors', Blocks::authors(...));
         $modules->source('articles', 'sources', Blocks::sources(...));
+        $modules->source('articles', 'title', Blocks::title(...));
+        $modules->source('articles', 'picture', Blocks::picture(...));
+        $modules->pageTemplate('articles', 'article', 'Template of the articles', 'articles.index', Template::blocks(...), Article::inTemplate(...), fn (): ?Page => Article::query()->whereHas('page')->where('template', 'default')->with('page')->orderByDesc('page_id')->first()?->page);
+        $modules->turningOff('articles', fn () => null, notes: ['While it is off, the articles inside the template of the site show only their own content: no title, author, day or sources around it.']);
         $modules->structuredData('articles', StructuredData::nodes(...));
         $modules->head('articles', StructuredData::head(...));
         $modules->sitemap('articles', PublicController::addresses(...));
@@ -43,6 +47,7 @@ class ArticlesServiceProvider extends ServiceProvider
         $modules->navigation('articles', 'Articles', 'articles.index');
         $modules->navigation('articles', 'Authors', 'articles.authors.index');
         $modules->navigation('articles', 'Categories', 'articles.categories.index');
+        $modules->navigation('articles', 'Template', 'articles.template', 'administer');
         $modules->navigation('articles', 'Addresses', 'articles.addresses.edit', 'administer');
         $modules->dashboardList('articles', 'articles', 'Latest articles', 'Five articles, first the drafts without a day and then the last published, with their author.', 'articles.index', fn (): Collection => Article::query()->whereHas('page')->with(['page:id,title,published_at', 'author:id,name'])->orderByRaw(Article::DAY.' desc nulls first')->orderByDesc('page_id')->limit(5)->get()->map(fn (Article $article): array => [
             'title' => $article->page->title,

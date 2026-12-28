@@ -28,13 +28,14 @@ use Illuminate\Validation\ValidationException;
  * @property int|null $reviewer_id
  * @property string|null $reviewed_on as YYYY-MM-DD
  * @property list<array{title: string, url: string}> $sources
+ * @property 'default'|'custom' $template whether the page is inside the template of the site for articles, or holds everything itself. Not the "layout" of the page
  * @property int $revision goes up by one with each change of these fields, and not with one of the page
  * @property-read Page $page
  * @property-read Author|null $author
  * @property-read Author|null $reviewer
  */
 #[Table(key: 'page_id', incrementing: false)]
-#[Fillable(['author_id', 'published_on', 'updated_on', 'reviewer_id', 'reviewed_on', 'sources'])]
+#[Fillable(['author_id', 'published_on', 'updated_on', 'reviewer_id', 'reviewed_on', 'sources', 'template'])]
 class Article extends Model
 {
     /** 2026-01-01, in seconds: see write(). */
@@ -44,7 +45,7 @@ class Article extends Model
     public const string DAY = 'coalesce(articles.published_on, (select pages.published_at::date from pages where pages.id = articles.page_id))';
 
     /** @var array<string, mixed> */
-    protected $attributes = ['author_id' => null, 'published_on' => null, 'updated_on' => null, 'reviewer_id' => null, 'reviewed_on' => null, 'sources' => '[]', 'revision' => 0];
+    protected $attributes = ['author_id' => null, 'published_on' => null, 'updated_on' => null, 'reviewer_id' => null, 'reviewed_on' => null, 'sources' => '[]', 'template' => 'custom', 'revision' => 0];
 
     /**
      * @return array<string, string>
@@ -141,6 +142,7 @@ class Article extends Model
             'sources.*' => ['array:title,url'],
             'sources.*.title' => [...$text, 'max:255'],
             'sources.*.url' => [...$text, 'regex:/^\S*$/Du', 'max:2048', 'url:http,https'],
+            'template' => ['sometimes', 'required', 'in:default,custom'],
             'categories' => ['array', 'list', 'max:20'],
             'categories.*' => ['bail', 'integer:strict', 'distinct', 'exists:article_categories,id'],
         ];
@@ -247,7 +249,29 @@ class Article extends Model
      */
     public static function continueIn(Page $page): void
     {
-        $original = match (true) {
+        $original = self::originalOf($page);
+
+        if ($original !== null) {
+            self::write($page, [...$original->only(['author_id', 'sources', 'template']), 'categories' => $original->categories()->pluck('article_categories.id')->all()], 0);
+        }
+    }
+
+    /**
+     * Those of these pages that are inside the template of the site for articles, also one that is not stored yet and that continueIn() makes an article.
+     *
+     * @param  array<int, Page>  $pages
+     * @return array<int, Page> by the same keys
+     */
+    public static function inTemplate(array $pages): array
+    {
+        $inside = self::query()->whereKey(array_filter(array_column($pages, 'id')))->where('template', 'default')->pluck('page_id', 'page_id');
+
+        return array_filter($pages, fn (Page $page): bool => $page->exists ? isset($inside[$page->id]) : self::originalOf($page)?->template === 'default');
+    }
+
+    private static function originalOf(Page $page): ?self
+    {
+        return match (true) {
             $page->translatedFrom !== null => self::query()->find($page->translatedFrom->id),
             $page->translation_group === null => null,
             default => self::query()
@@ -257,10 +281,6 @@ class Article extends Model
                 ->orderBy('page_id')
                 ->first(),
         };
-
-        if ($original !== null) {
-            self::write($page, [...$original->only(['author_id', 'sources']), 'categories' => $original->categories()->pluck('article_categories.id')->all()], 0);
-        }
     }
 
     /**
@@ -271,7 +291,7 @@ class Article extends Model
     public function shown(): array
     {
         return [
-            ...$this->only(['page_id', 'author_id', 'published_on', 'updated_on', 'reviewer_id', 'reviewed_on', 'sources']),
+            ...$this->only(['page_id', 'author_id', 'published_on', 'updated_on', 'reviewer_id', 'reviewed_on', 'sources', 'template']),
             'categories' => $this->categories->pluck('id')->all(),
             'revision' => $this->revision,
         ];

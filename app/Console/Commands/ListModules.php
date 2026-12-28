@@ -77,6 +77,7 @@ class ListModules extends Command
                 'switchable' => $states[$name]['switchable'] ?? false,
                 'blocks' => array_map(fn (string $directory): string => "$name/".basename($directory), [...$primitives[$name] ?? [], ...$composites[$name] ?? []]),
                 'pages' => isset($modules->pages[$name]),
+                'page_templates' => array_keys($modules->pageTemplates[$name] ?? []),
                 'tools' => array_map(fn (string $tool): string => app($tool)->name(), $modules->tools[$name] ?? []),
                 'navigation' => array_values($modules->navigation[$name] ?? []),
                 'summaries' => array_keys($modules->summaries[$name] ?? []),

@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Models\Page;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +19,7 @@ use Narvi\Core\Modules\Modules;
  */
 final readonly class ModuleSwitch
 {
-    public function __construct(private Modules $modules, private Installer $installer, private BlockRegistry $registry) {}
+    public function __construct(private Modules $modules, private Installer $installer, private BlockRegistry $registry, private SiteFrame $frame) {}
 
     /**
      * @param  string  $module  one of Modules::$included
@@ -56,7 +57,8 @@ final readonly class ModuleSwitch
     }
 
     /**
-     * What loses a block when the module is turned off, drafts included: one of the module, or one of the site that shows its data.
+     * What loses a block when the module is turned off, drafts included: one of the module, one of the site that shows its data, or the
+     * template of the module around a page.
      *
      * shortcut: it reads every page, once for each block that holds one of the module. Ask for it when the dialog opens when a
      * site has tens of thousands.
@@ -83,6 +85,19 @@ final readonly class ModuleSwitch
             }
         }
 
+        // Its own template is around no page while it is off, so what loses something is the pages inside it, also when the site saved none.
+        $owners = array_filter($owners, fn (string $owner): bool => ! str_starts_with($owner, "template $module/"));
+        $isOwn = fn (string $name): bool => str_starts_with($name, "$module/");
+
+        if (array_any(array_keys($this->modules->templates()), $isOwn)) {
+            $pages = Page::query()->get(['id', 'path', 'layout'])->keyBy('id')->all();
+
+            foreach (array_keys(array_filter($this->frame->templatesOf($pages), $isOwn)) as $id) {
+                $owners[] = "page {$pages[$id]->path}";
+            }
+        }
+
+        $owners = array_values(array_unique($owners));
         sort($owners);
 
         return $owners;

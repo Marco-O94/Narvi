@@ -5,6 +5,7 @@ namespace Narvi\Seo;
 use App\Models\Media;
 use App\Models\Page;
 use App\Site;
+use App\SiteFrame;
 use Narvi\Core\Blocks\BlockRegistry;
 use stdClass;
 
@@ -114,7 +115,7 @@ final class StructuredData
             array_walk($block->children, $read);
         };
 
-        foreach ($page->blocks as $block) {
+        foreach (app(SiteFrame::class)->dress($page) as $block) {
             $read($registry->expand($block));
         }
 

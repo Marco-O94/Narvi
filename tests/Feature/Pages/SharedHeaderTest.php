@@ -158,7 +158,7 @@ class SharedHeaderTest extends TestCase
         $this->assertEquals((object) ['en' => (object) ['Chi siamo' => 'About us']], Site::current()->texts);
         $this->get(route('admin.site.edit'))->assertInertia(fn (Assert $page) => $page
             ->where('texts', ['de' => ['all' => 1, 'translated' => 0], 'en' => ['all' => 6, 'translated' => 1]])
-            ->where('history.data.0.summary', 'header and footer in other languages changed'));
+            ->where('history.data.0.summary', 'shared texts in other languages changed'));
 
         // Each text is checked as the block that shows it does.
         $save(['Chi siamo' => str_repeat('a', 61)], 2)->assertJsonValidationErrors(['texts/en/Chi siamo']);

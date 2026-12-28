@@ -1,0 +1,14 @@
+{
+    "contract": 1,
+    "type": "core/page-content",
+    "version": 1,
+    "kind": "primitive",
+    "title": "Page content",
+    "description": "The place of the content in a template of pages. Only a template has it, once, at the top level. In a page it shows nothing.",
+    "props": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+    },
+    "children": []
+}

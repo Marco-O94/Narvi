@@ -327,6 +327,25 @@ $modules->pageTab('articles', 'article', ArticleController::props(...)); // fn (
 - A new page has no part until it is saved. The closure runs each time the builder opens.
 - One for each module.
 
+### `pageTemplate($module, $name, $title, $route, $blocks, $wears, $example)`
+
+A [template of the site](site.md#templates-of-pages): the same blocks around the content of some pages, such as a title above and a signature below. An administrator or an agent changes it as they change the header.
+
+```php
+$modules->pageTemplate(
+    'articles', 'article', 'Template of the articles', 'articles.index',
+    Template::blocks(...), // fn (string $language): array, the one of a site that saved none
+    Article::inTemplate(...), // fn (array $pages): array, those of these pages that are inside it, by the same keys
+    fn (): ?Page => null, // a page to show inside it in the builder
+);
+```
+
+- The settings store it as `articles/article`, so the `$name` never changes. `$title` is in English, and `$route` is the screen that the builder leads back to, without parameters.
+- `$blocks` gives one `core/page-content` at the top level, and its words in the language.
+- `$wears` gets many pages at once: answer with one query. It is asked on each view, and also about a page that is not stored yet. When it fails, the error is reported and the page shows without the template. Pages with the layout `blank` are never asked about.
+- The page that wears it holds only its content. Whoever reads what a page shows, such as a source of `structuredData()`, asks `app(SiteFrame::class)->dress($page)` and not `$page->blocks`.
+- The builder of a template is at `/admin/site/templates/<module>/<name>`, for administrators. A route of the module that redirects there can be a menu entry.
+
 ### `sitemap($module, $addresses)`
 
 Adds the public addresses of the module to `/sitemap.xml`:
@@ -701,14 +720,14 @@ every approved user.
 
 ### SEO check
 
-**SEO check** and the tool `seo_audit` give the same list. It reads the published pages, the header and the footer each time, composites included, and stores nothing. There is no score. On 1000 pages of about 50 blocks it took
+**SEO check** and the tool `seo_audit` give the same list. It reads the published pages, the header, the footer and the templates that are around one of them each time, with the titles of a template counted on each page inside it, composites included, and stores nothing. There is no score. On 1000 pages of about 50 blocks it took
 1.6 seconds and 44 MB on a laptop.
 
 | Rule          | Says that                                                                                                                 |          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------- | -------- |
 | `description` | A page has no description of its own, or that of another page                                                             |          |
 | `title`       | Two pages have the same title for search engines                                                                          |          |
-| `heading`     | A page has no heading of level 1, or skips a level                                                                        |          |
+| `heading`     | A page has no heading of level 1, or skips a level. One that a template skips is named once, with the template            |          |
 | `link`        | A link leads to no published page, redirect or other address of the site. Other sites are not asked                       |          |
 | `orphan`      | No page, header or footer leads to the page, nor the change of language in one of the last two. The home page is left out |          |
 | `alt`         | An image has an empty alternative text                                                                                    | question |
@@ -806,9 +825,10 @@ Every ten minutes the scheduler compares the [sitemap](site.md#search-engines-an
 | `updated_on`                 | The last day on which what it says changed. **Only somebody who says so changes it**: no save of the page does. `updated_at` is for the machine                                                                            |
 | `reviewer_id`, `reviewed_on` | Another author who checked it, and the day. One needs the other                                                                                                                                                            |
 | `sources`                    | Titles and addresses, up to 50, in the order in which visitors read them                                                                                                                                                   |
+| `template`                   | `default`: the page is inside the [template](#the-template) of the site. `custom`: the page holds everything. It is not the `layout` of the page                                                                           |
 | categories                   | Up to 20                                                                                                                                                                                                                   |
 
-**Articles** (`/admin/articles`) lists the pages that are articles, drafts included: first those without a day, then the last published. A row opens the builder of the page. **New article** asks for a title and a path, for the language where the site has more than one, and if you want for the author and the categories. It suggests a path from the title, such as `/articles/spring-roses`, with the [words of the site](#the-addresses), until somebody types one. It makes an empty draft page and its article in one transaction, with the rules of any new page, and opens the builder. A page that is already there becomes an article in its builder.
+**Articles** (`/admin/articles`) lists the pages that are articles, drafts included: first those without a day, then the last published. A row opens the builder of the page. **New article** asks for a title and a path, for the language where the site has more than one, and if you want for the author and the categories. It suggests a path from the title, such as `/articles/spring-roses`, with the [words of the site](#the-addresses), until somebody types one. It makes an empty draft page and its article in one transaction, inside the [template](#the-template), with the rules of any new page, and opens the builder. A page that is already there becomes an article in its builder.
 An agent does the same with [`create_article`](mcp.md#tools-of-modules), which also takes the blocks and all the fields.
 
 A day that has not come is refused, and so is an update before the publication. The days are in UTC when Narvi fills them in.
@@ -819,9 +839,31 @@ nothing makes one from an account. One that an article names cannot be deleted. 
 In the builder the fields are in the **Page** tab, under **Article**, and are saved apart from the page: at once, also on a public page. **Not an article** deletes the fields and leaves the page.
 
 - The revision is that of the article, and is 0 for a page that is not one. The first one of an article is a large number that comes from the clock, so what was read before **Not an article** never fits the article that is made after it. A change of the fields adds nothing to the history of the page, and restoring an old state of the page leaves them.
-- A translation that starts from an article, in the panel, with `translate_page` or with `translation_of`, is an article too, with the same author, sources and categories. Its days are its own, and nobody has reviewed it.
+- A translation that starts from an article, in the panel, with `translate_page` or with `translation_of`, is an article too, with the same author, sources, categories and choice of the template. Its days are its own, and nobody has reviewed it.
 - Where [a person publishes](mcp.md#a-person-publishes), an agent changes neither the fields of a public page, nor an author or a category that a public article names, nor an author whose page is public or becomes a public one.
 - In the code: `Article::public()` gives those whose page visitors can open, and `Article::write()`, `Author::write()` with `saveAt()`, and `Category::saveAt()` are the only ways to write. A block that shows an author or a category anywhere else must count in their `isPublic()`.
+
+### The template
+
+The site has one [template](site.md#templates-of-pages) for its articles, `articles/article`. Each article chooses in the field `template`, which the panel calls **Layout**:
+
+- **Template of the site** (`default`): the page holds only the content, and the title, the byline, the picture, the sources and the author come from the template. Change the template once, and every article that uses it changes.
+- **Custom** (`custom`): the page holds everything, also its title and its byline, and nothing goes around it but the header and the footer.
+
+Who gets what, when nobody chooses:
+
+| The article                                                           | Its choice                                     |
+| --------------------------------------------------------------------- | ---------------------------------------------- |
+| Made with **New article**                                             | `default`                                      |
+| Made with `create_article`                                            | `default`, or `custom` with the layout `blank` |
+| A page that becomes an article, in the builder or with `save_article` | `custom`, because it has a title already       |
+| A translation                                                         | That of the article it starts from             |
+| There before the template existed                                     | `custom`, so nothing about it changed          |
+
+- Administrators change the template under **Template** in the menu, in the builder, and an agent with `templates` of `save_site`. Until somebody saves one, the site has one with the categories, the title, the author and the days, the picture, the content, the sources and the author. Its words are in English and in Italian, and in English for the other languages.
+- A change of the choice is public at once, as the other fields, and copies nothing. An article that goes to `custom` needs a title and a byline of its own: the `warnings` of `save_article` say when it has no title, and nothing says that it has no byline. One that goes to `default` has to lose them, or visitors read them twice: Checks and the `warnings` of the tools say so.
+- On a page with the layout `blank` the choice has no effect.
+- While the module is off, the articles with `default` show only their content, without a title. The panel says it, with those articles, before the module is turned off. The choices and the template stay for when it is on again.
 
 ### What visitors see
 
@@ -830,12 +872,14 @@ In the builder the fields are in the **Page** tab, under **Article**, and are sa
 | `articles/byline`  | On an article: the author, the days, who reviewed it, and its categories, each with a link. `part` shows only the `people` or only the `categories`                                  |
 | `articles/sources` | On an article: its sources. One without `https://` is a text with its address, not a link                                                                                            |
 | `articles/author`  | On the page about an author, or on a translation of it: that person. On a page that several authors name: all of them. On any other article: who wrote it                            |
+| `articles/title`   | The title of the page, with `level` 1 or 2. For the template                                                                                                                         |
+| `articles/picture` | The share image of the page, with its alternative text from the library. For the template                                                                                            |
 | `articles/list`    | The public articles in the language of the page, by category, number and order. It never lists the page it is on. With `paging` each part has an address, such as `/articles?page=2` |
 
 - The SEO check counts the links that these blocks and the pages of the categories show, also those in the header and the footer, and reports a link to a category without public articles.
 - They have [live data](blocks.md#blocks-with-live-data): the page stores what to ask for. So a list changes when an article is published, and moving a block changes no day. An empty field shows nothing, and a block with nothing to show is left out.
 - The words of the blocks, such as "Published", are props with an English default. The days are written in the language of the page.
-- **Search engines are told only what a block of the page shows**, from the same row: the author and the days with an `articles/byline` that shows the `people`, `articleSection` with one that shows the `categories`, `citation` with `articles/sources`, and `reviewedBy` and `lastReviewed` on the `WebPage`. All that is known of an author, such as `sameAs`, goes only where `articles/author` shows it. The page
+- **Search engines are told only what a block of the page, or of the template around it, shows**, from the same row: the author and the days with an `articles/byline` that shows the `people`, `articleSection` with one that shows the `categories`, `citation` with `articles/sources`, and `reviewedBy` and `lastReviewed` on the `WebPage`. All that is known of an author, such as `sameAs`, goes only where `articles/author` shows it. The page
   about one author is then a `ProfilePage`. An article without these blocks is still an `Article`, with its title. Its `og:type` is `article`.
 - **Each category has a page** at `/articles/category/<slug>`, and at `/en/articles/category/<slug>` for another language of the site, or with the [words that you choose](#the-addresses), while a public article in that language is in it. It is in the sitemap, and as Markdown with `.md` at the end. It hides a page of the site at the same address. It has `noindex` when all its articles have it.
 - **RSS** is at `/articles/feed.xml`, and at `/en/articles/feed.xml` for another language, or under the word that you choose: the 50 newest articles without `noindex`, with their description and not their text. The public pages name it in their head once it has an article.
@@ -1611,7 +1655,7 @@ A test extends `BookingTestCase`, which has the four examples: rooms, a dinner, 
 
 - [WebMCP](https://developer.chrome.com/docs/ai/webmcp), with which a page tells an agent in the browser what it can do there, such as sending a form: it is still on trial in Chrome. `BlockForm` is the one place to add it.
 - In the search engines module: a history of the facts, a block that shows them, a button that takes one address off the list of the missing ones, and a tool that sets the day to check a page.
-- In the articles module: a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a filter of the list in the panel by author or category, tools that delete, and the texts on an author or the name of a category in more than one language.
+- In the articles module: more than one template, such as one for each category, a copy of the template into an article that becomes `custom`, a text on each category, a feed for each category, a choice of the category from a list in the builder, a check that an article shows its byline, and the words of the category pages in languages other than English and Italian. A history of these fields, a version of them that an agent proposes for a public page, a filter of the list in the panel by author or category, tools that delete, and the texts on an author or the name of a category in more than one language.
 - The numbers of Search Console in the panel, those of earlier weeks to compare with, and a button that reads them at once: only the tool shows them, after the daily reading.
 - In the measurement module: Google Tag Manager, which runs code that nobody reviewed, a PostHog on your own server, the script of Plausible before the one with a name for each site (`script.js`), and the click codes of the ads in the address that Google Analytics gets.
 - In the measurement module: a proof of the choice of each visitor on the server, a history of the words and of the statements, and words in languages other than English and Italian.
