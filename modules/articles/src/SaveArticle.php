@@ -18,10 +18,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Narvi\Core\Blocks\BlockRegistry;
+use Narvi\Core\Blocks\Violation;
 use Narvi\Core\Pages\PageValidator;
 
 #[Name('save_article')]
-#[Description('Make a page an article, or change what it says about itself: its author, its days, who reviewed it, its sources, its categories and whether it is inside the template of the site for articles. The title, the path and the text stay with save_page, and publish_page makes it public. Only the arguments you send change, and a list is replaced as a whole. Visitors and search engines read all of this, so it must be true: never make up an author, a review, a day or a source. When you do not know who wrote it, save the article without an author and ask the user. "warnings" lists what is likely a mistake in the page as it is after the change, such as a title that the template shows too.')]
+#[Description('Make a page an article, or change what it says about itself: its author, its days, who reviewed it, its sources, its categories and whether it is inside the template of the site for articles. The title, the path and the text stay with save_page, and publish_page makes it public. Only the arguments you send change, and a list is replaced as a whole. Visitors and search engines read all of this, so it must be true: never make up an author, a review, a day or a source. When you do not know who wrote it, save the article without an author and ask the user. "warnings" lists what is likely a mistake in the page as it is after the change, such as a title that the template shows too, or no title at all once the template is gone.')]
 #[IsReadOnly(false)]
 #[IsDestructive]
 #[IsIdempotent]
@@ -94,6 +95,15 @@ class SaveArticle extends NarviTool
         $dryRun = $request->get('dry_run', false);
         $written = Article::write($page, Arr::only($request->all(), array_keys($rules)), $request->get('revision'), $dryRun);
         $article = ListArticles::row($written);
+        $warnings = [];
+
+        if ($validator->check($page->blocks) === []) {
+            $warnings = PageWarnings::for($page->blocks, $registry, $page->path, Template::around($page, $written->template));
+
+            if ($request->get('template') === 'custom' && ! in_array(1, array_column(PageWarnings::read($page->blocks, $registry)['headings'], 0), true)) {
+                $warnings[] = new Violation('page', '', 'heading', 'Without the template the page shows no title: its blocks have no heading of level 1. Add one at the top with save_page, with the articles/byline and the articles/sources that the template showed.');
+            }
+        }
 
         return Response::structured([
             'ok' => true,
@@ -101,7 +111,7 @@ class SaveArticle extends NarviTool
             'action' => $request->get('revision') === 0 ? 'create' : 'update',
             'revision' => $article['revision'],
             'article' => $article,
-            'warnings' => $validator->check($page->blocks) === [] ? PageWarnings::for($page->blocks, $registry, $page->path, Template::around($page, $written->template)) : [],
+            'warnings' => $warnings,
         ]);
     }
 }
