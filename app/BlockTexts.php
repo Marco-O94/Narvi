@@ -54,18 +54,17 @@ final readonly class BlockTexts
      */
     public function pairs(array $blocks, array $translated): array
     {
-        $texts = function (array $blocks): array {
-            $found = [];
+        $texts = [[], []];
 
-            $this->rewrite(array_map($this->registry->expand(...), $blocks), function (string $value, stdClass $schema) use (&$found): string {
-                array_push($found, ...SchemaValidator::isText($schema) ? [$value] : []);
+        foreach ([$blocks, $translated] as $index => $list) {
+            $this->rewrite(array_map($this->registry->expand(...), $list), function (string $value, stdClass $schema) use (&$texts, $index): string {
+                array_push($texts[$index], ...SchemaValidator::isText($schema) ? [$value] : []);
 
                 return $value;
             });
+        }
 
-            return $found;
-        };
-        [$from, $to] = [$texts($blocks), $texts($translated)];
+        [$from, $to] = $texts;
 
         return count($from) !== count($to) ? [] : array_filter(array_combine($from, $to), fn (string $translation, string|int $text): bool => $translation !== (string) $text, ARRAY_FILTER_USE_BOTH);
     }
