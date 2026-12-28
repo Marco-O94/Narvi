@@ -11,6 +11,10 @@ on one line and without markup, because a site shows them as plain text. The top
 - Each article chooses under Layout, in its fields, between the template of the site and a layout of its own. A new article uses the template, and the page holds only the text. The articles that were there before stay as they are.
 - Two new blocks of that module show the title and the picture of the page: Article title and Article picture.
 
+### Security
+
+- A library of Narvi, CommonMark, is updated because of a security advisory. Narvi does not use the part it is about.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
